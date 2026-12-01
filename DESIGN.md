@@ -2,29 +2,30 @@
 
 Canonical design system for **Hệ Thống Quản Lý Cây Gia Phả** (Nhóm 16 – SE104.R11, UIT), inspired by **The Palace Museum (`dpm.org.cn`)**, **Digital Dunhuang**, **AllHistory (`全历史`)**, and classical East Asian / Vietnamese woodblock chronicles (*Gia Phả Khắc Bản*) and silk-mounted handscrolls (*Trường Quyển – 长卷*).
 
-## 1. Visual Theme & Atmosphere (Dual-Realm Architecture)
+## 1. Visual Theme & Atmosphere (Dual-Realm Architecture — Light Default)
 
-Museum-grade **Dual-Realm Historical Archive** supporting seamless toggling (`T` shortcut or header control) between two harmonious realms:
-- **Dark Realm — Dạ Đăng Sơn Mài** *(Obsidian Lacquer & Imperial Brass-Gold, default)*: Deep obsidian lacquer (`#0E1112`, `#161310`) with warm brass-gold hairlines (`#D4B16A`), glowing amber embers (`AmbientInkCanvas` twilight mode), and cinnabar chop seals (`#B3232A`).
-- **Light Realm — Bạch Nhật Tuyên Chỉ** *(Sunlit Dawn Xuan Paper & Bronze-Gold)*: Unbleached Xuan rice paper (`#F3EDE0`, `#FBF8F1`) with mineral fiber grain, bronze-gold hairlines (`#9A742B`), drifting bamboo leaves/petals (`AmbientInkCanvas` paper mode), and WCAG AAA contrast harmonization across all 13 screens.
+Museum-grade **Dual-Realm Historical Archive** defaulting to **Light Realm** with seamless toggling (`T` shortcut or header control) between two harmonious realms:
+- **Light Realm — Bạch Nhật Tuyên Chỉ** *(Sunlit Dawn Xuan Paper & Bronze-Gold, **Primary / Default Theme**)*: Unbleached Xuan rice paper (`#F3EDE0`, `#FBF8F1`) with mineral fiber grain, bronze-gold hairlines (`#9A742B`), Palace Cinnabar chop seals (`#9B1F24`), drifting bamboo leaves/petals (`AmbientInkCanvas` paper mode), and WCAG AAA contrast harmonization across all 13 screens.
+- **Dark Realm — Dạ Đăng Sơn Mài** *(Obsidian Lacquer & Imperial Brass-Gold, Secondary Toggle)*: Deep obsidian lacquer (`#0E1112`, `#161310`) with warm brass-gold hairlines (`#D4B16A`), glowing amber embers (`AmbientInkCanvas` twilight mode), and cinnabar chop seals (`#B3232A`).
 - **Accessibility & Print**: Elderly-friendly legibility (`Cỡ chữ lớn` toggle scaling root font `15px` → `17px`), `prefers-reduced-motion` support, and monochrome `#000000` academic `@media print` layouts for `BM3`, `BM5.1/5.2`, `BM7`, `BM8`.
 
 ## 2. Color Palette & Roles (Dual-Realm Five-Mineral Pigment System)
 
-### Dark Realm — Dạ Đăng Sơn Mài
-- **Obsidian Canvas (`#0E1112`)**: Primary backdrop canvas with subtle celadon/cinnabar radial mist and fractal noise.
+### Light Realm — Bạch Nhật Tuyên Chỉ (Primary / Default)
+- **Xuan Rice Paper (`#F3EDE0`)**: Primary sunlit canvas with warm mineral fiber grain.
+- **Archival Ivory (`#FBF8F1` / `#F5EFE2`)**: Paper index sidebar rail, masthead bar, and folio containers.
+- **Input Parchment (`#FFFDF8`)**: Crisp form inputs with `rgba(166, 124, 46, 0.36)` bronze hairlines.
+- **Sumi Charcoal Ink (`#1B1714` / `#4F453B` / `#76695B`)**: High-contrast serif titles, warm umber body text, and stone metadata.
+- **Palace Cinnabar (`#9B1F24`, deep `#751418`)**: Carved square chop seal (*Ấn Triện*), primary CTA buttons (`.btn-solid-crimson`), active rules, and urgent anniversary badges.
+- **Song Mineral Jade (`#245C52`)**: Living member indicators, Phiếu Thu (`BM8.1`), secondary kinship callouts, and RBAC tags.
+- **Oxidized Bronze-Gold (`#9A742B` / `#B38A35`)**: `1px` orthogonal pedigree lines, `BrassCorner` & `HuiwenCorner` ornaments, `CloudDivider`, and silk brocade borders.
+
+### Dark Realm — Dạ Đăng Sơn Mài (Secondary Toggle)
+- **Obsidian Canvas (`#0E1112`)**: Secondary twilight backdrop with subtle celadon/cinnabar radial mist and fractal noise.
 - **Lacquer Surface (`#161310` / `#1D1814`)**: Panel surfaces, sidebar rail, masthead, and elevated cards.
 - **Input Inkwell (`#0D0B09`)**: Recessed form inputs with `rgba(201, 164, 92, 0.28)` brass hairlines.
 - **Ivory Ink (`#FAF4E6` / `#C8BCA8` / `#918473`)**: Primary serif headings, parchment body copy, and muted archival indices.
-- **Palace Cinnabar (`#B3232A`, deep `#87161C`)**: Carved square chop seal (*Ấn Triện*), primary CTA buttons (`.btn-solid-crimson`), active rules, and urgent anniversary badges.
-- **Song Celadon Jade (`#52AC9C`)**: Living member indicators, Phiếu Thu (`BM8.1`), secondary kinship callouts, and RBAC tags.
-- **Imperial Brass-Gold (`#D4B16A` / `#EAD092`)**: `1px` orthogonal pedigree lines, `BrassCorner` & `HuiwenCorner` ornaments, `CloudDivider`, and silk brocade borders.
-
-### Light Realm — Bạch Nhật Tuyên Chỉ
-- **Xuan Rice Paper (`#F3EDE0`)**: Primary sunlit canvas with warm mineral fiber grain.
-- **Archival Ivory (`#FBF8F1` / `#F5EFE2`)**: Paper index sidebar rail, masthead bar, and folio containers.
-- **Sumi Charcoal Ink (`#1B1714` / `#4F453B` / `#76695B`)**: High-contrast serif titles, warm umber body text, and stone metadata.
-- **Cinnabar (`#9B1F24`, deep `#751418`)**, **Mineral Jade (`#245C52`)**, **Oxidized Bronze-Gold (`#9A742B` / `#B38A35`)**: Harmonized sunlit pigment counterparts.
+- **Cinnabar (`#B3232A`, deep `#87161C`)**, **Celadon Jade (`#52AC9C`)**, **Imperial Brass-Gold (`#D4B16A` / `#EAD092`)**: Luminous twilight pigment counterparts.
 
 ## 3. Typography Rules
 

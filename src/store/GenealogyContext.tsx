@@ -27,7 +27,7 @@ import {
 } from '../utils/gameAudio';
 
 const STORAGE_KEY = 'giaphaviet_db_v2';
-const THEME_STORAGE_KEY = 'giaphaviet_theme_v1';
+const THEME_STORAGE_KEY = 'giaphaviet_theme_v2';
 const SOUND_STORAGE_KEY = 'giaphaviet_sound_v1';
 
 export type ThemeMode = 'dark' | 'light';
@@ -202,7 +202,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } catch {
       // ignore
     }
-    return 'dark';
+    return 'light';
   });
   const [soundEnabled, setSoundEnabledState] = useState<boolean>(() => {
     try {
