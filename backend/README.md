@@ -1,0 +1,48 @@
+# Gia Phả Việt — Backend API & Database (SE104.R11 · Nhóm 16 · UIT)
+
+Backend Express + TypeScript + Prisma ORM triển khai lược đồ CSDL **23 bảng** theo Chương 4 báo cáo SE104 và đồng bộ 100% với `src/types/models.ts`.
+
+## Cài đặt & Chạy local
+
+```bash
+cd backend
+cp .env.example .env
+npm install
+npm run db:migrate -- --name init
+npm run db:seed
+npm run dev
+```
+
+API chạy mặc định tại `http://localhost:4000/api`.
+
+## Các lệnh hữu ích
+
+| Lệnh | Mô tả |
+| :--- | :--- |
+| `npm run dev` | Khởi chạy server chế độ hot-reload (`tsx watch`) |
+| `npm run build` | Biên dịch TypeScript sang `dist/` |
+| `npm run db:generate` | Sinh Prisma Client từ `prisma/schema.prisma` |
+| `npm run db:migrate` | Chạy Prisma migration |
+| `npm run db:seed` | Nạp dữ liệu mẫu 23 bảng (đồng bộ `src/data/seedData.ts`) |
+| `npm run db:reset` | Xóa CSDL, chạy lại migration và seed |
+| `npm test` | Chạy kiểm thử tự động |
+
+## Chuẩn Response (`ActionResult<T>`)
+
+Mọi endpoint đều trả về JSON thống nhất:
+
+```json
+{
+  "ok": true,
+  "message": "Mô tả kết quả",
+  "data": {}
+}
+```
+
+## Tài khoản mẫu sau khi seed (mật khẩu: `123456`)
+
+- `admin` (`NQ_ADMIN`) — Nguyễn Minh An (Trưởng ban quản trị)
+- `thuquy_lan` (`NQ_ADMIN`) — Trần Thị Ngọc Lan (Thủ quỹ)
+- `thanhvien_hung` (`NQ_MEMBER`) — Nguyễn Gia Hưng (Thành viên Đời 4)
+- `khach_xem` (`NQ_GUEST`) — Khách tra cứu công khai
+- `baoquoc_locked` (`NQ_MEMBER`, trạng thái `Khóa`) — Dùng kiểm thử khóa tài khoản
