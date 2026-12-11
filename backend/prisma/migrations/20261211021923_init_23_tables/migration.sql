@@ -1,0 +1,294 @@
+-- CreateTable
+CREATE TABLE "CAYGIAPHA" (
+    "maCayGiaPha" TEXT NOT NULL PRIMARY KEY,
+    "tenCayGiaPha" TEXT NOT NULL,
+    "loaiCay" TEXT NOT NULL,
+    "nguoiTao" TEXT NOT NULL,
+    "ngayTao" TEXT NOT NULL,
+    "moTaLoiBat" TEXT NOT NULL DEFAULT '',
+    CONSTRAINT "CAYGIAPHA_nguoiTao_fkey" FOREIGN KEY ("nguoiTao") REFERENCES "TAIKHOAN" ("tenDangNhap") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "THANHVIEN" (
+    "maThanhVien" TEXT NOT NULL PRIMARY KEY,
+    "maCayGiaPha" TEXT NOT NULL,
+    "maThanhVienCu" TEXT,
+    "maLoaiQuanHe" TEXT,
+    "maCha" TEXT,
+    "maMe" TEXT,
+    "ngayPhatSinh" TEXT NOT NULL,
+    "hoTen" TEXT NOT NULL,
+    "gioiTinh" TEXT NOT NULL,
+    "ngayGioSinh" TEXT NOT NULL,
+    "maQueQuan" TEXT NOT NULL,
+    "maNgheNghiep" TEXT NOT NULL,
+    "diaChi" TEXT NOT NULL DEFAULT '',
+    "doi" INTEGER NOT NULL DEFAULT 1,
+    "trangThai" TEXT NOT NULL DEFAULT 'Còn sống',
+    CONSTRAINT "THANHVIEN_maCayGiaPha_fkey" FOREIGN KEY ("maCayGiaPha") REFERENCES "CAYGIAPHA" ("maCayGiaPha") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "THANHVIEN_maThanhVienCu_fkey" FOREIGN KEY ("maThanhVienCu") REFERENCES "THANHVIEN" ("maThanhVien") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "THANHVIEN_maLoaiQuanHe_fkey" FOREIGN KEY ("maLoaiQuanHe") REFERENCES "LOAIQUANHE" ("maLoaiQuanHe") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "THANHVIEN_maCha_fkey" FOREIGN KEY ("maCha") REFERENCES "THANHVIEN" ("maThanhVien") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "THANHVIEN_maMe_fkey" FOREIGN KEY ("maMe") REFERENCES "THANHVIEN" ("maThanhVien") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "THANHVIEN_maQueQuan_fkey" FOREIGN KEY ("maQueQuan") REFERENCES "QUEQUAN" ("maQueQuan") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "THANHVIEN_maNgheNghiep_fkey" FOREIGN KEY ("maNgheNghiep") REFERENCES "NGHENGHIEP" ("maNgheNghiep") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "LOAIQUANHE" (
+    "maLoaiQuanHe" TEXT NOT NULL PRIMARY KEY,
+    "tenLoaiQuanHe" TEXT NOT NULL
+);
+
+-- CreateTable
+CREATE TABLE "QUEQUAN" (
+    "maQueQuan" TEXT NOT NULL PRIMARY KEY,
+    "tenQueQuan" TEXT NOT NULL
+);
+
+-- CreateTable
+CREATE TABLE "NGHENGHIEP" (
+    "maNgheNghiep" TEXT NOT NULL PRIMARY KEY,
+    "tenNgheNghiep" TEXT NOT NULL
+);
+
+-- CreateTable
+CREATE TABLE "GHINHANTHANHTICH" (
+    "maGhiNhan" TEXT NOT NULL PRIMARY KEY,
+    "maThanhVien" TEXT NOT NULL,
+    "maLoaiThanhTich" TEXT NOT NULL,
+    "ngayPhatSinh" TEXT NOT NULL,
+    "noiDungThanhTich" TEXT NOT NULL,
+    CONSTRAINT "GHINHANTHANHTICH_maThanhVien_fkey" FOREIGN KEY ("maThanhVien") REFERENCES "THANHVIEN" ("maThanhVien") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "GHINHANTHANHTICH_maLoaiThanhTich_fkey" FOREIGN KEY ("maLoaiThanhTich") REFERENCES "LOAITHANHTICH" ("maLoaiThanhTich") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "LOAITHANHTICH" (
+    "maLoaiThanhTich" TEXT NOT NULL PRIMARY KEY,
+    "tenLoaiThanhTich" TEXT NOT NULL,
+    "dinhMucKhenThuong" INTEGER NOT NULL DEFAULT 0
+);
+
+-- CreateTable
+CREATE TABLE "KETTHUC" (
+    "maKetThuc" TEXT NOT NULL PRIMARY KEY,
+    "maThanhVien" TEXT NOT NULL,
+    "ngayGioMat" TEXT NOT NULL,
+    "maNguyenNhan" TEXT NOT NULL,
+    "maDiaDiem" TEXT NOT NULL,
+    CONSTRAINT "KETTHUC_maThanhVien_fkey" FOREIGN KEY ("maThanhVien") REFERENCES "THANHVIEN" ("maThanhVien") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "KETTHUC_maNguyenNhan_fkey" FOREIGN KEY ("maNguyenNhan") REFERENCES "NGUYENNHANMAT" ("maNguyenNhan") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "KETTHUC_maDiaDiem_fkey" FOREIGN KEY ("maDiaDiem") REFERENCES "DIADIEMMAITANG" ("maDiaDiem") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "NGUYENNHANMAT" (
+    "maNguyenNhan" TEXT NOT NULL PRIMARY KEY,
+    "tenNguyenNhan" TEXT NOT NULL
+);
+
+-- CreateTable
+CREATE TABLE "DIADIEMMAITANG" (
+    "maDiaDiem" TEXT NOT NULL PRIMARY KEY,
+    "tenDiaDiem" TEXT NOT NULL
+);
+
+-- CreateTable
+CREATE TABLE "BAOCAOTANGGIAM" (
+    "maCayGiaPha" TEXT NOT NULL,
+    "nam" INTEGER NOT NULL,
+    "soLuongSinh" INTEGER NOT NULL DEFAULT 0,
+    "soLuongKetHon" INTEGER NOT NULL DEFAULT 0,
+    "soLuongMat" INTEGER NOT NULL DEFAULT 0,
+
+    PRIMARY KEY ("maCayGiaPha", "nam"),
+    CONSTRAINT "BAOCAOTANGGIAM_maCayGiaPha_fkey" FOREIGN KEY ("maCayGiaPha") REFERENCES "CAYGIAPHA" ("maCayGiaPha") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "BAOCAOTHANHTICH" (
+    "maCayGiaPha" TEXT NOT NULL,
+    "nam" INTEGER NOT NULL,
+    "maLoaiThanhTich" TEXT NOT NULL,
+    "soLuong" INTEGER NOT NULL DEFAULT 0,
+
+    PRIMARY KEY ("maCayGiaPha", "nam", "maLoaiThanhTich"),
+    CONSTRAINT "BAOCAOTHANHTICH_maCayGiaPha_fkey" FOREIGN KEY ("maCayGiaPha") REFERENCES "CAYGIAPHA" ("maCayGiaPha") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "BAOCAOTHANHTICH_maLoaiThanhTich_fkey" FOREIGN KEY ("maLoaiThanhTich") REFERENCES "LOAITHANHTICH" ("maLoaiThanhTich") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "SUKIEN" (
+    "maSuKien" TEXT NOT NULL PRIMARY KEY,
+    "maCayGiaPha" TEXT NOT NULL,
+    "maNhanVatChinh" TEXT NOT NULL,
+    "maNguoiChuTri" TEXT NOT NULL,
+    "maKetThuc" TEXT,
+    "maMocTuoi" TEXT,
+    "tenSuKien" TEXT NOT NULL,
+    "loaiSuKien" TEXT NOT NULL,
+    "ngayDienRa" TEXT NOT NULL,
+    "ngayAmLich" INTEGER,
+    "thangAmLich" INTEGER,
+    "diaDiem" TEXT NOT NULL DEFAULT '',
+    "ghiChu" TEXT NOT NULL DEFAULT '',
+    CONSTRAINT "SUKIEN_maCayGiaPha_fkey" FOREIGN KEY ("maCayGiaPha") REFERENCES "CAYGIAPHA" ("maCayGiaPha") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "SUKIEN_maNhanVatChinh_fkey" FOREIGN KEY ("maNhanVatChinh") REFERENCES "THANHVIEN" ("maThanhVien") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "SUKIEN_maNguoiChuTri_fkey" FOREIGN KEY ("maNguoiChuTri") REFERENCES "THANHVIEN" ("maThanhVien") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "SUKIEN_maKetThuc_fkey" FOREIGN KEY ("maKetThuc") REFERENCES "KETTHUC" ("maKetThuc") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "SUKIEN_maMocTuoi_fkey" FOREIGN KEY ("maMocTuoi") REFERENCES "MOCTUOIMUNGTHO" ("maMocTuoi") ON DELETE SET NULL ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "MOCTUOIMUNGTHO" (
+    "maMocTuoi" TEXT NOT NULL PRIMARY KEY,
+    "tuoiMungTho" INTEGER NOT NULL,
+    "danhHieuMungTho" TEXT NOT NULL
+);
+
+-- CreateTable
+CREATE TABLE "PHIEUTHUQUY" (
+    "maPhieuThu" TEXT NOT NULL PRIMARY KEY,
+    "maCayGiaPha" TEXT NOT NULL,
+    "maThanhVienDong" TEXT NOT NULL,
+    "maLoaiThuChi" TEXT NOT NULL,
+    "ngayThu" TEXT NOT NULL,
+    "soTienThu" INTEGER NOT NULL,
+    "maThuQuy" TEXT NOT NULL,
+    "ghiChu" TEXT NOT NULL DEFAULT '',
+    CONSTRAINT "PHIEUTHUQUY_maCayGiaPha_fkey" FOREIGN KEY ("maCayGiaPha") REFERENCES "CAYGIAPHA" ("maCayGiaPha") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "PHIEUTHUQUY_maThanhVienDong_fkey" FOREIGN KEY ("maThanhVienDong") REFERENCES "THANHVIEN" ("maThanhVien") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "PHIEUTHUQUY_maLoaiThuChi_fkey" FOREIGN KEY ("maLoaiThuChi") REFERENCES "LOAITHUCHI" ("maLoaiThuChi") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "PHIEUTHUQUY_maThuQuy_fkey" FOREIGN KEY ("maThuQuy") REFERENCES "THANHVIEN" ("maThanhVien") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "PHIEUCHIQUY" (
+    "maPhieuChi" TEXT NOT NULL PRIMARY KEY,
+    "maCayGiaPha" TEXT NOT NULL,
+    "maThanhVienNhan" TEXT NOT NULL,
+    "maLoaiThuChi" TEXT NOT NULL,
+    "ngayChi" TEXT NOT NULL,
+    "soTienChi" INTEGER NOT NULL,
+    "maThuQuy" TEXT NOT NULL,
+    "ghiChu" TEXT NOT NULL DEFAULT '',
+    CONSTRAINT "PHIEUCHIQUY_maCayGiaPha_fkey" FOREIGN KEY ("maCayGiaPha") REFERENCES "CAYGIAPHA" ("maCayGiaPha") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "PHIEUCHIQUY_maThanhVienNhan_fkey" FOREIGN KEY ("maThanhVienNhan") REFERENCES "THANHVIEN" ("maThanhVien") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "PHIEUCHIQUY_maLoaiThuChi_fkey" FOREIGN KEY ("maLoaiThuChi") REFERENCES "LOAITHUCHI" ("maLoaiThuChi") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "PHIEUCHIQUY_maThuQuy_fkey" FOREIGN KEY ("maThuQuy") REFERENCES "THANHVIEN" ("maThanhVien") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "LOAITHUCHI" (
+    "maLoaiThuChi" TEXT NOT NULL PRIMARY KEY,
+    "tenLoaiThuChi" TEXT NOT NULL,
+    "phanLoai" TEXT NOT NULL
+);
+
+-- CreateTable
+CREATE TABLE "TAIKHOAN" (
+    "tenDangNhap" TEXT NOT NULL PRIMARY KEY,
+    "matKhauHash" TEXT NOT NULL,
+    "maThanhVien" TEXT,
+    "maNhomQuyen" TEXT NOT NULL,
+    "ngayTao" TEXT NOT NULL,
+    "trangThai" TEXT NOT NULL DEFAULT 'Kích hoạt',
+    "hoTenHienThi" TEXT,
+    CONSTRAINT "TAIKHOAN_maThanhVien_fkey" FOREIGN KEY ("maThanhVien") REFERENCES "THANHVIEN" ("maThanhVien") ON DELETE SET NULL ON UPDATE CASCADE,
+    CONSTRAINT "TAIKHOAN_maNhomQuyen_fkey" FOREIGN KEY ("maNhomQuyen") REFERENCES "NHOMNGUOIDUNG" ("maNhomQuyen") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "NHOMNGUOIDUNG" (
+    "maNhomQuyen" TEXT NOT NULL PRIMARY KEY,
+    "tenNhomQuyen" TEXT NOT NULL,
+    "moTa" TEXT NOT NULL DEFAULT ''
+);
+
+-- CreateTable
+CREATE TABLE "CHUCNANG" (
+    "maChucNang" TEXT NOT NULL PRIMARY KEY,
+    "tenChucNang" TEXT NOT NULL,
+    "tenManHinhTuongUng" TEXT NOT NULL,
+    "bieuMau" TEXT,
+    "nhomMenu" TEXT NOT NULL
+);
+
+-- CreateTable
+CREATE TABLE "PHANQUYEN" (
+    "maNhomQuyen" TEXT NOT NULL,
+    "maChucNang" TEXT NOT NULL,
+
+    PRIMARY KEY ("maNhomQuyen", "maChucNang"),
+    CONSTRAINT "PHANQUYEN_maNhomQuyen_fkey" FOREIGN KEY ("maNhomQuyen") REFERENCES "NHOMNGUOIDUNG" ("maNhomQuyen") ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT "PHANQUYEN_maChucNang_fkey" FOREIGN KEY ("maChucNang") REFERENCES "CHUCNANG" ("maChucNang") ON DELETE CASCADE ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "THAMSO" (
+    "tenThamSo" TEXT NOT NULL PRIMARY KEY,
+    "giaTri" INTEGER NOT NULL,
+    "moTa" TEXT NOT NULL DEFAULT ''
+);
+
+-- CreateTable
+CREATE TABLE "QUYTACXUNGHO" (
+    "maQuyTac" TEXT NOT NULL PRIMARY KEY,
+    "nhanhQuanHe" TEXT NOT NULL,
+    "khoangCachDoi" INTEGER NOT NULL,
+    "gioiTinh" TEXT NOT NULL,
+    "danhXung" TEXT NOT NULL
+);
+
+-- CreateIndex
+CREATE INDEX "THANHVIEN_maCayGiaPha_idx" ON "THANHVIEN"("maCayGiaPha");
+
+-- CreateIndex
+CREATE INDEX "THANHVIEN_maCayGiaPha_doi_idx" ON "THANHVIEN"("maCayGiaPha", "doi");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "LOAIQUANHE_tenLoaiQuanHe_key" ON "LOAIQUANHE"("tenLoaiQuanHe");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "QUEQUAN_tenQueQuan_key" ON "QUEQUAN"("tenQueQuan");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "NGHENGHIEP_tenNgheNghiep_key" ON "NGHENGHIEP"("tenNgheNghiep");
+
+-- CreateIndex
+CREATE INDEX "GHINHANTHANHTICH_maThanhVien_idx" ON "GHINHANTHANHTICH"("maThanhVien");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "LOAITHANHTICH_tenLoaiThanhTich_key" ON "LOAITHANHTICH"("tenLoaiThanhTich");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "KETTHUC_maThanhVien_key" ON "KETTHUC"("maThanhVien");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "NGUYENNHANMAT_tenNguyenNhan_key" ON "NGUYENNHANMAT"("tenNguyenNhan");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "DIADIEMMAITANG_tenDiaDiem_key" ON "DIADIEMMAITANG"("tenDiaDiem");
+
+-- CreateIndex
+CREATE INDEX "SUKIEN_maCayGiaPha_idx" ON "SUKIEN"("maCayGiaPha");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "MOCTUOIMUNGTHO_tuoiMungTho_key" ON "MOCTUOIMUNGTHO"("tuoiMungTho");
+
+-- CreateIndex
+CREATE INDEX "PHIEUTHUQUY_maCayGiaPha_idx" ON "PHIEUTHUQUY"("maCayGiaPha");
+
+-- CreateIndex
+CREATE INDEX "PHIEUCHIQUY_maCayGiaPha_idx" ON "PHIEUCHIQUY"("maCayGiaPha");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "LOAITHUCHI_tenLoaiThuChi_key" ON "LOAITHUCHI"("tenLoaiThuChi");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "TAIKHOAN_maThanhVien_key" ON "TAIKHOAN"("maThanhVien");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "NHOMNGUOIDUNG_tenNhomQuyen_key" ON "NHOMNGUOIDUNG"("tenNhomQuyen");

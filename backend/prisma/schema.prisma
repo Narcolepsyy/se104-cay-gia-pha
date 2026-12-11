@@ -1,0 +1,353 @@
+// 23-table relational schema for Hệ thống Quản lý Cây Gia Phả (SE104.R11 - Nhóm 16 UIT)
+// Mirrors Final/Nhom16QLCGP.pdf (Chapter 4) and src/types/models.ts
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// 1. CAYGIAPHA
+model CayGiaPha {
+  maCayGiaPha     String            @id
+  tenCayGiaPha    String
+  loaiCay         String
+  nguoiTao        String
+  ngayTao         String
+  moTaLoiBat      String            @default("")
+
+  taiKhoanTao     TaiKhoan          @relation("CayGiaPhaNguoiTao", fields: [nguoiTao], references: [tenDangNhap])
+  thanhVien       ThanhVien[]
+  baoCaoTangGiam  BaoCaoTangGiam[]
+  baoCaoThanhTich BaoCaoThanhTich[]
+  suKien          SuKien[]
+  phieuThuQuy     PhieuThuQuy[]
+  phieuChiQuy     PhieuChiQuy[]
+
+  @@map("CAYGIAPHA")
+}
+
+// 2. THANHVIEN
+model ThanhVien {
+  maThanhVien      String             @id
+  maCayGiaPha      String
+  maThanhVienCu    String?
+  maLoaiQuanHe     String?
+  maCha            String?
+  maMe             String?
+  ngayPhatSinh     String
+  hoTen            String
+  gioiTinh         String
+  ngayGioSinh      String
+  maQueQuan        String
+  maNgheNghiep     String
+  diaChi           String             @default("")
+  doi              Int                @default(1)
+  trangThai        String             @default("Còn sống")
+
+  cayGiaPha        CayGiaPha          @relation(fields: [maCayGiaPha], references: [maCayGiaPha], onDelete: Cascade)
+  thanhVienCu      ThanhVien?         @relation("ThanhVienLienKetCu", fields: [maThanhVienCu], references: [maThanhVien])
+  thanhVienMoiList ThanhVien[]        @relation("ThanhVienLienKetCu")
+  loaiQuanHe       LoaiQuanHe?        @relation(fields: [maLoaiQuanHe], references: [maLoaiQuanHe])
+  cha              ThanhVien?         @relation("ThanhVienCha", fields: [maCha], references: [maThanhVien])
+  conCuaCha        ThanhVien[]        @relation("ThanhVienCha")
+  me               ThanhVien?         @relation("ThanhVienMe", fields: [maMe], references: [maThanhVien])
+  conCuaMe         ThanhVien[]        @relation("ThanhVienMe")
+  queQuan          QueQuan            @relation(fields: [maQueQuan], references: [maQueQuan])
+  ngheNghiep       NgheNghiep         @relation(fields: [maNgheNghiep], references: [maNgheNghiep])
+
+  thanhTich        GhiNhanThanhTich[]
+  ketThuc          KetThuc?
+  suKienChinh      SuKien[]           @relation("SuKienNhanVatChinh")
+  suKienChuTri     SuKien[]           @relation("SuKienNguoiChuTri")
+  phieuThuDong     PhieuThuQuy[]      @relation("PhieuThuThanhVienDong")
+  phieuThuThuQuy   PhieuThuQuy[]      @relation("PhieuThuThuQuy")
+  phieuChiNhan     PhieuChiQuy[]      @relation("PhieuChiThanhVienNhan")
+  phieuChiThuQuy   PhieuChiQuy[]      @relation("PhieuChiThuQuy")
+  taiKhoan         TaiKhoan?
+
+  @@index([maCayGiaPha])
+  @@index([maCayGiaPha, doi])
+  @@map("THANHVIEN")
+}
+
+// 3. LOAIQUANHE
+model LoaiQuanHe {
+  maLoaiQuanHe  String      @id
+  tenLoaiQuanHe String      @unique
+  thanhVien     ThanhVien[]
+
+  @@map("LOAIQUANHE")
+}
+
+// 4. QUEQUAN
+model QueQuan {
+  maQueQuan  String      @id
+  tenQueQuan String      @unique
+  thanhVien  ThanhVien[]
+
+  @@map("QUEQUAN")
+}
+
+// 5. NGHENGHIEP
+model NgheNghiep {
+  maNgheNghiep  String      @id
+  tenNgheNghiep String      @unique
+  thanhVien     ThanhVien[]
+
+  @@map("NGHENGHIEP")
+}
+
+// 6. GHINHANTHANHTICH
+model GhiNhanThanhTich {
+  maGhiNhan        String        @id
+  maThanhVien      String
+  maLoaiThanhTich  String
+  ngayPhatSinh     String
+  noiDungThanhTich String
+
+  thanhVien        ThanhVien     @relation(fields: [maThanhVien], references: [maThanhVien], onDelete: Cascade)
+  loaiThanhTich    LoaiThanhTich @relation(fields: [maLoaiThanhTich], references: [maLoaiThanhTich])
+
+  @@index([maThanhVien])
+  @@map("GHINHANTHANHTICH")
+}
+
+// 7. LOAITHANHTICH
+model LoaiThanhTich {
+  maLoaiThanhTich   String             @id
+  tenLoaiThanhTich  String             @unique
+  dinhMucKhenThuong Int                @default(0)
+
+  ghiNhanThanhTich  GhiNhanThanhTich[]
+  baoCaoThanhTich   BaoCaoThanhTich[]
+
+  @@map("LOAITHANHTICH")
+}
+
+// 8. KETTHUC
+model KetThuc {
+  maKetThuc    String         @id
+  maThanhVien  String         @unique
+  ngayGioMat   String
+  maNguyenNhan String
+  maDiaDiem    String
+
+  thanhVien    ThanhVien      @relation(fields: [maThanhVien], references: [maThanhVien], onDelete: Cascade)
+  nguyenNhan   NguyenNhanMat  @relation(fields: [maNguyenNhan], references: [maNguyenNhan])
+  diaDiem      DiaDiemMaiTang @relation(fields: [maDiaDiem], references: [maDiaDiem])
+  suKien       SuKien[]
+
+  @@map("KETTHUC")
+}
+
+// 9. NGUYENNHANMAT
+model NguyenNhanMat {
+  maNguyenNhan  String    @id
+  tenNguyenNhan String    @unique
+  ketThuc       KetThuc[]
+
+  @@map("NGUYENNHANMAT")
+}
+
+// 10. DIADIEMMAITANG
+model DiaDiemMaiTang {
+  maDiaDiem  String    @id
+  tenDiaDiem String    @unique
+  ketThuc    KetThuc[]
+
+  @@map("DIADIEMMAITANG")
+}
+
+// 11. BAOCAOTANGGIAM
+model BaoCaoTangGiam {
+  maCayGiaPha   String
+  nam           Int
+  soLuongSinh   Int       @default(0)
+  soLuongKetHon Int       @default(0)
+  soLuongMat    Int       @default(0)
+
+  cayGiaPha     CayGiaPha @relation(fields: [maCayGiaPha], references: [maCayGiaPha], onDelete: Cascade)
+
+  @@id([maCayGiaPha, nam])
+  @@map("BAOCAOTANGGIAM")
+}
+
+// 12. BAOCAOTHANHTICH
+model BaoCaoThanhTich {
+  maCayGiaPha     String
+  nam             Int
+  maLoaiThanhTich String
+  soLuong         Int           @default(0)
+
+  cayGiaPha       CayGiaPha     @relation(fields: [maCayGiaPha], references: [maCayGiaPha], onDelete: Cascade)
+  loaiThanhTich   LoaiThanhTich @relation(fields: [maLoaiThanhTich], references: [maLoaiThanhTich])
+
+  @@id([maCayGiaPha, nam, maLoaiThanhTich])
+  @@map("BAOCAOTHANHTICH")
+}
+
+// 13. SUKIEN
+model SuKien {
+  maSuKien       String          @id
+  maCayGiaPha    String
+  maNhanVatChinh String
+  maNguoiChuTri  String
+  maKetThuc      String?
+  maMocTuoi      String?
+  tenSuKien      String
+  loaiSuKien     String
+  ngayDienRa     String
+  ngayAmLich     Int?
+  thangAmLich    Int?
+  diaDiem        String          @default("")
+  ghiChu         String          @default("")
+
+  cayGiaPha      CayGiaPha       @relation(fields: [maCayGiaPha], references: [maCayGiaPha], onDelete: Cascade)
+  nhanVatChinh   ThanhVien       @relation("SuKienNhanVatChinh", fields: [maNhanVatChinh], references: [maThanhVien])
+  nguoiChuTri    ThanhVien       @relation("SuKienNguoiChuTri", fields: [maNguoiChuTri], references: [maThanhVien])
+  ketThuc        KetThuc?        @relation(fields: [maKetThuc], references: [maKetThuc])
+  mocTuoi        MocTuoiMungTho? @relation(fields: [maMocTuoi], references: [maMocTuoi])
+
+  @@index([maCayGiaPha])
+  @@map("SUKIEN")
+}
+
+// 14. MOCTUOIMUNGTHO
+model MocTuoiMungTho {
+  maMocTuoi       String   @id
+  tuoiMungTho     Int      @unique
+  danhHieuMungTho String
+  suKien          SuKien[]
+
+  @@map("MOCTUOIMUNGTHO")
+}
+
+// 15. PHIEUTHUQUY
+model PhieuThuQuy {
+  maPhieuThu      String     @id
+  maCayGiaPha     String
+  maThanhVienDong String
+  maLoaiThuChi    String
+  ngayThu         String
+  soTienThu       Int
+  maThuQuy        String
+  ghiChu          String     @default("")
+
+  cayGiaPha       CayGiaPha  @relation(fields: [maCayGiaPha], references: [maCayGiaPha], onDelete: Cascade)
+  thanhVienDong   ThanhVien  @relation("PhieuThuThanhVienDong", fields: [maThanhVienDong], references: [maThanhVien])
+  loaiThuChi      LoaiThuChi @relation(fields: [maLoaiThuChi], references: [maLoaiThuChi])
+  thuQuy          ThanhVien  @relation("PhieuThuThuQuy", fields: [maThuQuy], references: [maThanhVien])
+
+  @@index([maCayGiaPha])
+  @@map("PHIEUTHUQUY")
+}
+
+// 16. PHIEUCHIQUY
+model PhieuChiQuy {
+  maPhieuChi      String     @id
+  maCayGiaPha     String
+  maThanhVienNhan String
+  maLoaiThuChi    String
+  ngayChi         String
+  soTienChi       Int
+  maThuQuy        String
+  ghiChu          String     @default("")
+
+  cayGiaPha       CayGiaPha  @relation(fields: [maCayGiaPha], references: [maCayGiaPha], onDelete: Cascade)
+  thanhVienNhan   ThanhVien  @relation("PhieuChiThanhVienNhan", fields: [maThanhVienNhan], references: [maThanhVien])
+  loaiThuChi      LoaiThuChi @relation(fields: [maLoaiThuChi], references: [maLoaiThuChi])
+  thuQuy          ThanhVien  @relation("PhieuChiThuQuy", fields: [maThuQuy], references: [maThanhVien])
+
+  @@index([maCayGiaPha])
+  @@map("PHIEUCHIQUY")
+}
+
+// 17. LOAITHUCHI
+model LoaiThuChi {
+  maLoaiThuChi String        @id
+  tenLoaiThuChi String       @unique
+  phanLoai     String
+
+  phieuThuQuy  PhieuThuQuy[]
+  phieuChiQuy  PhieuChiQuy[]
+
+  @@map("LOAITHUCHI")
+}
+
+// 18. TAIKHOAN
+model TaiKhoan {
+  tenDangNhap   String        @id
+  matKhauHash   String
+  maThanhVien   String?       @unique
+  maNhomQuyen   String
+  ngayTao       String
+  trangThai     String        @default("Kích hoạt")
+  hoTenHienThi  String?
+
+  thanhVien     ThanhVien?    @relation(fields: [maThanhVien], references: [maThanhVien])
+  nhomNguoiDung NhomNguoiDung @relation(fields: [maNhomQuyen], references: [maNhomQuyen])
+  cayGiaPhaTao  CayGiaPha[]   @relation("CayGiaPhaNguoiTao")
+
+  @@map("TAIKHOAN")
+}
+
+// 19. NHOMNGUOIDUNG
+model NhomNguoiDung {
+  maNhomQuyen  String      @id
+  tenNhomQuyen String      @unique
+  moTa         String      @default("")
+
+  taiKhoan     TaiKhoan[]
+  phanQuyen    PhanQuyen[]
+
+  @@map("NHOMNGUOIDUNG")
+}
+
+// 20. CHUCNANG
+model ChucNang {
+  maChucNang          String      @id
+  tenChucNang         String
+  tenManHinhTuongUng  String
+  bieuMau             String?
+  nhomMenu            String
+
+  phanQuyen           PhanQuyen[]
+
+  @@map("CHUCNANG")
+}
+
+// 21. PHANQUYEN
+model PhanQuyen {
+  maNhomQuyen   String
+  maChucNang    String
+
+  nhomNguoiDung NhomNguoiDung @relation(fields: [maNhomQuyen], references: [maNhomQuyen], onDelete: Cascade)
+  chucNang      ChucNang      @relation(fields: [maChucNang], references: [maChucNang], onDelete: Cascade)
+
+  @@id([maNhomQuyen, maChucNang])
+  @@map("PHANQUYEN")
+}
+
+// 22. THAMSO
+model ThamSo {
+  tenThamSo String @id
+  giaTri    Int
+  moTa      String @default("")
+
+  @@map("THAMSO")
+}
+
+// 23. QUYTACXUNGHO
+model QuyTacXungHo {
+  maQuyTac      String @id
+  nhanhQuanHe   String
+  khoangCachDoi Int
+  gioiTinh      String
+  danhXung      String
+
+  @@map("QUYTACXUNGHO")
+}

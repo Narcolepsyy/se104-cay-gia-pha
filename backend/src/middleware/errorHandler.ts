@@ -1,0 +1,22 @@
+import type { NextFunction, Request, Response } from 'express';
+import { ZodError } from 'zod';
+import { sendError } from '../utils/response.js';
+
+export function notFoundHandler(_req: Request, res: Response): Response {
+  return sendError(res, 'Đường dẫn API không tồn tại', 404);
+}
+
+export function errorHandler(
+  err: unknown,
+  _req: Request,
+  res: Response,
+  _next: NextFunction
+): Response {
+  if (err instanceof ZodError) {
+    return sendError(res, 'Dữ liệu đầu vào không hợp lệ', 400, err.flatten());
+  }
+
+  console.error('[API Error]', err);
+  const message = err instanceof Error ? err.message : 'Lỗi máy chủ nội bộ';
+  return sendError(res, message, 500);
+}
