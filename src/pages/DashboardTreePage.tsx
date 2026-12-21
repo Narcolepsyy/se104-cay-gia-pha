@@ -1,4 +1,13 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { fetchTreeGraphApi, type GraphLink, type GraphStats } from '../services/memberApi';
+import {
+  buildGraphAdjacency,
+  buildTreeHierarchy,
+  computeLineageIds,
+  deriveGraphStats,
+  findUnrenderedSpouseLinks,
+  type TreeNodeUnit,
+} from '../utils/treeGraph';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   CalendarHeart,
@@ -6,8 +15,10 @@ import {
   GitBranch,
   GitCompareArrows,
   Heart,
+  Loader2,
   Minus,
   Plus,
+  RefreshCw,
   Search,
   Sparkles,
   UserPlus,
@@ -17,7 +28,7 @@ import { useGenealogy } from '../store/GenealogyContext';
 import type { ThanhVien } from '../types/models';
 import { formatDateTimeVN, formatDateVN, formatVND, getYearFromIso } from '../utils/format';
 import { formatLunarShort, getNextAnniversaryInfo } from '../utils/lunar';
-import { PrimaryButton, SecondaryButton, StatusBadge } from '../components/ui/Primitives';
+import { FeedbackBanner, PrimaryButton, SecondaryButton, StatusBadge } from '../components/ui/Primitives';
 import { BrassCorner, CloudDivider } from '../components/ui/HeritageArt';
 import {
   GenderMarkIcon,
@@ -28,71 +39,6 @@ import {
 import { AncestralAvatar, PedigreeLegendBar } from '../components/ui/ArchivalComponents';
 import { AmbientInkCanvas } from '../components/ui/AmbientInkCanvas';
 import { playBloodlineChime, playSealStamp, playWoodClick } from '../utils/gameAudio';
-
-interface TreeNodeUnit {
-  primary: ThanhVien;
-  spouses: ThanhVien[];
-  children: TreeNodeUnit[];
-}
-
-function buildTreeHierarchy(members: ThanhVien[], maxGen: number): TreeNodeUnit[] {
-  const byId = new Map(members.map((m) => [m.maThanhVien, m]));
-  const isSpouseRecord = (m: ThanhVien) =>
-    m.maLoaiQuanHe === 'LQH02' && m.maThanhVienCu !== null && !m.maCha && !m.maMe;
-
-  const spouseMap = new Map<string, ThanhVien[]>();
-  for (const m of members) {
-    if (isSpouseRecord(m) && m.maThanhVienCu) {
-      const list = spouseMap.get(m.maThanhVienCu) ?? [];
-      list.push(m);
-      spouseMap.set(m.maThanhVienCu, list);
-    }
-  }
-
-  const bloodMembers = members.filter((m) => !isSpouseRecord(m));
-  const childrenMap = new Map<string, ThanhVien[]>();
-
-  for (const m of bloodMembers) {
-    if (m.doi > maxGen) continue;
-    let parentAnchor: string | null = null;
-    if (m.maCha && byId.has(m.maCha) && !isSpouseRecord(byId.get(m.maCha)!)) {
-      parentAnchor = m.maCha;
-    } else if (m.maMe && byId.has(m.maMe) && !isSpouseRecord(byId.get(m.maMe)!)) {
-      parentAnchor = m.maMe;
-    } else if (m.maThanhVienCu && byId.has(m.maThanhVienCu)) {
-      parentAnchor = m.maThanhVienCu;
-    }
-    if (parentAnchor) {
-      const list = childrenMap.get(parentAnchor) ?? [];
-      list.push(m);
-      childrenMap.set(parentAnchor, list);
-    }
-  }
-
-  for (const list of childrenMap.values()) {
-    list.sort((a, b) => a.ngayGioSinh.localeCompare(b.ngayGioSinh));
-  }
-
-  const roots = bloodMembers
-    .filter((m) => m.doi === 1 || (!m.maCha && !m.maMe && !m.maThanhVienCu))
-    .sort((a, b) => a.ngayGioSinh.localeCompare(b.ngayGioSinh));
-
-  const visited = new Set<string>();
-  const buildUnit = (member: ThanhVien): TreeNodeUnit => {
-    visited.add(member.maThanhVien);
-    const spouses = spouseMap.get(member.maThanhVien) ?? [];
-    const directChildren = (childrenMap.get(member.maThanhVien) ?? []).filter(
-      (c) => !visited.has(c.maThanhVien) && c.doi <= maxGen
-    );
-    return {
-      primary: member,
-      spouses,
-      children: directChildren.map(buildUnit),
-    };
-  };
-
-  return roots.filter((r) => r.doi <= maxGen).map(buildUnit);
-}
 
 /* Dual-Realm Ancestral Tablet (Kim Bài / Linh Bài) with Bloodline Illumination & Pentatonic Hover */
 const ArchivalPlaque: React.FC<{
@@ -107,7 +53,7 @@ const ArchivalPlaque: React.FC<{
   isLight: boolean;
   onSelect: (m: ThanhVien) => void;
   onHoverChange: (id: string | null, doi?: number) => void;
-}> = ({
+}> = React.memo(({
   member,
   deathYear,
   occupationName,
@@ -150,34 +96,30 @@ const ArchivalPlaque: React.FC<{
   return (
     <button
       type="button"
+      data-member-id={member.maThanhVien}
       onClick={() => onSelect(member)}
       onMouseEnter={() => onHoverChange(member.maThanhVien, member.doi)}
       onMouseLeave={() => onHoverChange(null)}
-      className={`group seal-press relative w-[202px] rounded-[2px] border text-left transition-all duration-200 px-3 py-2.5 plaque-shadow backdrop-blur-xs ${
-        isDimmed ? 'opacity-40 scale-[0.98]' : 'opacity-100'
-      } ${cardTone}`}
+      className={`group seal-press relative w-[202px] rounded-[2px] border text-left transition-all duration-200 px-3 py-2.5 plaque-shadow backdrop-blur-xs ${isDimmed ? 'opacity-40 scale-[0.98]' : 'opacity-100'
+        } ${cardTone}`}
     >
       {member.doi === 1 && !isSpouse && (
         <>
           <span
-            className={`pointer-events-none absolute left-1 top-1 h-2 w-2 border-l border-t ${
-              isLight ? 'border-[#A67C2E]' : 'border-[#E5C682]'
-            }`}
+            className={`pointer-events-none absolute left-1 top-1 h-2 w-2 border-l border-t ${isLight ? 'border-[#A67C2E]' : 'border-[#E5C682]'
+              }`}
           />
           <span
-            className={`pointer-events-none absolute right-1 top-1 h-2 w-2 border-r border-t ${
-              isLight ? 'border-[#A67C2E]' : 'border-[#E5C682]'
-            }`}
+            className={`pointer-events-none absolute right-1 top-1 h-2 w-2 border-r border-t ${isLight ? 'border-[#A67C2E]' : 'border-[#E5C682]'
+              }`}
           />
           <span
-            className={`pointer-events-none absolute bottom-1 left-1 h-2 w-2 border-b border-l ${
-              isLight ? 'border-[#A67C2E]' : 'border-[#E5C682]'
-            }`}
+            className={`pointer-events-none absolute bottom-1 left-1 h-2 w-2 border-b border-l ${isLight ? 'border-[#A67C2E]' : 'border-[#E5C682]'
+              }`}
           />
           <span
-            className={`pointer-events-none absolute bottom-1 right-1 h-2 w-2 border-b border-r ${
-              isLight ? 'border-[#A67C2E]' : 'border-[#E5C682]'
-            }`}
+            className={`pointer-events-none absolute bottom-1 right-1 h-2 w-2 border-b border-r ${isLight ? 'border-[#A67C2E]' : 'border-[#E5C682]'
+              }`}
           />
         </>
       )}
@@ -207,9 +149,8 @@ const ArchivalPlaque: React.FC<{
               : `ĐỜI ${member.doi}`}
         </span>
         <span
-          className={`inline-flex items-center gap-0.5 ${
-            isLight ? 'text-[#7A6C5C]' : 'text-[#9E907C]'
-          }`}
+          className={`inline-flex items-center gap-0.5 ${isLight ? 'text-[#7A6C5C]' : 'text-[#9E907C]'
+            }`}
           title={member.gioiTinh}
         >
           <GenderMarkIcon gender={member.gioiTinh} />
@@ -227,18 +168,16 @@ const ArchivalPlaque: React.FC<{
         />
         <div className="min-w-0 flex-1">
           <div
-            className={`font-heritage truncate text-[13.5px] font-bold ${
-              isLight
-                ? 'text-[#1B1714] group-hover:text-[#9B1F24]'
-                : 'text-[#FAF4E6] group-hover:text-[#F8E2B0]'
-            }`}
+            className={`font-heritage truncate text-[13.5px] font-bold ${isLight
+              ? 'text-[#1B1714] group-hover:text-[#9B1F24]'
+              : 'text-[#FAF4E6] group-hover:text-[#F8E2B0]'
+              }`}
           >
             {member.hoTen}
           </div>
           <div
-            className={`mt-0.5 font-mono text-[10.5px] ${
-              isLight ? 'text-[#5C5043]' : 'text-[#B5A894]'
-            }`}
+            className={`mt-0.5 font-mono text-[10.5px] ${isLight ? 'text-[#5C5043]' : 'text-[#B5A894]'
+              }`}
           >
             {birthYear} — {deceased ? deathYear || 'Đã mất' : 'Nay'}
           </div>
@@ -246,42 +185,39 @@ const ArchivalPlaque: React.FC<{
       </div>
 
       <div
-        className={`mt-2 flex items-center justify-between gap-1.5 border-t pt-1.5 text-[10.5px] ${
-          isLight ? 'border-[#E3D7C2]' : 'border-[#C9A45C]/18'
-        }`}
+        className={`mt-2 flex items-center justify-between gap-1.5 border-t pt-1.5 text-[10.5px] ${isLight ? 'border-[#E3D7C2]' : 'border-[#C9A45C]/18'
+          }`}
       >
         <span className={`truncate ${isLight ? 'text-[#6A5E50]' : 'text-[#9E907C]'}`}>
           {occupationName}
         </span>
         {deceased ? (
           <span
-            className={`inline-flex shrink-0 items-center gap-0.5 font-heritage italic text-[10.5px] ${
-              isLight ? 'text-[#9B1F24]' : 'text-[#EE888D]'
-            }`}
+            className={`inline-flex shrink-0 items-center gap-0.5 font-heritage italic text-[10.5px] ${isLight ? 'text-[#9B1F24]' : 'text-[#EE888D]'
+              }`}
           >
             <MemorialLotusIcon size={12} />
             <span>Mất</span>
           </span>
         ) : (
           <span
-            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-              isLight
-                ? 'bg-[#245C52]'
-                : 'bg-[#52AC9C] shadow-[0_0_6px_rgba(82,172,156,0.75)]'
-            }`}
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${isLight
+              ? 'bg-[#245C52]'
+              : 'bg-[#52AC9C] shadow-[0_0_6px_rgba(82,172,156,0.75)]'
+              }`}
             title="Còn sống"
           />
         )}
       </div>
     </button>
   );
-};
+});
+ArchivalPlaque.displayName = 'ArchivalPlaque';
 
 export const DashboardTreePage: React.FC = () => {
   const {
     db,
     activeTree,
-    treeMembers,
     treeDeaths,
     treeEvents,
     treeAchievements,
@@ -289,24 +225,84 @@ export const DashboardTreePage: React.FC = () => {
     soNgayNhacGio,
     navigate,
     canAccess,
-    isAdmin,
     theme,
   } = useGenealogy();
 
-  const isLight = theme === 'light';
-
-  const maxAvailableGen = useMemo(
-    () => treeMembers.reduce((mx, m) => Math.max(mx, m.doi), 1),
-    [treeMembers]
-  );
+  const [treeMembers, setTreeMembers] = useState<ThanhVien[]>([]);
+  const [graphLinks, setGraphLinks] = useState<GraphLink[]>([]);
+  const [graphStats, setGraphStats] = useState<GraphStats | null>(null);
+  const [graphLoading, setGraphLoading] = useState<boolean>(false);
+  const [graphError, setGraphError] = useState<string>('');
+  const [retryKey, setRetryKey] = useState<number>(0);
 
   const [searchText, setSearchText] = useState('');
-  const [maxGenFilter, setMaxGenFilter] = useState<number>(10);
+  const [maxGenFilter, setMaxGenFilter] = useState<number | null>(null);
   const [zoom, setZoom] = useState<number>(() =>
     typeof window !== 'undefined' && window.innerWidth < 768 ? 0.54 : 0.75
   );
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [hoveredMemberId, setHoveredMemberId] = useState<string | null>(null);
+
+  const requestIdRef = useRef(0);
+  const centeredTreeRef = useRef<string | null>(null);
+
+  const activeTreeId = activeTree?.maCayGiaPha ?? null;
+
+  useEffect(() => {
+    const requestId = ++requestIdRef.current;
+    setSelectedMemberId(null);
+    setHoveredMemberId(null);
+    setMaxGenFilter(null);
+    setTreeMembers([]);
+    setGraphLinks([]);
+    setGraphStats(null);
+    setGraphError('');
+    centeredTreeRef.current = null;
+
+    if (!activeTreeId) {
+      setGraphLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setGraphLoading(true);
+
+    void fetchTreeGraphApi(activeTreeId, { signal: controller.signal }).then((result) => {
+      if (controller.signal.aborted || requestId !== requestIdRef.current || result.aborted) {
+        return;
+      }
+      setGraphLoading(false);
+      if (
+        result.ok &&
+        Array.isArray(result.data?.members) &&
+        Array.isArray(result.data?.links)
+      ) {
+        setTreeMembers(result.data.members);
+        setGraphLinks(result.data.links);
+        setGraphStats(result.data.stats ?? deriveGraphStats(result.data.members));
+      } else {
+        setGraphError(result.message || 'Không thể tải dữ liệu sơ đồ gia phả.');
+      }
+    });
+
+    return () => {
+      controller.abort();
+    };
+  }, [activeTreeId, retryKey]);
+
+  const isLight = theme === 'light';
+
+  const effectiveStats = useMemo(
+    () => graphStats ?? deriveGraphStats(treeMembers),
+    [graphStats, treeMembers]
+  );
+
+  const maxAvailableGen = useMemo(() => {
+    if (effectiveStats.byGeneration.length > 0) {
+      return effectiveStats.byGeneration[effectiveStats.byGeneration.length - 1].generation;
+    }
+    return treeMembers.reduce((mx, m) => Math.max(mx, m.doi), 1);
+  }, [effectiveStats.byGeneration, treeMembers]);
 
   // Game-feel keyboard shortcuts: [ / ] zoom, Esc close drawer
   useEffect(() => {
@@ -319,10 +315,10 @@ export const DashboardTreePage: React.FC = () => {
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === '[') {
         playWoodClick();
-        setZoom((z) => Math.max(0.55, +(z - 0.08).toFixed(2)));
+        setZoom((z) => Math.max(0.35, +(z - 0.08).toFixed(2)));
       } else if (e.key === ']') {
         playWoodClick();
-        setZoom((z) => Math.min(1.2, +(z + 0.08).toFixed(2)));
+        setZoom((z) => Math.min(1.4, +(z + 0.08).toFixed(2)));
       }
     };
     window.addEventListener('keydown', onKey);
@@ -331,8 +327,11 @@ export const DashboardTreePage: React.FC = () => {
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (!activeTreeId || graphLoading || graphError || treeMembers.length === 0) return;
+    if (centeredTreeRef.current === activeTreeId) return;
     const el = scrollContainerRef.current;
     if (!el) return;
+    centeredTreeRef.current = activeTreeId;
     const raf = requestAnimationFrame(() => {
       const overflowX = el.scrollWidth - el.clientWidth;
       if (overflowX > 0) {
@@ -340,7 +339,7 @@ export const DashboardTreePage: React.FC = () => {
       }
     });
     return () => cancelAnimationFrame(raf);
-  }, [activeTree?.maCayGiaPha, maxGenFilter, zoom]);
+  }, [activeTreeId, graphLoading, graphError, treeMembers.length]);
 
   const dragStateRef = useRef<{
     dragging: boolean;
@@ -402,57 +401,92 @@ export const DashboardTreePage: React.FC = () => {
     [treeMembers]
   );
 
-  const activeLineageIds = useMemo(() => {
-    const focusId = hoveredMemberId;
-    if (!focusId || !memberById.has(focusId)) return null;
-    const set = new Set<string>([focusId]);
-    const focus = memberById.get(focusId)!;
+  const adjacency = useMemo(
+    () => buildGraphAdjacency(treeMembers, graphLinks),
+    [treeMembers, graphLinks]
+  );
 
-    for (const m of treeMembers) {
-      if (
-        (m.maLoaiQuanHe === 'LQH02' && m.maThanhVienCu === focusId) ||
-        (focus.maLoaiQuanHe === 'LQH02' && focus.maThanhVienCu === m.maThanhVien)
-      ) {
-        set.add(m.maThanhVien);
-      }
-    }
-
-    const upQueue = Array.from(set);
-    while (upQueue.length > 0) {
-      const curr = memberById.get(upQueue.shift()!);
-      if (!curr) continue;
-      for (const pid of [curr.maCha, curr.maMe]) {
-        if (pid && !set.has(pid)) {
-          set.add(pid);
-          upQueue.push(pid);
-        }
-      }
-    }
-
-    const downQueue = [focusId];
-    while (downQueue.length > 0) {
-      const pid = downQueue.shift()!;
-      for (const child of treeMembers) {
-        if (
-          (child.maCha === pid ||
-            child.maMe === pid ||
-            (child.maLoaiQuanHe === 'LQH01' && child.maThanhVienCu === pid)) &&
-          !set.has(child.maThanhVien)
-        ) {
-          set.add(child.maThanhVien);
-          downQueue.push(child.maThanhVien);
-        }
-      }
-    }
-    return set;
-  }, [hoveredMemberId, memberById, treeMembers]);
+  const activeLineageIds = useMemo(
+    () => computeLineageIds(hoveredMemberId, adjacency, memberById),
+    [hoveredMemberId, adjacency, memberById]
+  );
 
   const hoveredMember = hoveredMemberId ? memberById.get(hoveredMemberId) ?? null : null;
 
+  const effectiveMaxGen = maxGenFilter === null ? maxAvailableGen : Math.min(maxGenFilter, maxAvailableGen);
   const treeUnits = useMemo(
-    () => buildTreeHierarchy(treeMembers, Math.min(maxGenFilter, maxAvailableGen)),
-    [treeMembers, maxGenFilter, maxAvailableGen]
+    () => buildTreeHierarchy(treeMembers, effectiveMaxGen, graphLinks, adjacency),
+    [treeMembers, effectiveMaxGen, graphLinks, adjacency]
   );
+
+  const crossBranchSpouseLinks = useMemo(
+    () => findUnrenderedSpouseLinks(treeUnits, graphLinks),
+    [treeUnits, graphLinks]
+  );
+
+  const treeContentRef = useRef<HTMLDivElement>(null);
+  const [crossSpouseSegments, setCrossSpouseSegments] = useState<
+    Array<{ key: string; source: string; target: string; x1: number; y1: number; x2: number; y2: number }>
+  >([]);
+
+  useLayoutEffect(() => {
+    if (crossBranchSpouseLinks.length === 0) {
+      setCrossSpouseSegments((prev) => (prev.length === 0 ? prev : []));
+      return;
+    }
+    const container = treeContentRef.current;
+    if (!container) return;
+
+    const measure = () => {
+      const getTopCenter = (memberId: string) => {
+        const el = container.querySelector(
+          `[data-member-id="${CSS.escape ? CSS.escape(memberId) : memberId}"]`
+        ) as HTMLElement | null;
+        if (!el) return null;
+        let x = el.offsetLeft + el.offsetWidth / 2;
+        let y = el.offsetTop;
+        let parent = el.offsetParent as HTMLElement | null;
+        while (parent && parent !== container) {
+          x += parent.offsetLeft;
+          y += parent.offsetTop;
+          parent = parent.offsetParent as HTMLElement | null;
+        }
+        if (parent !== container) return null;
+        return { x, y };
+      };
+
+      const next: Array<{
+        key: string;
+        source: string;
+        target: string;
+        x1: number;
+        y1: number;
+        x2: number;
+        y2: number;
+      }> = [];
+      for (const link of crossBranchSpouseLinks) {
+        const p1 = getTopCenter(link.source);
+        const p2 = getTopCenter(link.target);
+        if (!p1 || !p2) continue;
+        next.push({
+          key: `${link.source}__${link.target}`,
+          source: link.source,
+          target: link.target,
+          x1: p1.x,
+          y1: p1.y,
+          x2: p2.x,
+          y2: p2.y,
+        });
+      }
+      setCrossSpouseSegments(next);
+    };
+
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [crossBranchSpouseLinks, treeUnits]);
 
   const normalizedSearch = searchText.trim().toLowerCase();
   const matchedIds = useMemo(() => {
@@ -485,8 +519,8 @@ export const DashboardTreePage: React.FC = () => {
     [treeEvents]
   );
 
-  const livingCount = treeMembers.filter((m) => m.trangThai === 'Còn sống').length;
-  const deceasedCount = treeMembers.length - livingCount;
+  const livingCount = effectiveStats.living;
+  const deceasedCount = effectiveStats.deceased;
   const selectedMember = selectedMemberId ? memberById.get(selectedMemberId) ?? null : null;
 
   const clanShortSeal = useMemo(() => {
@@ -499,15 +533,15 @@ export const DashboardTreePage: React.FC = () => {
     };
   }, [activeTree]);
 
-  const handlePlaqueHover = (id: string | null, doi?: number) => {
+  const handlePlaqueHover = useCallback((id: string | null, doi?: number) => {
     setHoveredMemberId(id);
     if (id && doi) playBloodlineChime(doi);
-  };
+  }, []);
 
-  const handleSelectPlaque = (m: ThanhVien) => {
+  const handleSelectPlaque = useCallback((m: ThanhVien) => {
     playSealStamp();
     setSelectedMemberId(m.maThanhVien);
-  };
+  }, []);
 
   const renderUnit = (unit: TreeNodeUnit): React.ReactNode => {
     const deathPrimary = deathByMemberId.get(unit.primary.maThanhVien);
@@ -537,28 +571,25 @@ export const DashboardTreePage: React.FC = () => {
               <React.Fragment key={sp.maThanhVien}>
                 <div className="flex items-center" title="Quan hệ hôn nhân (Vợ – Chồng)">
                   <div
-                    className={`h-[1.5px] w-2.5 transition-colors ${
-                      primaryInLineage && spInLineage
-                        ? isLight
-                          ? 'bg-[#9B1F24]'
-                          : 'bg-[#F2DA9F]'
-                        : lineColor
-                    }`}
+                    className={`h-[1.5px] w-2.5 transition-colors ${primaryInLineage && spInLineage
+                      ? isLight
+                        ? 'bg-[#9B1F24]'
+                        : 'bg-[#F2DA9F]'
+                      : lineColor
+                      }`}
                   />
                   <MarriageKnotIcon
                     size={24}
-                    className={`shrink-0 transition-opacity ${
-                      primaryDimmed && spDimmed ? 'opacity-35' : 'opacity-100'
-                    }`}
+                    className={`shrink-0 transition-opacity ${primaryDimmed && spDimmed ? 'opacity-35' : 'opacity-100'
+                      }`}
                   />
                   <div
-                    className={`h-[1.5px] w-2.5 transition-colors ${
-                      primaryInLineage && spInLineage
-                        ? isLight
-                          ? 'bg-[#9B1F24]'
-                          : 'bg-[#F2DA9F]'
-                        : lineColor
-                    }`}
+                    className={`h-[1.5px] w-2.5 transition-colors ${primaryInLineage && spInLineage
+                      ? isLight
+                        ? 'bg-[#9B1F24]'
+                        : 'bg-[#F2DA9F]'
+                      : lineColor
+                      }`}
                   />
                 </div>
                 <ArchivalPlaque
@@ -614,41 +645,51 @@ export const DashboardTreePage: React.FC = () => {
     if (!selectedMember) return null;
     const father = selectedMember.maCha ? memberById.get(selectedMember.maCha) : null;
     const mother = selectedMember.maMe ? memberById.get(selectedMember.maMe) : null;
-    const spouses = treeMembers.filter(
-      (m) =>
-        (m.maLoaiQuanHe === 'LQH02' && m.maThanhVienCu === selectedMember.maThanhVien) ||
-        (selectedMember.maLoaiQuanHe === 'LQH02' && selectedMember.maThanhVienCu === m.maThanhVien)
-    );
-    const children = treeMembers.filter(
-      (m) =>
-        m.maCha === selectedMember.maThanhVien ||
-        m.maMe === selectedMember.maThanhVien ||
-        (m.maLoaiQuanHe === 'LQH01' && m.maThanhVienCu === selectedMember.maThanhVien)
-    );
+    const spouses = (adjacency.spousesById.get(selectedMember.maThanhVien) ?? [])
+      .map((id) => memberById.get(id))
+      .filter((m): m is ThanhVien => !!m);
+    const children = (adjacency.childrenById.get(selectedMember.maThanhVien) ?? [])
+      .map((id) => memberById.get(id))
+      .filter((m): m is ThanhVien => !!m);
     const achievements = treeAchievements.filter((a) => a.maThanhVien === selectedMember.maThanhVien);
     const death = deathByMemberId.get(selectedMember.maThanhVien);
     const gioEvent = treeEvents.find(
       (e) => e.loaiSuKien === 'Giỗ' && e.maNhanVatChinh === selectedMember.maThanhVien
     );
     return { father, mother, spouses, children, achievements, death, gioEvent };
-  }, [selectedMember, memberById, treeMembers, treeAchievements, deathByMemberId, treeEvents]);
+  }, [selectedMember, memberById, adjacency, treeAchievements, deathByMemberId, treeEvents]);
 
   return (
     <div className={`flex flex-1 flex-col min-w-0 ${isLight ? 'bg-[#F3EDE0]' : 'bg-[#0E1112]'}`}>
+      {graphError && (
+        <div className="px-5 pt-4 sm:px-7">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex-1 min-w-[240px] [&>div]:mb-0">
+              <FeedbackBanner type="error" message={graphError} />
+            </div>
+            <SecondaryButton
+              type="button"
+              className="py-1.5 text-xs"
+              icon={<RefreshCw className="h-3.5 w-3.5" />}
+              onClick={() => setRetryKey((k) => k + 1)}
+            >
+              Thử lại
+            </SecondaryButton>
+          </div>
+        </div>
+      )}
       {/* Masthead Header */}
       <section
-        className={`no-print border-b px-5 py-4 sm:px-7 ${
-          isLight ? 'border-[#D9CBB0] bg-[#FAF6EC]' : 'border-[#C9A45C]/22 bg-[#14110F]'
-        }`}
+        className={`no-print border-b px-5 py-4 sm:px-7 ${isLight ? 'border-[#D9CBB0] bg-[#FAF6EC]' : 'border-[#C9A45C]/22 bg-[#14110F]'
+          }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
             <div
-              className={`hidden h-11 w-11 shrink-0 flex-col items-center justify-center rounded-[2px] border font-heritage text-[9.5px] font-bold leading-tight tracking-wider sm:flex ${
-                isLight
-                  ? 'border-[#B58932] bg-[#FFFDF8] text-[#9B1F24]'
-                  : 'border-[#D4B16A]/65 bg-gradient-to-b from-[#2A1416] to-[#1A0D0E] text-[#F2DA9F]'
-              }`}
+              className={`hidden h-11 w-11 shrink-0 flex-col items-center justify-center rounded-[2px] border font-heritage text-[9.5px] font-bold leading-tight tracking-wider sm:flex ${isLight
+                ? 'border-[#B58932] bg-[#FFFDF8] text-[#9B1F24]'
+                : 'border-[#D4B16A]/65 bg-gradient-to-b from-[#2A1416] to-[#1A0D0E] text-[#F2DA9F]'
+                }`}
             >
               <span>{clanShortSeal.top}</span>
               <span>{clanShortSeal.bottom}</span>
@@ -701,11 +742,10 @@ export const DashboardTreePage: React.FC = () => {
 
       {/* Hairline-Divided 4-Column Telemetry Strip */}
       <section
-        className={`grid grid-cols-2 border-b divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x ${
-          isLight
-            ? 'border-[#D9CBB0] bg-[#FBF8F1] divide-[#E2D6BF]'
-            : 'border-[#C9A45C]/20 bg-[#12100E] divide-[#C9A45C]/15'
-        }`}
+        className={`grid grid-cols-2 border-b divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x ${isLight
+          ? 'border-[#D9CBB0] bg-[#FBF8F1] divide-[#E2D6BF]'
+          : 'border-[#C9A45C]/20 bg-[#12100E] divide-[#C9A45C]/15'
+          }`}
       >
         <div className="px-5 py-3.5 sm:px-6">
           <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A8C78]">
@@ -713,10 +753,12 @@ export const DashboardTreePage: React.FC = () => {
           </div>
           <div className="mt-1.5 flex items-baseline gap-2.5">
             <span className="font-heritage text-2xl font-bold text-[#FCF7EA]">
-              {String(treeMembers.length).padStart(2, '0')}
+              {graphLoading ? '—' : String(effectiveStats.total).padStart(2, '0')}
             </span>
             <span className="text-[11.5px] text-[#ABA08E]">
-              ({livingCount} còn sống · {deceasedCount} đã mất)
+              {graphLoading
+                ? 'Đang tải...'
+                : `(${livingCount} còn sống · ${deceasedCount} đã mất)`}
             </span>
           </div>
         </div>
@@ -727,7 +769,7 @@ export const DashboardTreePage: React.FC = () => {
           </div>
           <div className="mt-1.5 flex items-baseline gap-2.5">
             <span className="font-heritage text-2xl font-bold text-[#FCF7EA]">
-              {maxAvailableGen}
+              {graphLoading ? '—' : effectiveStats.generations}
             </span>
             <span className="text-[11.5px] text-[#ABA08E]">
               Thế hệ · {treeAchievements.length} thành tích
@@ -738,9 +780,8 @@ export const DashboardTreePage: React.FC = () => {
         <button
           type="button"
           onClick={() => canAccess('quy-dong-ho') && navigate('quy-dong-ho')}
-          className={`px-5 py-3.5 text-left transition sm:px-6 ${
-            isLight ? 'hover:bg-[#F3ECE0]' : 'hover:bg-[#1A1613]'
-          }`}
+          className={`px-5 py-3.5 text-left transition sm:px-6 ${isLight ? 'hover:bg-[#F3ECE0]' : 'hover:bg-[#1A1613]'
+            }`}
         >
           <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A8C78]">
             03. Công quỹ dòng họ
@@ -759,9 +800,8 @@ export const DashboardTreePage: React.FC = () => {
         <button
           type="button"
           onClick={() => canAccess('su-kien') && navigate('su-kien')}
-          className={`px-5 py-3.5 text-left transition sm:px-6 ${
-            isLight ? 'hover:bg-[#F3ECE0]' : 'hover:bg-[#1A1613]'
-          }`}
+          className={`px-5 py-3.5 text-left transition sm:px-6 ${isLight ? 'hover:bg-[#F3ECE0]' : 'hover:bg-[#1A1613]'
+            }`}
         >
           <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A8C78]">
             04. Lịch giỗ cận kề
@@ -788,16 +828,14 @@ export const DashboardTreePage: React.FC = () => {
             src={isLight ? '/art/login-game-stage-light.jpg' : '/art/login-game-stage.jpg'}
             alt=""
             aria-hidden="true"
-            className={`animate-mist-drift pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-bottom select-none ${
-              isLight ? 'opacity-[0.22]' : 'opacity-[0.17]'
-            }`}
+            className={`animate-mist-drift pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-bottom select-none ${isLight ? 'opacity-[0.22]' : 'opacity-[0.17]'
+              }`}
           />
           <div
-            className={`pointer-events-none absolute inset-0 z-0 bg-gradient-to-b ${
-              isLight
-                ? 'from-[#EFE8D8]/85 via-[#EFE8D8]/55 to-[#EFE8D8]/88'
-                : 'from-[#0F1213]/82 via-[#0F1213]/58 to-[#0F1213]/88'
-            }`}
+            className={`pointer-events-none absolute inset-0 z-0 bg-gradient-to-b ${isLight
+              ? 'from-[#EFE8D8]/85 via-[#EFE8D8]/55 to-[#EFE8D8]/88'
+              : 'from-[#0F1213]/82 via-[#0F1213]/58 to-[#0F1213]/88'
+              }`}
           />
           <AmbientInkCanvas
             theme={isLight ? 'paper' : 'twilight'}
@@ -815,17 +853,16 @@ export const DashboardTreePage: React.FC = () => {
             </div>
 
             <div
-              className={`flex items-center rounded-[2px] border text-[11px] font-mono backdrop-blur-xs ${
-                isLight
-                  ? 'border-[#C9B38B] bg-[#FAF6EC]/92 text-[#54483C]'
-                  : 'border-[#C9A45C]/35 bg-[#151210]/90 text-[#CFC4B2]'
-              }`}
+              className={`flex items-center rounded-[2px] border text-[11px] font-mono backdrop-blur-xs ${isLight
+                ? 'border-[#C9B38B] bg-[#FAF6EC]/92 text-[#54483C]'
+                : 'border-[#C9A45C]/35 bg-[#151210]/90 text-[#CFC4B2]'
+                }`}
             >
               <button
                 type="button"
                 onClick={() => {
                   playWoodClick();
-                  setZoom((z) => Math.max(0.55, +(z - 0.08).toFixed(2)));
+                  setZoom((z) => Math.max(0.35, +(z - 0.08).toFixed(2)));
                 }}
                 className="px-2 py-1 hover:opacity-80"
                 title="Thu nhỏ (Phím [)"
@@ -839,28 +876,29 @@ export const DashboardTreePage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   playWoodClick();
-                  setZoom((z) => Math.min(1.2, +(z + 0.08).toFixed(2)));
+                  setZoom((z) => Math.min(1.4, +(z + 0.08).toFixed(2)));
                 }}
-                className={`border-r px-2 py-1 hover:opacity-80 ${
-                  isLight ? 'border-[#D9CBB0]' : 'border-[#C9A45C]/25'
-                }`}
+                className={`border-r px-2 py-1 hover:opacity-80 ${isLight ? 'border-[#D9CBB0]' : 'border-[#C9A45C]/25'
+                  }`}
                 title="Phóng to (Phím ])"
               >
                 <Plus className="h-3 w-3" />
               </button>
               <select
                 aria-label="Phạm vi đời hiển thị"
-                value={maxGenFilter}
-                onChange={(e) => setMaxGenFilter(Number(e.target.value))}
+                value={maxGenFilter === null ? 'all' : String(maxGenFilter)}
+                onChange={(e) =>
+                  setMaxGenFilter(e.target.value === 'all' ? null : Number(e.target.value))
+                }
                 className="bg-transparent px-2.5 py-1 font-mono text-[10.5px] uppercase focus:outline-none"
               >
-                <option value={10} className={isLight ? 'bg-[#FFFDF8] text-[#1B1714]' : 'bg-[#161310] text-[#FAF4E6]'}>
+                <option value="all" className={isLight ? 'bg-[#FFFDF8] text-[#1B1714]' : 'bg-[#161310] text-[#FAF4E6]'}>
                   Hiển thị: {maxAvailableGen} thế hệ
                 </option>
                 {Array.from({ length: maxAvailableGen }, (_, i) => i + 1).map((g) => (
                   <option
                     key={g}
-                    value={g}
+                    value={String(g)}
                     className={isLight ? 'bg-[#FFFDF8] text-[#1B1714]' : 'bg-[#161310] text-[#FAF4E6]'}
                   >
                     Đời 1 → Đời {g}
@@ -883,17 +921,52 @@ export const DashboardTreePage: React.FC = () => {
             onMouseMove={handleCanvasMouseMove}
             onMouseUp={handleCanvasMouseUp}
             onMouseLeave={handleCanvasMouseUp}
-            className={`relative z-10 flex-1 overflow-auto px-6 py-7 min-h-[520px] ${
-              isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
-            }`}
+            className={`relative z-10 flex-1 overflow-auto px-6 py-7 min-h-[520px] ${isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
+              }`}
           >
-            {treeUnits.length === 0 ? (
+            {graphLoading ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex flex-col items-center justify-center py-24 text-center"
+              >
+                <Loader2 className={`h-8 w-8 animate-spin ${isLight ? 'text-[#9B1F24]' : 'text-[#E5C682]'}`} />
+                <p
+                  className={`font-heritage mt-3 text-base font-semibold ${isLight ? 'text-[#2A221B]' : 'text-[#FAF4E6]'}`}
+                >
+                  Đang tải sơ đồ gia phả...
+                </p>
+                <p className={`mt-1 text-xs ${isLight ? 'text-[#6A5E50]' : 'text-[#A89B87]'}`}>
+                  Đồng bộ thành viên, liên kết huyết thống và thống kê từ máy chủ API.
+                </p>
+              </div>
+            ) : graphError ? (
+              <div className="flex flex-col items-center justify-center py-24 text-center">
+                <GitBranch className={`h-9 w-9 ${isLight ? 'text-[#9B1F24]' : 'text-[#E05259]'}`} />
+                <p
+                  className={`font-heritage mt-3 text-lg font-semibold ${isLight ? 'text-[#2A221B]' : 'text-[#FAF4E6]'}`}
+                >
+                  Không thể tải phả đồ
+                </p>
+                <p className={`mt-1 max-w-md text-xs ${isLight ? 'text-[#6A5E50]' : 'text-[#A89B87]'}`}>
+                  {graphError}
+                </p>
+                <SecondaryButton
+                  type="button"
+                  className="mt-4"
+                  icon={<RefreshCw className="h-4 w-4" />}
+                  onClick={() => setRetryKey((k) => k + 1)}
+                >
+                  Thử tải lại
+                </SecondaryButton>
+              </div>
+            ) : treeUnits.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-24 text-center">
                 <GitBranch className="h-9 w-9 text-[#C9A45C]" />
-                <p className="font-heritage mt-3 text-lg font-semibold text-[#FAF4E6]">
+                <p className={`font-heritage mt-3 text-lg font-semibold ${isLight ? 'text-[#2A221B]' : 'text-[#FAF4E6]'}`}>
                   Cây gia phả chưa có thành viên
                 </p>
-                <p className="mt-1 text-xs text-[#A89B87]">
+                <p className={`mt-1 text-xs ${isLight ? 'text-[#6A5E50]' : 'text-[#A89B87]'}`}>
                   Khởi tạo Thủy tổ (Đời 1) tại mục Tiếp nhận thành viên.
                 </p>
                 {canAccess('tiep-nhan') && (
@@ -908,7 +981,54 @@ export const DashboardTreePage: React.FC = () => {
               </div>
             ) : (
               <div className="flex min-w-max justify-center pb-10">
-                <div className="inline-flex gap-10" style={{ zoom }}>
+                <div ref={treeContentRef} className="relative inline-flex gap-10" style={{ zoom }}>
+                  {crossSpouseSegments.length > 0 && (
+                    <svg
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible"
+                    >
+                      {crossSpouseSegments.map((seg) => {
+                        const bothInLineage =
+                          activeLineageIds !== null &&
+                          activeLineageIds.has(seg.source) &&
+                          activeLineageIds.has(seg.target);
+                        const dimmed =
+                          activeLineageIds !== null &&
+                          !activeLineageIds.has(seg.source) &&
+                          !activeLineageIds.has(seg.target);
+                        const midX = (seg.x1 + seg.x2) / 2;
+                        const arcLift = Math.min(48, Math.max(18, Math.abs(seg.x2 - seg.x1) * 0.08));
+                        const ctrlY = Math.min(seg.y1, seg.y2) - arcLift;
+                        const knotY = 0.25 * seg.y1 + 0.5 * ctrlY + 0.25 * seg.y2;
+                        const stroke = bothInLineage
+                          ? isLight
+                            ? '#9B1F24'
+                            : '#F2DA9F'
+                          : isLight
+                            ? '#B0842C'
+                            : '#C9A45C';
+                        return (
+                          <g
+                            key={seg.key}
+                            data-spouse-edge={`${seg.source}:${seg.target}`}
+                            opacity={dimmed ? 0.25 : bothInLineage ? 1 : 0.72}
+                          >
+                            <path
+                              d={`M ${seg.x1} ${seg.y1} Q ${midX} ${ctrlY} ${seg.x2} ${seg.y2}`}
+                              fill="none"
+                              stroke={stroke}
+                              strokeWidth={bothInLineage ? 2.2 : 1.5}
+                              strokeDasharray="6 4"
+                            />
+                            <polygon
+                              points={`${midX},${knotY - 5} ${midX + 5},${knotY} ${midX},${knotY + 5} ${midX - 5},${knotY}`}
+                              fill={stroke}
+                            />
+                          </g>
+                        );
+                      })}
+                    </svg>
+                  )}
                   {treeUnits.map(renderUnit)}
                 </div>
               </div>
@@ -919,11 +1039,10 @@ export const DashboardTreePage: React.FC = () => {
           {hoveredMember && activeLineageIds && (
             <div className="pointer-events-none absolute bottom-12 left-1/2 z-20 -translate-x-1/2 animate-unfurl">
               <div
-                className={`flex items-center gap-2.5 rounded-[2px] border px-4 py-1.5 text-[11.5px] shadow-xl backdrop-blur-md whitespace-nowrap ${
-                  isLight
-                    ? 'border-[#9B1F24]/55 bg-[#FAF6EC]/96 text-[#1B1714]'
-                    : 'border-[#E5C682]/60 bg-[#171310]/94 text-[#FAF4E6]'
-                }`}
+                className={`flex items-center gap-2.5 rounded-[2px] border px-4 py-1.5 text-[11.5px] shadow-xl backdrop-blur-md whitespace-nowrap ${isLight
+                  ? 'border-[#9B1F24]/55 bg-[#FAF6EC]/96 text-[#1B1714]'
+                  : 'border-[#E5C682]/60 bg-[#171310]/94 text-[#FAF4E6]'
+                  }`}
               >
                 <Sparkles className={`h-3.5 w-3.5 ${isLight ? 'text-[#9B1F24]' : 'text-[#E5C682]'}`} />
                 <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#D4B16A]">
@@ -946,11 +1065,10 @@ export const DashboardTreePage: React.FC = () => {
 
         {/* Right Column: Editorial Almanac Margin */}
         <aside
-          className={`w-full shrink-0 border-t xl:w-[328px] xl:border-l xl:border-t-0 flex flex-col justify-between ${
-            isLight
-              ? 'border-[#D9CBB0] bg-[#FAF6EC]'
-              : 'border-[#C9A45C]/22 bg-[#13100E]'
-          }`}
+          className={`w-full shrink-0 border-t xl:w-[328px] xl:border-l xl:border-t-0 flex flex-col justify-between ${isLight
+            ? 'border-[#D9CBB0] bg-[#FAF6EC]'
+            : 'border-[#C9A45C]/22 bg-[#13100E]'
+            }`}
         >
           <div className={isLight ? 'divide-y divide-[#E2D6BF]' : 'divide-y divide-[#C9A45C]/18'}>
             {/* Section 1: Lunar Anniversaries */}
@@ -974,24 +1092,22 @@ export const DashboardTreePage: React.FC = () => {
                     return (
                       <div
                         key={event.maSuKien}
-                        className={`pb-3 border-b last:border-b-0 last:pb-0 ${
-                          isLight ? 'border-[#E8DEC9]' : 'border-[#C9A45C]/14'
-                        }`}
+                        className={`pb-3 border-b last:border-b-0 last:pb-0 ${isLight ? 'border-[#E8DEC9]' : 'border-[#C9A45C]/14'
+                          }`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-heritage text-[12.5px] font-bold text-[#F2969B]">
                             {formatLunarShort(event.ngayAmLich, event.thangAmLich)}
                           </span>
                           <span
-                            className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-medium ${
-                              isUrgent
-                                ? isLight
-                                  ? 'animate-incense-pulse border-[#9B1F24]/50 bg-[#FCEEEF] text-[#9B1F24]'
-                                  : 'animate-incense-pulse border-[#E5A93C]/65 bg-[#33220E] text-[#F5CB76]'
-                                : isLight
-                                  ? 'border-[#D8CBB2] text-[#7A6C5C]'
-                                  : 'border-[#C9A45C]/25 text-[#9E907C]'
-                            }`}
+                            className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-medium ${isUrgent
+                              ? isLight
+                                ? 'animate-incense-pulse border-[#9B1F24]/50 bg-[#FCEEEF] text-[#9B1F24]'
+                                : 'animate-incense-pulse border-[#E5A93C]/65 bg-[#33220E] text-[#F5CB76]'
+                              : isLight
+                                ? 'border-[#D8CBB2] text-[#7A6C5C]'
+                                : 'border-[#C9A45C]/25 text-[#9E907C]'
+                              }`}
                           >
                             {daysRemaining === 0 ? 'Hôm nay' : `Còn ${daysRemaining} ngày`}
                           </span>
@@ -1015,11 +1131,10 @@ export const DashboardTreePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate('su-kien')}
-                  className={`mt-4 w-full rounded-[2px] border py-1.5 text-center font-mono text-[10.5px] uppercase tracking-[0.14em] transition ${
-                    isLight
-                      ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#5C5043] hover:border-[#9B1F24] hover:text-[#9B1F24]'
-                      : 'border-[#C9A45C]/30 bg-[#1B1713] text-[#D9C8AA] hover:border-[#E5C682] hover:text-[#FFF8EB]'
-                  }`}
+                  className={`mt-4 w-full rounded-[2px] border py-1.5 text-center font-mono text-[10.5px] uppercase tracking-[0.14em] transition ${isLight
+                    ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#5C5043] hover:border-[#9B1F24] hover:text-[#9B1F24]'
+                    : 'border-[#C9A45C]/30 bg-[#1B1713] text-[#D9C8AA] hover:border-[#E5C682] hover:text-[#FFF8EB]'
+                    }`}
                 >
                   Xem toàn bộ lịch sự kiện
                 </button>
@@ -1083,9 +1198,8 @@ export const DashboardTreePage: React.FC = () => {
                     className="h-24 w-full object-cover object-[24%_58%]"
                   />
                   <div
-                    className={`pointer-events-none absolute inset-0 bg-gradient-to-t via-transparent to-transparent ${
-                      isLight ? 'from-[#FAF6EC]/65' : 'from-[#13100E]/85'
-                    }`}
+                    className={`pointer-events-none absolute inset-0 bg-gradient-to-t via-transparent to-transparent ${isLight ? 'from-[#FAF6EC]/65' : 'from-[#13100E]/85'
+                      }`}
                   />
                 </div>
                 <blockquote className="border-l-2 border-[#52AC9C] pl-3.5 font-heritage italic text-[12px] leading-relaxed text-[#C8BCA8]">
@@ -1099,11 +1213,10 @@ export const DashboardTreePage: React.FC = () => {
           </div>
 
           <div
-            className={`border-t px-5 py-2.5 text-center font-mono text-[10px] uppercase tracking-[0.16em] ${
-              isLight
-                ? 'border-[#E2D6BF] text-[#8A7B68]'
-                : 'border-[#C9A45C]/18 text-[#857868]'
-            }`}
+            className={`border-t px-5 py-2.5 text-center font-mono text-[10px] uppercase tracking-[0.16em] ${isLight
+              ? 'border-[#E2D6BF] text-[#8A7B68]'
+              : 'border-[#C9A45C]/18 text-[#857868]'
+              }`}
           >
             Thư Tàng Gia Phả Việt
           </div>
@@ -1117,13 +1230,17 @@ export const DashboardTreePage: React.FC = () => {
             className="fixed inset-0 bg-black/60 backdrop-blur-[2px]"
             onClick={() => setSelectedMemberId(null)}
           />
-          <aside className="lacquer-panel relative z-10 flex h-full w-full max-w-md flex-col border-l border-[#C9A45C]/40 shadow-2xl">
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Hồ sơ thành viên ${selectedMember.hoTen}`}
+            className="lacquer-panel relative z-10 flex h-full w-full max-w-md flex-col border-l border-[#C9A45C]/40 shadow-2xl"
+          >
             <div
-              className={`flex items-start justify-between border-b px-6 py-4 ${
-                isLight
-                  ? 'border-[#DCD0B8] bg-[#F2EADA]'
-                  : 'border-[#C9A45C]/22 bg-[#110E0C]'
-              }`}
+              className={`flex items-start justify-between border-b px-6 py-4 ${isLight
+                ? 'border-[#DCD0B8] bg-[#F2EADA]'
+                : 'border-[#C9A45C]/22 bg-[#110E0C]'
+                }`}
             >
               <div className="flex items-start gap-3.5">
                 <AncestralAvatar
@@ -1155,6 +1272,7 @@ export const DashboardTreePage: React.FC = () => {
               </div>
               <button
                 type="button"
+                aria-label="Đóng hồ sơ thành viên"
                 onClick={() => setSelectedMemberId(null)}
                 className="p-1 text-[#A89B87] hover:text-[#FAF4E6]"
               >
@@ -1232,8 +1350,8 @@ export const DashboardTreePage: React.FC = () => {
                     <span className="font-semibold text-right text-[#FAF4E6]">
                       {detailInfo.father || detailInfo.mother
                         ? [detailInfo.father?.hoTen, detailInfo.mother?.hoTen]
-                            .filter(Boolean)
-                            .join(' & ')
+                          .filter(Boolean)
+                          .join(' & ')
                         : selectedMember.doi === 1
                           ? 'Thủy tổ Đời 1'
                           : 'Thành viên kết hôn'}
@@ -1291,53 +1409,58 @@ export const DashboardTreePage: React.FC = () => {
             </div>
 
             <div
-              className={`border-t p-4 space-y-2 ${
-                isLight
-                  ? 'border-[#DCD0B8] bg-[#F2EADA]'
-                  : 'border-[#C9A45C]/22 bg-[#110E0C]'
-              }`}
+              className={`border-t p-4 space-y-2 ${isLight
+                ? 'border-[#DCD0B8] bg-[#F2EADA]'
+                : 'border-[#C9A45C]/22 bg-[#110E0C]'
+                }`}
             >
-              {isAdmin && (
+              {(canAccess('tiep-nhan') || canAccess('thanh-tich') || canAccess('ket-thuc')) && (
                 <div className="grid grid-cols-2 gap-2">
-                  <PrimaryButton
-                    className="text-xs py-2"
-                    icon={<UserPlus className="h-3.5 w-3.5" />}
-                    onClick={() =>
-                      navigate('tiep-nhan', {
-                        screen: 'tiep-nhan',
-                        memberId: selectedMember.maThanhVien,
-                        relationCode: 'LQH01',
-                      })
-                    }
-                  >
-                    + Thêm Con
-                  </PrimaryButton>
-                  <SecondaryButton
-                    className="text-xs py-2"
-                    icon={<Heart className="h-3.5 w-3.5 text-[#E05259]" />}
-                    onClick={() =>
-                      navigate('tiep-nhan', {
-                        screen: 'tiep-nhan',
-                        memberId: selectedMember.maThanhVien,
-                        relationCode: 'LQH02',
-                      })
-                    }
-                  >
-                    + Vợ/Chồng
-                  </SecondaryButton>
-                  <SecondaryButton
-                    className="text-xs py-2"
-                    icon={<Award className="h-3.5 w-3.5 text-[#E5C682]" />}
-                    onClick={() =>
-                      navigate('thanh-tich', {
-                        screen: 'thanh-tich',
-                        memberId: selectedMember.maThanhVien,
-                      })
-                    }
-                  >
-                    Ghi thành tích
-                  </SecondaryButton>
-                  {selectedMember.trangThai === 'Còn sống' && (
+                  {canAccess('tiep-nhan') && (
+                    <>
+                      <PrimaryButton
+                        className="text-xs py-2"
+                        icon={<UserPlus className="h-3.5 w-3.5" />}
+                        onClick={() =>
+                          navigate('tiep-nhan', {
+                            screen: 'tiep-nhan',
+                            memberId: selectedMember.maThanhVien,
+                            relationCode: 'LQH01',
+                          })
+                        }
+                      >
+                        + Thêm Con
+                      </PrimaryButton>
+                      <SecondaryButton
+                        className="text-xs py-2"
+                        icon={<Heart className="h-3.5 w-3.5 text-[#E05259]" />}
+                        onClick={() =>
+                          navigate('tiep-nhan', {
+                            screen: 'tiep-nhan',
+                            memberId: selectedMember.maThanhVien,
+                            relationCode: 'LQH02',
+                          })
+                        }
+                      >
+                        + Vợ/Chồng
+                      </SecondaryButton>
+                    </>
+                  )}
+                  {canAccess('thanh-tich') && (
+                    <SecondaryButton
+                      className="text-xs py-2"
+                      icon={<Award className="h-3.5 w-3.5 text-[#E5C682]" />}
+                      onClick={() =>
+                        navigate('thanh-tich', {
+                          screen: 'thanh-tich',
+                          memberId: selectedMember.maThanhVien,
+                        })
+                      }
+                    >
+                      Ghi thành tích
+                    </SecondaryButton>
+                  )}
+                  {canAccess('ket-thuc') && selectedMember.trangThai === 'Còn sống' && (
                     <SecondaryButton
                       className="text-xs py-2"
                       icon={<CalendarHeart className="h-3.5 w-3.5 text-[#B5A894]" />}

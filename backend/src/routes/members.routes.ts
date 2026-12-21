@@ -3,6 +3,7 @@ import { createMemberInTree, deleteMemberById, listMembersByTree, updateMemberBy
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendOk } from '../utils/response.js';
 import { createMemberSchema, updateMemberSchema } from '../validators/member.validator.js';
+import { getTreeGraph } from '../services/graph.service.js';
 
 export const membersRouter = Router();
 
@@ -56,3 +57,17 @@ membersRouter.delete(
     );
   })
 );
+membersRouter.get(
+  '/trees/:treeId/graph',
+  asyncHandler(async (req, res) => {
+    const treeId = String(req.params.treeId).trim();
+    const graph = await getTreeGraph(treeId);
+    return sendOk(
+      res,
+      `Đã tải sơ đồ gia phả ${treeId} (${graph.stats.total} thành viên, ${graph.links.length} liên kết).`,
+      graph
+    );
+  })
+);
+
+
