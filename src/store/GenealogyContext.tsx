@@ -96,6 +96,7 @@ interface GenealogyContextValue {
   upsertMemberLocal: (member: ThanhVien) => void;
   removeMemberLocal: (maThanhVien: string) => void;
   replaceTreeMembersLocal: (treeId: string, members: ThanhVien[]) => void;
+  replaceTreeAchievementsLocal: (treeId: string, members: ThanhVien[], achievements: GhiNhanThanhTich[], types: GenealogyDatabase['loaiThanhTich']) => void;
 
   addAchievement: (input: {
     maThanhVien: string;
@@ -526,6 +527,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ],
     }));
   };
+  const replaceTreeAchievementsLocal: GenealogyContextValue['replaceTreeAchievementsLocal'] = (treeId, members, achievements, types) => setDb((prev) => { const ids = new Set([...prev.thanhVien.filter((m) => m.maCayGiaPha === treeId), ...members].map((m) => m.maThanhVien)); return { ...prev, thanhVien: [...prev.thanhVien.filter((m) => m.maCayGiaPha !== treeId), ...members], ghiNhanThanhTich: [...prev.ghiNhanThanhTich.filter((a) => !ids.has(a.maThanhVien)), ...achievements], loaiThanhTich: types }; });
   // Ghi nhận thành tích
   const addAchievement: GenealogyContextValue['addAchievement'] = (input) => {
     const member = db.thanhVien.find((m) => m.maThanhVien === input.maThanhVien);
@@ -1102,6 +1104,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     upsertMemberLocal,
     removeMemberLocal,
     replaceTreeMembersLocal,
+    replaceTreeAchievementsLocal,
     addAchievement,
     deleteAchievement,
     recordDeath,

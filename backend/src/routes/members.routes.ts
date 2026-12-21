@@ -6,6 +6,8 @@ import { createMemberSchema, updateMemberSchema } from '../validators/member.val
 import { getTreeGraph } from '../services/graph.service.js';
 import { listDeathCatalogs, createDeath, listDeaths } from '../services/death.service.js';
 import { createDeathSchema } from '../validators/death.validator.js';
+import { listAchievementTypes, listAchievements, createAchievement, updateAchievement, deleteAchievement } from '../services/achievement.service.js';
+import { achievementSchema } from '../validators/achievement.validator.js';
 
 export const membersRouter = Router();
 
@@ -83,3 +85,8 @@ membersRouter.post('/trees/:treeId/deaths', asyncHandler(async (req, res) => {
   return sendOk(res, 'Đã ghi nhận kết thúc.', created, 201);
 }));
 membersRouter.get('/settings/death-catalogs', asyncHandler(async (_req, res) => sendOk(res, 'Đã tải danh mục kết thúc.', await listDeathCatalogs())));
+membersRouter.get('/settings/achievement-types', asyncHandler(async (_req, res) => sendOk(res, 'Đã tải loại thành tích.', await listAchievementTypes())));
+membersRouter.get('/trees/:treeId/achievements', asyncHandler(async (req, res) => sendOk(res, 'Đã tải thành tích.', await listAchievements(String(req.params.treeId).trim()))));
+membersRouter.post('/trees/:treeId/achievements', asyncHandler(async (req, res) => sendOk(res, 'Đã ghi nhận thành tích.', await createAchievement(String(req.params.treeId).trim(), achievementSchema.parse(req.body)), 201)));
+membersRouter.put('/trees/:treeId/achievements/:id', asyncHandler(async (req, res) => sendOk(res, 'Đã cập nhật thành tích.', await updateAchievement(String(req.params.treeId).trim(), String(req.params.id).trim(), achievementSchema.parse(req.body)))));
+membersRouter.delete('/trees/:treeId/achievements/:id', asyncHandler(async (req, res) => sendOk(res, 'Đã xóa thành tích.', await deleteAchievement(String(req.params.treeId).trim(), String(req.params.id).trim()))));
