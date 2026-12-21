@@ -100,6 +100,7 @@ interface GenealogyContextValue {
   replaceTreeMembersLocal: (treeId: string, members: ThanhVien[]) => void;
   replaceTreeAchievementsLocal: (treeId: string, members: ThanhVien[], achievements: GhiNhanThanhTich[], types: GenealogyDatabase['loaiThanhTich']) => void;
   replaceSettingsLocal: (settings: Pick<GenealogyDatabase, 'loaiQuanHe' | 'queQuan' | 'ngheNghiep' | 'loaiThanhTich' | 'nguyenNhanMat' | 'diaDiemMaiTang' | 'mocTuoiMungTho' | 'loaiThuChi' | 'thamSo'>) => void;
+  replaceTreeFundLocal: (treeId: string, receipts: PhieuThuQuy[], expenses: PhieuChiQuy[]) => void;
 
   addAchievement: (input: {
     maThanhVien: string;
@@ -537,6 +538,8 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
   const replaceTreeAchievementsLocal: GenealogyContextValue['replaceTreeAchievementsLocal'] = (treeId, members, achievements, types) => setDb((prev) => { const ids = new Set([...prev.thanhVien.filter((m) => m.maCayGiaPha === treeId), ...members].map((m) => m.maThanhVien)); return { ...prev, thanhVien: [...prev.thanhVien.filter((m) => m.maCayGiaPha !== treeId), ...members], ghiNhanThanhTich: [...prev.ghiNhanThanhTich.filter((a) => !ids.has(a.maThanhVien)), ...achievements], loaiThanhTich: types }; });
   const replaceSettingsLocal: GenealogyContextValue['replaceSettingsLocal'] = settings => setDb(prev => ({ ...prev, ...settings }));
+  const replaceTreeFundLocal: GenealogyContextValue['replaceTreeFundLocal'] = (treeId, receipts, expenses) => setDb(prev => ({ ...prev, phieuThuQuy: [...prev.phieuThuQuy.filter(r => r.maCayGiaPha !== treeId), ...receipts], phieuChiQuy: [...prev.phieuChiQuy.filter(r => r.maCayGiaPha !== treeId), ...expenses] }));
+
   // Ghi nhận thành tích
   const addAchievement: GenealogyContextValue['addAchievement'] = (input) => {
     const member = db.thanhVien.find((m) => m.maThanhVien === input.maThanhVien);
@@ -1115,6 +1118,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     replaceTreeMembersLocal,
     replaceTreeAchievementsLocal,
     replaceSettingsLocal,
+    replaceTreeFundLocal,
     addAchievement,
     deleteAchievement,
     recordDeath,
