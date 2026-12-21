@@ -7,5 +7,9 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
+    // Chuyển tiếp /api sang backend Express (cổng 4000) khi chạy dev.
+    proxy: {
+      '/api': { target: 'http://localhost:4000', changeOrigin: true },
+    },
   },
 });
