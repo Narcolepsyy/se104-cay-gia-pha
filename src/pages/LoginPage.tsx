@@ -109,10 +109,10 @@ export const LoginPage: React.FC = () => {
     setParallax({ x: -nx * 10, y: -ny * 6 });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const res = login(username, password);
+    const res = await login(username, password);
     if (!res.ok) setError(res.message);
   };
 

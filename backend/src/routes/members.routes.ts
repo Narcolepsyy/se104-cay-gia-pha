@@ -9,8 +9,23 @@ import { createDeathSchema } from '../validators/death.validator.js';
 import { listAchievementTypes, listAchievements, createAchievement, updateAchievement, deleteAchievement } from '../services/achievement.service.js';
 import { achievementSchema } from '../validators/achievement.validator.js';
 import { getAchievementsReport, getDemographicsReport, parseReportRange } from '../services/report.service.js';
+import { deleteCatalogItem, listSettings, saveCatalogItem, updateParams } from '../services/settings.service.js';
+import { prisma } from '../db/prisma.js';
+import { loginAccount, requireAdmin } from '../services/auth.service.js';
+import { z } from 'zod';
 
 export const membersRouter = Router();
+
+membersRouter.post('/auth/login', asyncHandler(async (req, res) => {
+  const body = z.object({ username: z.string().min(1), password: z.string().min(1) }).parse(req.body);
+  return sendOk(res, 'Đăng nhập thành công.', await loginAccount(body.username, body.password));
+}));
+membersRouter.get('/settings', asyncHandler(async (_req, res) => sendOk(res, 'Đã tải danh mục và tham số.', await listSettings())));
+membersRouter.post('/settings/catalogs/:catalog', asyncHandler(async (req, res) => { await requireAdmin(req); return sendOk(res, 'Đã thêm mục danh mục.', await saveCatalogItem(String(req.params.catalog), req.body), 201); }));
+membersRouter.put('/settings/catalogs/:catalog/:id', asyncHandler(async (req, res) => { await requireAdmin(req); return sendOk(res, 'Đã cập nhật mục danh mục.', await saveCatalogItem(String(req.params.catalog), req.body, String(req.params.id))); }));
+membersRouter.delete('/settings/catalogs/:catalog/:id', asyncHandler(async (req, res) => { await requireAdmin(req); return sendOk(res, 'Đã xóa mục danh mục.', await deleteCatalogItem(String(req.params.catalog), String(req.params.id))); }));
+membersRouter.get('/settings/params', asyncHandler(async (_req, res) => sendOk(res, 'Đã tải tham số.', await prisma.thamSo.findMany())));
+membersRouter.put('/settings/params', asyncHandler(async (req, res) => { await requireAdmin(req); return sendOk(res, 'Đã cập nhật tham số.', await updateParams(req.body)); }));
 
 membersRouter.get('/trees/:treeId/reports/demographics', asyncHandler(async (req, res) => {
   const { fromYear, toYear } = parseReportRange(req.query.fromYear, req.query.toYear);

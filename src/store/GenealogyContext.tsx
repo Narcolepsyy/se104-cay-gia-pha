@@ -18,6 +18,8 @@ import type {
 } from '../types/models';
 import { nextCode, todayIso } from '../utils/format';
 import { solarDateForLunarInYear, solarIsoToLunar } from '../utils/lunar';
+import { requestJson } from '../services/memberApi';
+import { fetchSettingsApi } from '../services/settingsApi';
 import {
   playRealmShift,
   playSealStamp,
@@ -61,7 +63,7 @@ interface GenealogyContextValue {
   clearPrefill: () => void;
 
   // Auth & RBAC
-  login: (username: string, password: string) => ActionResult<TaiKhoan>;
+  login: (username: string, password: string) => Promise<ActionResult<TaiKhoan>>;
   loginAsGuest: () => void;
   logout: () => void;
   canAccess: (screen: ScreenId) => boolean;
@@ -97,6 +99,7 @@ interface GenealogyContextValue {
   removeMemberLocal: (maThanhVien: string) => void;
   replaceTreeMembersLocal: (treeId: string, members: ThanhVien[]) => void;
   replaceTreeAchievementsLocal: (treeId: string, members: ThanhVien[], achievements: GhiNhanThanhTich[], types: GenealogyDatabase['loaiThanhTich']) => void;
+  replaceSettingsLocal: (settings: Pick<GenealogyDatabase, 'loaiQuanHe' | 'queQuan' | 'ngheNghiep' | 'loaiThanhTich' | 'nguyenNhanMat' | 'diaDiemMaiTang' | 'mocTuoiMungTho' | 'loaiThuChi' | 'thamSo'>) => void;
 
   addAchievement: (input: {
     maThanhVien: string;
@@ -190,7 +193,10 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [currentUser, setCurrentUser] = useState<TaiKhoan | null>(() => {
     try {
       const savedUser = sessionStorage.getItem('qlcgp_session_user');
-      if (savedUser) return JSON.parse(savedUser) as TaiKhoan;
+      if (savedUser) {
+        const user = JSON.parse(savedUser) as TaiKhoan;
+        if (user.maNhomQuyen === 'NQ_GUEST' || sessionStorage.getItem('qlcgp_api_token')) return user;
+      }
     } catch {
       // ignore
     }
@@ -226,6 +232,15 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       // ignore quota errors
     }
   }, [db]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    const controller = new AbortController();
+    void fetchSettingsApi(controller.signal).then(result => {
+      if (!controller.signal.aborted && result.ok && result.data) setDb(prev => ({ ...prev, ...result.data }));
+    });
+    return () => controller.abort();
+  }, [currentUser?.tenDangNhap]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('text-elderly', largeText);
@@ -293,24 +308,15 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const clearPrefill = () => setPrefill(null);
 
-  const login = (username: string, password: string): ActionResult<TaiKhoan> => {
+  const login = async (username: string, password: string): Promise<ActionResult<TaiKhoan>> => {
     const clean = username.trim();
-    const found = db.taiKhoan.find((t) => t.tenDangNhap.toLowerCase() === clean.toLowerCase());
-    if (!found) {
+    const result = await requestJson<{ token: string; account: Omit<TaiKhoan, 'matKhauHash'> }>('/auth/login', { method: 'POST', body: JSON.stringify({ username: clean, password }) });
+    if (!result.ok || !result.data) {
       playWarningThud();
-      return { ok: false, message: 'Tên đăng nhập không tồn tại trong hệ thống.' };
+      return { ok: false, message: result.message };
     }
-    if (found.trangThai === 'Khóa') {
-      playWarningThud();
-      return {
-        ok: false,
-        message: 'Tài khoản này đang bị tạm khóa. Vui lòng liên hệ Quản trị hệ thống để được mở lại.',
-      };
-    }
-    if (found.matKhauHash !== password) {
-      playWarningThud();
-      return { ok: false, message: 'Mật khẩu xác thực không chính xác.' };
-    }
+    const found: TaiKhoan = { ...result.data.account, matKhauHash: '' };
+    sessionStorage.setItem('qlcgp_api_token', result.data.token);
     playSealStamp();
     setCurrentUser(found);
     sessionStorage.setItem('qlcgp_session_user', JSON.stringify(found));
@@ -319,6 +325,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const loginAsGuest = () => {
+    sessionStorage.removeItem('qlcgp_api_token');
     playSealStamp();
     const guest =
       db.taiKhoan.find((t) => t.maNhomQuyen === 'NQ_GUEST' && t.trangThai === 'Kích hoạt') ?? {
@@ -336,6 +343,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const logout = () => {
+    sessionStorage.removeItem('qlcgp_api_token');
     setCurrentUser(null);
     sessionStorage.removeItem('qlcgp_session_user');
     setActiveScreen('dashboard');
@@ -528,6 +536,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }));
   };
   const replaceTreeAchievementsLocal: GenealogyContextValue['replaceTreeAchievementsLocal'] = (treeId, members, achievements, types) => setDb((prev) => { const ids = new Set([...prev.thanhVien.filter((m) => m.maCayGiaPha === treeId), ...members].map((m) => m.maThanhVien)); return { ...prev, thanhVien: [...prev.thanhVien.filter((m) => m.maCayGiaPha !== treeId), ...members], ghiNhanThanhTich: [...prev.ghiNhanThanhTich.filter((a) => !ids.has(a.maThanhVien)), ...achievements], loaiThanhTich: types }; });
+  const replaceSettingsLocal: GenealogyContextValue['replaceSettingsLocal'] = settings => setDb(prev => ({ ...prev, ...settings }));
   // Ghi nhận thành tích
   const addAchievement: GenealogyContextValue['addAchievement'] = (input) => {
     const member = db.thanhVien.find((m) => m.maThanhVien === input.maThanhVien);
@@ -1105,6 +1114,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     removeMemberLocal,
     replaceTreeMembersLocal,
     replaceTreeAchievementsLocal,
+    replaceSettingsLocal,
     addAchievement,
     deleteAchievement,
     recordDeath,
