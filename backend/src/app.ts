@@ -5,6 +5,7 @@ import { env } from './config/env.js';
 import { openApiSpec } from './docs/openapi.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { healthRouter } from './routes/health.routes.js';
+import { membersRouter } from './routes/members.routes.js';
 import { sendOk } from './utils/response.js';
 
 export function createApp() {
@@ -20,6 +21,15 @@ export function createApp() {
       endpoints: {
         health: 'GET /api/health',
         openapi: 'GET /api/openapi.json',
+        listMembers: 'GET /api/trees/:treeId/members',
+        treeGraph: 'GET /api/trees/:treeId/graph',
+        createMember: 'POST /api/trees/:treeId/members',
+        updateMember: 'PUT /api/members/:id',
+        deleteMember: 'DELETE /api/members/:id',
+        demographicsReport: 'GET /api/trees/:treeId/reports/demographics',
+        achievementsReport: 'GET /api/trees/:treeId/reports/achievements',
+        settings: 'GET /api/settings',
+        fundSummary: 'GET /api/trees/:treeId/fund/summary',
       },
     });
   });
@@ -29,6 +39,7 @@ export function createApp() {
   });
 
   app.use('/api', healthRouter);
+  app.use('/api', membersRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

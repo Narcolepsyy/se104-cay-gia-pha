@@ -93,6 +93,10 @@ interface GenealogyContextValue {
     diaChi: string;
   }) => ActionResult<ThanhVien>;
 
+  upsertMemberLocal: (member: ThanhVien) => void;
+  removeMemberLocal: (maThanhVien: string) => void;
+  replaceTreeMembersLocal: (treeId: string, members: ThanhVien[]) => void;
+
   addAchievement: (input: {
     maThanhVien: string;
     maLoaiThanhTich: string;
@@ -491,6 +495,37 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   };
 
+  const upsertMemberLocal = (member: ThanhVien) => {
+    setDb((prev) => {
+      const exists = prev.thanhVien.some((m) => m.maThanhVien === member.maThanhVien);
+      return {
+        ...prev,
+        thanhVien: exists
+          ? prev.thanhVien.map((m) => (m.maThanhVien === member.maThanhVien ? member : m))
+          : [...prev.thanhVien, member],
+      };
+    });
+  };
+
+  const removeMemberLocal = (maThanhVien: string) => {
+    setDb((prev) => ({
+      ...prev,
+      thanhVien: prev.thanhVien.filter((m) => m.maThanhVien !== maThanhVien),
+      taiKhoan: prev.taiKhoan.map((t) =>
+        t.maThanhVien === maThanhVien ? { ...t, maThanhVien: null } : t
+      ),
+    }));
+  };
+
+  const replaceTreeMembersLocal = (treeId: string, members: ThanhVien[]) => {
+    setDb((prev) => ({
+      ...prev,
+      thanhVien: [
+        ...prev.thanhVien.filter((m) => m.maCayGiaPha !== treeId),
+        ...members,
+      ],
+    }));
+  };
   // Ghi nhận thành tích
   const addAchievement: GenealogyContextValue['addAchievement'] = (input) => {
     const member = db.thanhVien.find((m) => m.maThanhVien === input.maThanhVien);
@@ -1064,6 +1099,9 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     soNgayNhacGio,
     dinhMucPhungVieng,
     admitMember,
+    upsertMemberLocal,
+    removeMemberLocal,
+    replaceTreeMembersLocal,
     addAchievement,
     deleteAchievement,
     recordDeath,

@@ -3,15 +3,17 @@ import type { AddressInfo } from 'node:net';
 import test, { after, before } from 'node:test';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/db/prisma.js';
+import { assertDisposableTestDatabase } from './helpers/disposableDb.js';
 
 let baseUrl = '';
-let server: ReturnType<ReturnType<typeof createApp>['listen']>;
+let server: ReturnType<ReturnType<typeof createApp>['listen']> | undefined;
 
 before(async () => {
+  assertDisposableTestDatabase();
   const app = createApp();
   await new Promise<void>((resolve) => {
     server = app.listen(0, () => {
-      const addr = server.address() as AddressInfo;
+      const addr = server!.address() as AddressInfo;
       baseUrl = `http://127.0.0.1:${addr.port}`;
       resolve();
     });
@@ -19,7 +21,9 @@ before(async () => {
 });
 
 after(async () => {
-  await new Promise<void>((resolve) => server.close(() => resolve()));
+  if (server) {
+    await new Promise<void>((resolve) => server!.close(() => resolve()));
+  }
   await prisma.$disconnect();
 });
 
