@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { BarChart3, Download, Printer } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import { downloadCsv, getYearFromIso } from '../utils/format';
@@ -10,6 +10,7 @@ import {
   SecondaryButton,
 } from '../components/ui/Primitives';
 import { BrassCorner } from '../components/ui/HeritageArt';
+import { fetchAchievementsReport, fetchDemographicsReport, type AchievementReportRow, type DemographicsRow } from '../services/reportApi';
 
 export const AnnualReportPage: React.FC = () => {
   const { db, activeTree, treeMembers, treeDeaths, treeAchievements } = useGenealogy();
@@ -19,6 +20,29 @@ export const AnnualReportPage: React.FC = () => {
   const [toYear, setToYear] = useState(currentYear);
   const [appliedRange, setAppliedRange] = useState({ from: 2020, to: currentYear });
   const [error, setError] = useState<string | null>(null);
+  const [serverDemographics, setServerDemographics] = useState<DemographicsRow[] | null>(null);
+  const [serverAchievements, setServerAchievements] = useState<AchievementReportRow[] | null>(null);
+
+  useEffect(() => {
+    if (!activeTree) return;
+    const controller = new AbortController();
+    setServerDemographics(null);
+    setServerAchievements(null);
+    Promise.all([
+      fetchDemographicsReport(activeTree.maCayGiaPha, appliedRange.from, appliedRange.to, controller.signal),
+      fetchAchievementsReport(activeTree.maCayGiaPha, appliedRange.from, appliedRange.to, controller.signal),
+    ]).then(([demographics, achievements]) => {
+      if (controller.signal.aborted) return;
+      if (!demographics.ok || !achievements.ok || !demographics.data || !achievements.data) {
+        setError(demographics.ok ? achievements.message : demographics.message);
+        return;
+      }
+      setError(null);
+      setServerDemographics(demographics.data);
+      setServerAchievements(achievements.data);
+    });
+    return () => controller.abort();
+  }, [activeTree?.maCayGiaPha, appliedRange.from, appliedRange.to]);
 
   const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,6 +59,7 @@ export const AnnualReportPage: React.FC = () => {
   };
 
   const bm51Rows = useMemo(() => {
+    if (serverDemographics) return serverDemographics.map(r => ({ nam: r.nam, sinh: r.soLuongSinh, ketHon: r.soLuongKetHon, mat: r.soLuongMat }));
     const rows: Array<{ nam: number; sinh: number; ketHon: number; mat: number }> = [];
     for (let y = appliedRange.from; y <= appliedRange.to; y++) {
       const sinh = treeMembers.filter((m) => getYearFromIso(m.ngayGioSinh) === y).length;
@@ -45,7 +70,7 @@ export const AnnualReportPage: React.FC = () => {
       rows.push({ nam: y, sinh, ketHon, mat });
     }
     return rows;
-  }, [appliedRange, treeMembers, treeDeaths]);
+  }, [appliedRange, treeMembers, treeDeaths, serverDemographics]);
 
   const bm51Totals = useMemo(
     () =>
@@ -66,6 +91,15 @@ export const AnnualReportPage: React.FC = () => {
   );
 
   const bm52Rows = useMemo(() => {
+    if (serverAchievements) {
+      const counts = new Map<string, { ma: string; ten: string; soLuong: number }>();
+      for (const row of serverAchievements) {
+        const current = counts.get(row.maLoaiThanhTich) ?? { ma: row.maLoaiThanhTich, ten: row.tenLoaiThanhTich, soLuong: 0 };
+        current.soLuong += row.soLuong;
+        counts.set(row.maLoaiThanhTich, current);
+      }
+      return [...counts.values()].filter(r => r.soLuong > 0).sort((a, b) => b.soLuong - a.soLuong);
+    }
     const counts = new Map<string, number>();
     for (const a of treeAchievements) {
       const y = getYearFromIso(a.ngayPhatSinh);
@@ -81,15 +115,22 @@ export const AnnualReportPage: React.FC = () => {
       }))
       .filter((r) => r.soLuong > 0)
       .sort((a, b) => b.soLuong - a.soLuong);
-  }, [appliedRange, treeAchievements, db.loaiThanhTich]);
+  }, [appliedRange, treeAchievements, db.loaiThanhTich, serverAchievements]);
 
   const totalAchievements = bm52Rows.reduce((acc, r) => acc + r.soLuong, 0);
 
   const handleExport = () => {
     downloadCsv(
-      `BaoCaoNam_${appliedRange.from}_${appliedRange.to}.csv`,
+      `BM5.1_TangGiam_${appliedRange.from}_${appliedRange.to}.csv`,
       ['STT', 'Năm', 'Số Lượng Sinh', 'Số Lượng Kết Hôn', 'Số Lượng Mất'],
       bm51Rows.map((r, i) => [i + 1, r.nam, r.sinh, r.ketHon, r.mat])
+    );
+  };
+  const handleExportAchievements = () => {
+    downloadCsv(
+      `BM5.2_ThanhTich_${appliedRange.from}_${appliedRange.to}.csv`,
+      ['Mã loại thành tích', 'Tên loại thành tích', 'Số lượng'],
+      bm52Rows.map(r => [r.ma, r.ten, r.soLuong])
     );
   };
 
@@ -102,7 +143,10 @@ export const AnnualReportPage: React.FC = () => {
         actions={
           <>
             <SecondaryButton icon={<Download className="h-4 w-4" />} onClick={handleExport}>
-              Xuất CSV
+              Xuất BM5.1 CSV
+            </SecondaryButton>
+            <SecondaryButton icon={<Download className="h-4 w-4" />} onClick={handleExportAchievements}>
+              Xuất BM5.2 CSV
             </SecondaryButton>
             <SecondaryButton icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>
               In Báo Cáo

@@ -8,8 +8,18 @@ import { listDeathCatalogs, createDeath, listDeaths } from '../services/death.se
 import { createDeathSchema } from '../validators/death.validator.js';
 import { listAchievementTypes, listAchievements, createAchievement, updateAchievement, deleteAchievement } from '../services/achievement.service.js';
 import { achievementSchema } from '../validators/achievement.validator.js';
+import { getAchievementsReport, getDemographicsReport, parseReportRange } from '../services/report.service.js';
 
 export const membersRouter = Router();
+
+membersRouter.get('/trees/:treeId/reports/demographics', asyncHandler(async (req, res) => {
+  const { fromYear, toYear } = parseReportRange(req.query.fromYear, req.query.toYear);
+  return sendOk(res, 'Đã tổng hợp báo cáo tăng giảm.', await getDemographicsReport(String(req.params.treeId).trim(), fromYear, toYear));
+}));
+membersRouter.get('/trees/:treeId/reports/achievements', asyncHandler(async (req, res) => {
+  const { fromYear, toYear } = parseReportRange(req.query.fromYear, req.query.toYear);
+  return sendOk(res, 'Đã tổng hợp báo cáo thành tích.', await getAchievementsReport(String(req.params.treeId).trim(), fromYear, toYear));
+}));
 
 membersRouter.get(
   '/trees/:treeId/members',
