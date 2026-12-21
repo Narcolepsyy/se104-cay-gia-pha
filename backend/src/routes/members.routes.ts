@@ -4,6 +4,8 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendOk } from '../utils/response.js';
 import { createMemberSchema, updateMemberSchema } from '../validators/member.validator.js';
 import { getTreeGraph } from '../services/graph.service.js';
+import { listDeathCatalogs, createDeath, listDeaths } from '../services/death.service.js';
+import { createDeathSchema } from '../validators/death.validator.js';
 
 export const membersRouter = Router();
 
@@ -71,3 +73,13 @@ membersRouter.get(
 );
 
 
+membersRouter.get('/trees/:treeId/deaths', asyncHandler(async (req, res) => {
+  const deaths = await listDeaths(String(req.params.treeId).trim());
+  return sendOk(res, 'Đã tải hồ sơ kết thúc.', deaths);
+}));
+membersRouter.post('/trees/:treeId/deaths', asyncHandler(async (req, res) => {
+  const body = createDeathSchema.parse(req.body);
+  const created = await createDeath(String(req.params.treeId).trim(), body);
+  return sendOk(res, 'Đã ghi nhận kết thúc.', created, 201);
+}));
+membersRouter.get('/settings/death-catalogs', asyncHandler(async (_req, res) => sendOk(res, 'Đã tải danh mục kết thúc.', await listDeathCatalogs())));
