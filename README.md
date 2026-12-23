@@ -27,10 +27,24 @@ Frontend prototype & design system for **Hệ Thống Quản Lý Cây Gia Phả*
 
 ## Getting Started
 
+Start the backend first. Copy `backend/.env.example` to `backend/.env`, then run:
+
+```bash
+cd backend
+npm install
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+In another terminal, start the frontend:
+
 ```bash
 npm install
 npm run dev
 ```
+
+The frontend proxies `/api` to the backend on port 4000. Demo accounts are listed in [backend/README.md](./backend/README.md). Member admission, tree graph, deaths, achievements, annual reports, settings, and fund vouchers use the backend API.
 
 Build for production:
 

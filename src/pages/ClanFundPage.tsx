@@ -12,6 +12,7 @@ import { formatDateVN, formatVND, todayIso } from '../utils/format';
 import {
   FeedbackBanner,
   HeritageCard,
+  InlineDeleteConfirm,
   PageHeader,
   PrimaryButton,
   SecondaryButton,
@@ -19,10 +20,12 @@ import {
 } from '../components/ui/Primitives';
 import { AncientCoinIcon } from '../components/ui/ArchivalIcons';
 import { BrassCorner } from '../components/ui/HeritageArt';
+import { createFundDisbursement, createFundReceipt, deleteFundDisbursement, deleteFundReceipt, fetchFundDisbursements, fetchFundReceipts, fetchFundSummary } from '../services/fundApi';
 
 export const ClanFundPage: React.FC = () => {
   const {
     db,
+    activeTree,
     currentUser,
     treeMembers,
     treeReceipts,
@@ -32,8 +35,7 @@ export const ClanFundPage: React.FC = () => {
     prefill,
     clearPrefill,
     isAdmin,
-    addReceipt,
-    addExpense,
+    replaceTreeFundLocal,
   } = useGenealogy();
 
   const [voucherType, setVoucherType] = useState<'thu' | 'chi'>('thu');
@@ -65,6 +67,25 @@ export const ClanFundPage: React.FC = () => {
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
+
+  const refreshFund = async (treeId: string, signal?: AbortSignal) => {
+    const [receipts, expenses, summary] = await Promise.all([
+      fetchFundReceipts(treeId, signal), fetchFundDisbursements(treeId, signal), fetchFundSummary(treeId, signal),
+    ]);
+    if (signal?.aborted) return;
+    const failed = [receipts, expenses, summary].find(result => !result.ok);
+    if (failed || !receipts.data || !expenses.data || !summary.data) {
+      setFeedback({ type: 'error', message: failed?.message ?? 'Không thể tải sổ quỹ.' });
+      return;
+    }
+    replaceTreeFundLocal(treeId, receipts.data, expenses.data);
+  };
+  useEffect(() => {
+    if (!activeTree) return;
+    const controller = new AbortController();
+    void refreshFund(activeTree.maCayGiaPha, controller.signal);
+    return () => controller.abort();
+  }, [activeTree?.maCayGiaPha]);
 
   useEffect(() => {
     if (prefill?.screen === 'quy-dong-ho') {
@@ -110,38 +131,32 @@ export const ClanFundPage: React.FC = () => {
       const m = db.thanhVien.find((t) => t.maThanhVien === currentUser.maThanhVien);
       if (m) return m;
     }
-    return treeMembers[0];
+    return undefined;
   }, [currentUser, db.thanhVien, treeMembers]);
 
   const numericAmount = Number(soTien) || 0;
   const wouldOverdraft = voucherType === 'chi' && numericAmount > fundSummary.balance;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const maThuQuy = thuQuyMember?.maThanhVien ?? treeMembers[0]?.maThanhVien ?? '';
+    if (!activeTree) return;
+    const payload = { memberId: maThanhVienGD, reasonId: maLoaiThuChi, date: ngayGD, amount: numericAmount, note: ghiChu };
     if (voucherType === 'thu') {
-      const res = addReceipt({
-        maThanhVienDong: maThanhVienGD,
-        maLoaiThuChi,
-        ngayThu: ngayGD,
-        soTienThu: numericAmount,
-        maThuQuy,
-        ghiChu,
-      });
+      const res = await createFundReceipt(activeTree.maCayGiaPha, payload);
       setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-      if (res.ok) setGhiChu('');
+      if (res.ok) { setGhiChu(''); await refreshFund(activeTree.maCayGiaPha); }
     } else {
-      const res = addExpense({
-        maThanhVienNhan: maThanhVienGD,
-        maLoaiThuChi,
-        ngayChi: ngayGD,
-        soTienChi: numericAmount,
-        maThuQuy,
-        ghiChu,
-      });
+      const res = await createFundDisbursement(activeTree.maCayGiaPha, payload);
       setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-      if (res.ok) setGhiChu('');
+      if (res.ok) { setGhiChu(''); await refreshFund(activeTree.maCayGiaPha); }
     }
+  };
+
+  const handleDelete = async (kind: 'thu' | 'chi', id: string) => {
+    if (!activeTree) return;
+    const res = kind === 'thu' ? await deleteFundReceipt(activeTree.maCayGiaPha, id) : await deleteFundDisbursement(activeTree.maCayGiaPha, id);
+    setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
+    if (res.ok) await refreshFund(activeTree.maCayGiaPha);
   };
 
   const ledgerRows = useMemo(() => {
@@ -329,7 +344,7 @@ export const ClanFundPage: React.FC = () => {
                 <input
                   type="text"
                   readOnly
-                  value={thuQuyMember?.hoTen ?? currentUser?.hoTenHienThi ?? 'Thủ quỹ'}
+              value={thuQuyMember?.hoTen ?? currentUser?.hoTenHienThi ?? 'Thủ quỹ'}
                   className="heritage-input"
                 />
               </div>
@@ -454,12 +469,13 @@ export const ClanFundPage: React.FC = () => {
                 <th className="px-4 py-3">Nội dung / Lý do</th>
                 <th className="px-4 py-3 text-right">Số tiền (VND)</th>
                 <th className="px-4 py-3">Thủ quỹ</th>
+                {isAdmin && <th className="px-4 py-3">Thao tác</th>}
               </tr>
             </thead>
             <tbody>
               {ledgerRows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-sm text-[#918473]">
+                  <td colSpan={isAdmin ? 8 : 7} className="px-4 py-10 text-center text-sm text-[#918473]">
                     Chưa có giao dịch thu chi quỹ nào cho cây gia phả này.
                   </td>
                 </tr>
@@ -499,6 +515,7 @@ export const ClanFundPage: React.FC = () => {
                       <td className="px-4 py-3 text-xs text-[#A89B87]">
                         {thuQuy?.hoTen ?? 'Thủ quỹ'}
                       </td>
+                      {isAdmin && <td className="px-4 py-3"><InlineDeleteConfirm title={`Xóa ${row.id}`} onConfirm={() => handleDelete(row.type, row.id)} /></td>}
                     </tr>
                   );
                 })
