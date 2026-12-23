@@ -437,7 +437,7 @@ export const AccountsRbacPage: React.FC = () => {
               <option value="">— Không liên kết (Quản trị kỹ thuật / Khách) —</option>
               {db.thanhVien.map((m) => (
                 <option key={m.maThanhVien} value={m.maThanhVien}>
-                  {m.maThanhVien} – {m.hoTen} (Đời {m.doi})
+                  {m.maThanhVien} – {m.hoTen} (Đời {m.doi}, {m.maCayGiaPha})
                 </option>
               ))}
             </select>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, BookOpen, CheckCircle2, Pencil, PlusCircle, Save, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, Pencil, PlusCircle, Save, Users, Download } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { CayGiaPha, LoaiCayType } from '../types/models';
 import { formatDateVN } from '../utils/format';
@@ -12,12 +12,13 @@ import {
   PrimaryButton,
   SecondaryButton,
   StatusBadge,
+  InlineDeleteConfirm,
 } from '../components/ui/Primitives';
 import { AncestralHallIcon } from '../components/ui/ArchivalIcons';
 import { BrassCorner } from '../components/ui/HeritageArt';
 
 export const MultiTreePage: React.FC = () => {
-  const { db, activeTreeId, setActiveTreeId, navigate, isAdmin, saveTree, theme } = useGenealogy();
+  const { db, activeTreeId, setActiveTreeId, navigate, isAdmin, saveTree, deleteTree, exportTreeJson, theme } = useGenealogy();
   const isLight = theme === 'light';
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -46,6 +47,22 @@ export const MultiTreePage: React.FC = () => {
     setLoiBat(tree.moTaLoiBat);
     setModalError(null);
     setModalOpen(true);
+  };
+
+  const handleDelete = (tree: CayGiaPha) => {
+    const res = deleteTree(tree.maCayGiaPha);
+    setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
+  };
+
+  const handleExport = (tree: CayGiaPha) => {
+    const blob = new Blob([exportTreeJson(tree.maCayGiaPha)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `SaoLuu_${tree.maCayGiaPha}_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setFeedback({ type: 'success', message: `Đã xuất tệp sao lưu của "${tree.tenCayGiaPha}".` });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -146,15 +163,17 @@ export const MultiTreePage: React.FC = () => {
                     )}
                   </div>
                   {isAdmin && (
-                    <IconButton
-                      type="button"
-                      variant="neutral"
-                      onClick={() => openEditModal(tree)}
-                      title="Chỉnh sửa thông tin & lời bạt"
-                      aria-label={`Chỉnh sửa ${tree.tenCayGiaPha}`}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </IconButton>
+                    <div className="flex items-center gap-1.5">
+                      <IconButton type="button" variant="neutral" onClick={() => handleExport(tree)}
+                        title="Xuất tệp sao lưu JSON của cây này" aria-label={`Xuất sao lưu ${tree.tenCayGiaPha}`}>
+                        <Download className="h-3.5 w-3.5" />
+                      </IconButton>
+                      <IconButton type="button" variant="neutral" onClick={() => openEditModal(tree)}
+                        title="Chỉnh sửa thông tin & lời bạt" aria-label={`Chỉnh sửa ${tree.tenCayGiaPha}`}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </IconButton>
+                      <InlineDeleteConfirm title={`Xóa cây ${tree.tenCayGiaPha}`} onConfirm={() => handleDelete(tree)} />
+                    </div>
                   )}
                 </div>
 

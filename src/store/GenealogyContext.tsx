@@ -148,6 +148,8 @@ interface GenealogyContextValue {
     moTaLoiBat: string;
   }) => ActionResult<CayGiaPha>;
 
+  deleteTree: (maCayGiaPha: string) => ActionResult;
+  exportTreeJson: (maCayGiaPha: string) => string;
   // Accounts & RBAC (BM11, QĐ11)
   saveAccount: (input: {
     tenDangNhap: string;
@@ -938,6 +940,59 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return { ok: true, message: `Đã khởi tạo cây gia phả "${created.tenCayGiaPha}" (${created.maCayGiaPha}).`, data: created };
   };
 
+  const deleteTree: GenealogyContextValue['deleteTree'] = (maCayGiaPha) => {
+    const tree = db.cayGiaPha.find((c) => c.maCayGiaPha === maCayGiaPha);
+    if (!tree) return { ok: false, message: 'Cây gia phả không tồn tại.' };
+    if (db.cayGiaPha.length <= 1) {
+      return { ok: false, message: 'Không thể xóa cây gia phả duy nhất của hệ thống.' };
+    }
+    const memberIds = new Set(
+      db.thanhVien.filter((m) => m.maCayGiaPha === maCayGiaPha).map((m) => m.maThanhVien)
+    );
+    setDb((prev) => ({
+      ...prev,
+      cayGiaPha: prev.cayGiaPha.filter((c) => c.maCayGiaPha !== maCayGiaPha),
+      thanhVien: prev.thanhVien.filter((m) => m.maCayGiaPha !== maCayGiaPha),
+      ghiNhanThanhTich: prev.ghiNhanThanhTich.filter((g) => !memberIds.has(g.maThanhVien)),
+      ketThuc: prev.ketThuc.filter((k) => !memberIds.has(k.maThanhVien)),
+      suKien: prev.suKien.filter((s) => s.maCayGiaPha !== maCayGiaPha),
+      phieuThuQuy: prev.phieuThuQuy.filter((p) => p.maCayGiaPha !== maCayGiaPha),
+      phieuChiQuy: prev.phieuChiQuy.filter((p) => p.maCayGiaPha !== maCayGiaPha),
+      baoCaoTangGiam: prev.baoCaoTangGiam.filter((b) => b.maCayGiaPha !== maCayGiaPha),
+      baoCaoThanhTich: prev.baoCaoThanhTich.filter((b) => b.maCayGiaPha !== maCayGiaPha),
+      taiKhoan: prev.taiKhoan.map((t) =>
+        t.maThanhVien && memberIds.has(t.maThanhVien) ? { ...t, maThanhVien: null } : t
+      ),
+    }));
+    return {
+      ok: true,
+      message: `Đã xóa cây gia phả "${tree.tenCayGiaPha}" (${maCayGiaPha}) cùng ${memberIds.size} thành viên.`,
+    };
+  };
+
+  const exportTreeJson = (maCayGiaPha: string): string => {
+    const memberIds = new Set(
+      db.thanhVien.filter((m) => m.maCayGiaPha === maCayGiaPha).map((m) => m.maThanhVien)
+    );
+    return JSON.stringify(
+      {
+        schemaVersion: 'giaphaviet-tree-v1',
+        exportedAt: new Date().toISOString(),
+        cayGiaPha: db.cayGiaPha.find((c) => c.maCayGiaPha === maCayGiaPha) ?? null,
+        thanhVien: db.thanhVien.filter((m) => m.maCayGiaPha === maCayGiaPha),
+        ghiNhanThanhTich: db.ghiNhanThanhTich.filter((g) => memberIds.has(g.maThanhVien)),
+        ketThuc: db.ketThuc.filter((k) => memberIds.has(k.maThanhVien)),
+        suKien: db.suKien.filter((s) => s.maCayGiaPha === maCayGiaPha),
+        phieuThuQuy: db.phieuThuQuy.filter((p) => p.maCayGiaPha === maCayGiaPha),
+        phieuChiQuy: db.phieuChiQuy.filter((p) => p.maCayGiaPha === maCayGiaPha),
+        baoCaoTangGiam: db.baoCaoTangGiam.filter((b) => b.maCayGiaPha === maCayGiaPha),
+        baoCaoThanhTich: db.baoCaoThanhTich.filter((b) => b.maCayGiaPha === maCayGiaPha),
+      },
+      null,
+      2
+    );
+  };
+
   // YC11: Tài khoản & Phân quyền (BM11, QĐ11)
   const saveAccount: GenealogyContextValue['saveAccount'] = (input) => {
     const cleanUser = input.tenDangNhap.trim();
@@ -1092,6 +1147,8 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     deleteCatalogItem,
     updateThamSo,
     saveTree,
+    deleteTree,
+    exportTreeJson,
     saveAccount,
     togglePermission,
     exportBackupJson,
