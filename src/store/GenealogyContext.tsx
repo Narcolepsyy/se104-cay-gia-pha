@@ -29,6 +29,7 @@ import {
 const STORAGE_KEY = 'giaphaviet_db_v2';
 const THEME_STORAGE_KEY = 'giaphaviet_theme_v2';
 const SOUND_STORAGE_KEY = 'giaphaviet_sound_v1';
+const ACTIVE_TREE_KEY = 'giaphaviet_active_tree_v1';
 
 export type ThemeMode = 'dark' | 'light';
 
@@ -191,7 +192,13 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
     return null;
   });
-  const [activeTreeId, setActiveTreeId] = useState<string>('CGP01');
+  const [activeTreeId, setActiveTreeId] = useState<string>(() => {
+    try {
+      return localStorage.getItem(ACTIVE_TREE_KEY) ?? 'CGP01';
+    } catch {
+      return 'CGP01';
+    }
+  });
   const [activeScreen, setActiveScreen] = useState<ScreenId>('dashboard');
   const [prefill, setPrefill] = useState<QuickLinkPrefill | null>(null);
   const [largeText, setLargeText] = useState<boolean>(false);
@@ -269,6 +276,14 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const resolvedTreeId = activeTree?.maCayGiaPha ?? activeTreeId;
+  useEffect(() => {
+    try { localStorage.setItem(ACTIVE_TREE_KEY, resolvedTreeId); } catch { /* ignore */ }
+  }, [resolvedTreeId]);
+
+  const selectTree = (id: string) => {
+    setActiveTreeId(id);
+    setPrefill(null);   // bỏ dữ liệu điền sẵn của cây cũ
+  };
 
   const canAccess = (screen: ScreenId): boolean => {
     if (!currentUser) return false;
@@ -1046,7 +1061,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     toggleTheme,
     soundEnabled,
     setSoundEnabled,
-    setActiveTreeId,
+    setActiveTreeId: selectTree,
     navigate,
     clearPrefill,
     login,
