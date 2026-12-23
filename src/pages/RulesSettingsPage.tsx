@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Pencil, Plus, Save, ShieldAlert, X } from 'lucide-react';
 import { type CatalogKey, useGenealogy } from '../store/GenealogyContext';
 import { formatVND } from '../utils/format';
+import { deleteCatalogApi, fetchSettingsApi, saveCatalogApi, updateParamsApi } from '../services/settingsApi';
 import {
   FeedbackBanner,
   HeritageCard,
@@ -29,9 +30,7 @@ export const RulesSettingsPage: React.FC = () => {
     theme,
     soNgayNhacGio,
     dinhMucPhungVieng,
-    upsertCatalogItem,
-    deleteCatalogItem,
-    updateThamSo,
+    replaceSettingsLocal,
   } = useGenealogy();
   const isLight = theme === 'light';
 
@@ -54,6 +53,17 @@ export const RulesSettingsPage: React.FC = () => {
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
+
+  const refreshSettings = async (signal?: AbortSignal) => {
+    const result = await fetchSettingsApi(signal);
+    if (result.ok && result.data) replaceSettingsLocal(result.data);
+    else if (!result.aborted) setFeedback({ type: 'error', message: result.message });
+  };
+  useEffect(() => {
+    const controller = new AbortController();
+    void refreshSettings(controller.signal);
+    return () => controller.abort();
+  }, []);
 
   const hasExtraCol = ['loaiThanhTich', 'mocTuoiMungTho', 'loaiThuChi'].includes(activeCatalog);
 
@@ -98,14 +108,15 @@ export const RulesSettingsPage: React.FC = () => {
     setFeedback(null);
   };
 
-  const handleAddNew = (e: React.FormEvent) => {
+  const handleAddNew = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = upsertCatalogItem(
+    const res = await saveCatalogApi(
       activeCatalog,
       buildPayload('', newName, newExtraNumber, newExtraPhanLoai)
     );
     setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
     if (res.ok) {
+      await refreshSettings();
       setNewName('');
       setNewExtraNumber(activeCatalog === 'mocTuoiMungTho' ? '75' : '1000000');
     }
@@ -129,13 +140,14 @@ export const RulesSettingsPage: React.FC = () => {
     setEditingRowId(null);
   };
 
-  const commitInlineEdit = (id: string) => {
-    const res = upsertCatalogItem(
+  const commitInlineEdit = async (id: string) => {
+    const res = await saveCatalogApi(
       activeCatalog,
       buildPayload(id, editRowName, editRowNumber, editRowPhanLoai)
     );
     setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
     if (res.ok) {
+      await refreshSettings();
       setEditingRowId(null);
     }
   };
@@ -150,14 +162,10 @@ export const RulesSettingsPage: React.FC = () => {
     }
   };
 
-  const handleSaveThamSo = (e: React.FormEvent) => {
+  const handleSaveThamSo = async (e: React.FormEvent) => {
     e.preventDefault();
-    const r1 = updateThamSo('SoNgayNhacGioTruoc', Number(nhacGioInput));
-    if (!r1.ok) {
-      setFeedback({ type: 'error', message: r1.message });
-      return;
-    }
-    const r2 = updateThamSo('DinhMucPhungVieng', Number(phungViengInput));
+    const r2 = await updateParamsApi(Number(nhacGioInput), Number(phungViengInput));
+    if (r2.ok) await refreshSettings();
     setFeedback({
       type: r2.ok ? 'success' : 'error',
       message: r2.ok
@@ -446,9 +454,10 @@ export const RulesSettingsPage: React.FC = () => {
                             </IconButton>
                             <InlineDeleteConfirm
                               title={`Xóa ${r.name}`}
-                              onConfirm={() => {
-                                const res = deleteCatalogItem(activeCatalog, r.id);
+                              onConfirm={async () => {
+                                const res = await deleteCatalogApi(activeCatalog, r.id);
                                 setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
+                                if (res.ok) await refreshSettings();
                               }}
                             />
                           </div>

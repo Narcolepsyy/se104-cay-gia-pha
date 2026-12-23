@@ -1,22 +1,62 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { GitBranch, RotateCcw, Save, Search, UserPlus } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { GitBranch, Pencil, RotateCcw, Save, Search, UserPlus, X } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
+import type { ThanhVien } from '../types/models';
+import {
+  createMemberApi,
+  deleteMemberApi,
+  fetchTreeMembersApi,
+  updateMemberApi,
+} from '../services/memberApi';
+import {
+  computeExpectedGeneration,
+  findRecordedSpousesForMember,
+  isChildRelationCode,
+  resolveAnchorSelection,
+} from '../utils/admitSelection';
 import { formatDateVN, todayIso } from '../utils/format';
 import {
   FeedbackBanner,
   HeritageCard,
+  IconButton,
+  InlineDeleteConfirm,
   PageHeader,
   PrimaryButton,
   SecondaryButton,
   StatusBadge,
 } from '../components/ui/Primitives';
 
+interface FeedbackState {
+  type: 'success' | 'error' | 'info';
+  message: string;
+  details?: string[];
+}
+
 export const AdmitMemberPage: React.FC = () => {
-  const { db, activeTreeId, prefill, clearPrefill, admitMember, navigate, canAccess } = useGenealogy();
+  const {
+    db,
+    activeTreeId,
+    prefill,
+    clearPrefill,
+    upsertMemberLocal,
+    removeMemberLocal,
+    replaceTreeMembersLocal,
+    navigate,
+    canAccess,
+  } = useGenealogy();
+
+  const initialPrefill = prefill?.screen === 'tiep-nhan' ? prefill : null;
 
   const [selectedTreeId, setSelectedTreeId] = useState(activeTreeId);
-  const [maThanhVienCu, setMaThanhVienCu] = useState('');
-  const [maLoaiQuanHe, setMaLoaiQuanHe] = useState(db.loaiQuanHe[0]?.maLoaiQuanHe ?? 'LQH01');
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [maThanhVienCu, setMaThanhVienCu] = useState<string>(initialPrefill?.memberId ?? '');
+  const [pendingPrefillMemberId, setPendingPrefillMemberId] = useState<string | null>(
+    initialPrefill?.memberId ?? null
+  );
+  const [staleAnchorId, setStaleAnchorId] = useState<string | null>(null);
+  const [maLoaiQuanHe, setMaLoaiQuanHe] = useState(
+    initialPrefill?.relationCode ?? db.loaiQuanHe[0]?.maLoaiQuanHe ?? 'LQH01'
+  );
   const [maChaMeConLai, setMaChaMeConLai] = useState('');
   const [ngayPhatSinh, setNgayPhatSinh] = useState(todayIso());
   const [hoTen, setHoTen] = useState('');
@@ -25,54 +65,166 @@ export const AdmitMemberPage: React.FC = () => {
   const [maQueQuan, setMaQueQuan] = useState(db.queQuan[0]?.maQueQuan ?? '');
   const [maNgheNghiep, setMaNgheNghiep] = useState(db.ngheNghiep[0]?.maNgheNghiep ?? '');
   const [diaChi, setDiaChi] = useState('');
-  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(true);
+  const [hasSyncedTreeId, setHasSyncedTreeId] = useState<string | null>(null);
+  const [deletingMemberId, setDeletingMemberId] = useState<string | null>(null);
+  const [apiConnected, setApiConnected] = useState<boolean | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [feedback, setFeedback] = useState<FeedbackState | null>(null);
+
+  const skipAutoOtherParentRef = useRef(false);
+  const fetchRequestIdRef = useRef(0);
+  const prevActiveTreeIdRef = useRef(activeTreeId);
 
   useEffect(() => {
-    setSelectedTreeId(activeTreeId);
+    if (prevActiveTreeIdRef.current !== activeTreeId) {
+      prevActiveTreeIdRef.current = activeTreeId;
+      setSelectedTreeId(activeTreeId);
+      setEditingMemberId(null);
+      setPendingPrefillMemberId(null);
+      setMaThanhVienCu('');
+      setMaChaMeConLai('');
+      setStaleAnchorId(null);
+      setFieldErrors({});
+      setFeedback(null);
+    }
   }, [activeTreeId]);
+
+  useEffect(() => {
+    const requestId = ++fetchRequestIdRef.current;
+    const controller = new AbortController();
+    setApiConnected(null);
+    setIsSyncing(true);
+    fetchTreeMembersApi(selectedTreeId, { signal: controller.signal }).then((res) => {
+      if (controller.signal.aborted || requestId !== fetchRequestIdRef.current || res.aborted) {
+        return;
+      }
+      setIsSyncing(false);
+      setHasSyncedTreeId(selectedTreeId);
+      if (res.ok && Array.isArray(res.data)) {
+        setApiConnected(true);
+        replaceTreeMembersLocal(selectedTreeId, res.data);
+      } else {
+        setApiConnected(res.networkError ? false : null);
+        setFeedback({
+          type: 'error',
+          message: res.ok ? 'Dữ liệu thành viên từ API không hợp lệ.' : res.message,
+          details: res.details,
+        });
+      }
+    });
+    return () => {
+      controller.abort();
+    };
+  }, [selectedTreeId]);
 
   const membersInTree = useMemo(
     () => db.thanhVien.filter((m) => m.maCayGiaPha === selectedTreeId),
     [db.thanhVien, selectedTreeId]
   );
 
+  const editingMember = useMemo(
+    () => (editingMemberId ? membersInTree.find((m) => m.maThanhVien === editingMemberId) ?? null : null),
+    [membersInTree, editingMemberId]
+  );
+
+  const isEditingFounder = Boolean(
+    editingMember && editingMember.maThanhVienCu === null && editingMember.maLoaiQuanHe === null
+  );
+
+  const anchorDisabled = membersInTree.length === 0 || isEditingFounder;
+
+  const availableAnchors = useMemo(
+    () =>
+      editingMemberId
+        ? membersInTree.filter((m) => m.maThanhVien !== editingMemberId)
+        : membersInTree,
+    [membersInTree, editingMemberId]
+  );
+
   useEffect(() => {
     if (prefill?.screen === 'tiep-nhan') {
-      if (prefill.memberId) setMaThanhVienCu(prefill.memberId);
-      if (prefill.relationCode) setMaLoaiQuanHe(prefill.relationCode);
+      if (prefill.memberId) {
+        setPendingPrefillMemberId(prefill.memberId);
+        setMaThanhVienCu(prefill.memberId);
+        setStaleAnchorId(null);
+      }
+      if (prefill.relationCode) {
+        setMaLoaiQuanHe(prefill.relationCode);
+      }
+      setFieldErrors((prev) => {
+        if (!prev.maThanhVienCu) return prev;
+        const next = { ...prev };
+        delete next.maThanhVienCu;
+        return next;
+      });
       clearPrefill();
     }
   }, [prefill, clearPrefill]);
 
+  const isCurrentTreeSyncing = isSyncing || hasSyncedTreeId !== selectedTreeId;
+
   useEffect(() => {
-    if (membersInTree.length === 0) {
-      setMaThanhVienCu('');
-    } else if (!membersInTree.some((m) => m.maThanhVien === maThanhVienCu)) {
-      setMaThanhVienCu(membersInTree[0].maThanhVien);
+    const resolved = resolveAnchorSelection({
+      isEditingFounder,
+      availableAnchors,
+      currentAnchorId: maThanhVienCu,
+      pendingPrefillMemberId,
+      isSyncing: isCurrentTreeSyncing,
+    });
+
+    if (resolved.anchorId !== maThanhVienCu) {
+      setMaThanhVienCu(resolved.anchorId);
     }
-  }, [membersInTree, maThanhVienCu]);
+    if (resolved.pendingPrefillMemberId !== pendingPrefillMemberId) {
+      setPendingPrefillMemberId(resolved.pendingPrefillMemberId);
+    }
+    if (resolved.staleMemberId) {
+      setStaleAnchorId(resolved.staleMemberId);
+      setFieldErrors((prev) => ({
+        ...prev,
+        maThanhVienCu: `Thành viên cũ "${resolved.staleMemberId}" không tồn tại trong cây ${selectedTreeId}. Vui lòng chọn lại thành viên hợp lệ.`,
+      }));
+    } else if (resolved.anchorId && staleAnchorId) {
+      setStaleAnchorId(null);
+    }
+  }, [
+    isEditingFounder,
+    availableAnchors,
+    maThanhVienCu,
+    pendingPrefillMemberId,
+    isCurrentTreeSyncing,
+    selectedTreeId,
+    staleAnchorId,
+  ]);
 
   const selectedOldMember = useMemo(
-    () => membersInTree.find((m) => m.maThanhVien === maThanhVienCu) ?? null,
-    [membersInTree, maThanhVienCu]
+    () => availableAnchors.find((m) => m.maThanhVien === maThanhVienCu) ?? null,
+    [availableAnchors, maThanhVienCu]
   );
 
-  const isChildRelation = useMemo(() => {
-    const rel = db.loaiQuanHe.find((r) => r.maLoaiQuanHe === maLoaiQuanHe);
-    return maLoaiQuanHe === 'LQH01' || (rel?.tenLoaiQuanHe.toLowerCase().includes('con') ?? false);
-  }, [db.loaiQuanHe, maLoaiQuanHe]);
+  const isChildRelation = useMemo(
+    () => (anchorDisabled ? false : isChildRelationCode(maLoaiQuanHe, db.loaiQuanHe)),
+    [db.loaiQuanHe, maLoaiQuanHe, anchorDisabled]
+  );
 
-  const recordedSpousesOfOld = useMemo(() => {
-    if (!selectedOldMember) return [];
-    return membersInTree.filter(
-      (m) =>
-        (m.maLoaiQuanHe === 'LQH02' && m.maThanhVienCu === selectedOldMember.maThanhVien) ||
-        (selectedOldMember.maLoaiQuanHe === 'LQH02' &&
-          selectedOldMember.maThanhVienCu === m.maThanhVien)
-    );
-  }, [membersInTree, selectedOldMember]);
+  const recordedSpousesOfOld = useMemo(
+    () =>
+      findRecordedSpousesForMember(
+        selectedOldMember,
+        membersInTree,
+        db.loaiQuanHe,
+        editingMemberId
+      ),
+    [membersInTree, selectedOldMember, db.loaiQuanHe, editingMemberId]
+  );
 
   useEffect(() => {
+    if (skipAutoOtherParentRef.current) {
+      skipAutoOtherParentRef.current = false;
+      return;
+    }
     if (isChildRelation && recordedSpousesOfOld.length > 0) {
       setMaChaMeConLai(recordedSpousesOfOld[0].maThanhVien);
     } else {
@@ -80,27 +232,118 @@ export const AdmitMemberPage: React.FC = () => {
     }
   }, [isChildRelation, recordedSpousesOfOld]);
 
-  const computedDoi = useMemo(() => {
-    if (membersInTree.length === 0 || !selectedOldMember) return 1;
-    return selectedOldMember.doi + (isChildRelation ? 1 : 0);
-  }, [membersInTree.length, selectedOldMember, isChildRelation]);
+  const computedDoi = useMemo(
+    () => computeExpectedGeneration(anchorDisabled, selectedOldMember, isChildRelation),
+    [anchorDisabled, selectedOldMember, isChildRelation]
+  );
+
+  const inferredParentsPreview = useMemo(() => {
+    if (!isChildRelation || !selectedOldMember) return null;
+    const other = maChaMeConLai
+      ? membersInTree.find((m) => m.maThanhVien === maChaMeConLai) ?? null
+      : null;
+    if (selectedOldMember.gioiTinh === 'Nam') {
+      return { cha: selectedOldMember.hoTen, me: other?.hoTen ?? 'Chưa ghi nhận' };
+    }
+    return { cha: other?.hoTen ?? 'Chưa ghi nhận', me: selectedOldMember.hoTen };
+  }, [isChildRelation, selectedOldMember, maChaMeConLai, membersInTree]);
 
   const handleReset = () => {
+    setEditingMemberId(null);
+    setPendingPrefillMemberId(null);
+    setStaleAnchorId(null);
     setHoTen('');
     setGioiTinh('Nam');
     setNgayPhatSinh(todayIso());
     setNgayGioSinh(`${todayIso()}T08:00`);
     setDiaChi('');
+    setMaQueQuan(db.queQuan[0]?.maQueQuan ?? '');
+    setMaNgheNghiep(db.ngheNghiep[0]?.maNgheNghiep ?? '');
+    setFieldErrors({});
     setFeedback(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleStartEdit = (member: ThanhVien) => {
+    skipAutoOtherParentRef.current = true;
+    setEditingMemberId(member.maThanhVien);
+    setPendingPrefillMemberId(null);
+    setStaleAnchorId(null);
+    setSelectedTreeId(member.maCayGiaPha);
+    setMaThanhVienCu(member.maThanhVienCu ?? '');
+    setMaLoaiQuanHe(member.maLoaiQuanHe ?? (db.loaiQuanHe[0]?.maLoaiQuanHe ?? 'LQH01'));
+
+    const anchor = member.maThanhVienCu
+      ? membersInTree.find((m) => m.maThanhVien === member.maThanhVienCu)
+      : null;
+    const otherParentId =
+      anchor?.gioiTinh === 'Nam'
+        ? member.maMe ?? ''
+        : anchor?.gioiTinh === 'Nữ'
+          ? member.maCha ?? ''
+          : '';
+    setMaChaMeConLai(otherParentId);
+
+    setHoTen(member.hoTen);
+    setGioiTinh(member.gioiTinh);
+    setNgayGioSinh(member.ngayGioSinh.slice(0, 16));
+    setNgayPhatSinh(member.ngayPhatSinh.slice(0, 10));
+    setMaQueQuan(member.maQueQuan);
+    setMaNgheNghiep(member.maNgheNghiep);
+    setDiaChi(member.diaChi);
+    setFieldErrors({});
+    setFeedback({
+      type: 'info',
+      message: `Đang chỉnh sửa hồ sơ ${member.hoTen} (${member.maThanhVien}). Thay đổi sẽ được lưu trực tiếp qua API.`,
+    });
+  };
+
+  const handleDeleteMember = async (member: ThanhVien) => {
+    setDeletingMemberId(member.maThanhVien);
+    setFieldErrors({});
+    const res = await deleteMemberApi(member.maThanhVien);
+    setDeletingMemberId(null);
+
+    if (!res.ok) {
+      if (res.networkError) setApiConnected(false);
+      setFeedback({
+        type: 'error',
+        message: res.message,
+        details: res.details,
+      });
+      return;
+    }
+
+    setApiConnected(true);
+    removeMemberLocal(member.maThanhVien);
+    if (editingMemberId === member.maThanhVien) {
+      setEditingMemberId(null);
+      setHoTen('');
+      setDiaChi('');
+    }
+    setFeedback({
+      type: 'success',
+      message: res.message,
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = admitMember({
-      maCayGiaPha: selectedTreeId,
-      maThanhVienCu: membersInTree.length === 0 ? null : maThanhVienCu,
-      maLoaiQuanHe: membersInTree.length === 0 ? null : maLoaiQuanHe,
-      maChaMeConLai: isChildRelation && maChaMeConLai ? maChaMeConLai : null,
+    if (!anchorDisabled && !selectedOldMember) {
+      const msg = staleAnchorId
+        ? `Thành viên cũ "${staleAnchorId}" không còn tồn tại trong cây ${selectedTreeId}. Vui lòng chọn lại thành viên cũ hợp lệ.`
+        : 'Vui lòng chọn Thành viên cũ hợp lệ trước khi lưu hồ sơ.';
+      setFieldErrors({ maThanhVienCu: msg });
+      setFeedback({ type: 'error', message: msg });
+      return;
+    }
+
+    setIsSubmitting(true);
+    setFieldErrors({});
+
+    const basePayload = {
+      maThanhVienCu: anchorDisabled ? null : maThanhVienCu || null,
+      maLoaiQuanHe: anchorDisabled ? null : maLoaiQuanHe || null,
+      maChaMeConLai: isChildRelation ? (maChaMeConLai || null) : undefined,
       ngayPhatSinh,
       hoTen,
       gioiTinh,
@@ -108,15 +351,51 @@ export const AdmitMemberPage: React.FC = () => {
       maQueQuan,
       maNgheNghiep,
       diaChi,
-    });
-    setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-    if (res.ok) {
-      setHoTen('');
-      setDiaChi('');
+    };
+
+    const res = editingMemberId
+      ? await updateMemberApi(editingMemberId, basePayload)
+      : await createMemberApi(selectedTreeId, basePayload);
+
+    setIsSubmitting(false);
+
+    if (!res.ok) {
+      if (res.networkError) setApiConnected(false);
+      if (res.fieldErrors) setFieldErrors(res.fieldErrors);
+      setFeedback({
+        type: 'error',
+        message: res.message,
+        details: res.details,
+      });
+      return;
     }
+
+    setApiConnected(true);
+    if (res.data) {
+      const previousDoi = editingMember?.doi;
+      upsertMemberLocal(res.data);
+      // If editing changed generation, refresh tree list so cascaded descendant generations stay synced
+      if (editingMemberId && previousDoi !== undefined && res.data.doi !== previousDoi) {
+        const refreshed = await fetchTreeMembersApi(selectedTreeId);
+        if (refreshed.ok && Array.isArray(refreshed.data)) {
+          replaceTreeMembersLocal(selectedTreeId, refreshed.data);
+        }
+      }
+    }
+
+    setFeedback({
+      type: 'success',
+      message: res.message,
+    });
+
+    if (editingMemberId) {
+      setEditingMemberId(null);
+    }
+    setHoTen('');
+    setDiaChi('');
   };
 
-  const recentMembers = useMemo(() => [...membersInTree].reverse().slice(0, 8), [membersInTree]);
+  const displayedMembers = useMemo(() => [...membersInTree].reverse(), [membersInTree]);
   const memberMap = useMemo(() => new Map(membersInTree.map((m) => [m.maThanhVien, m])), [membersInTree]);
 
   return (
@@ -124,7 +403,7 @@ export const AdmitMemberPage: React.FC = () => {
       <PageHeader
         badge="Hồ sơ nhân đinh"
         title="Tiếp Nhận Thành Viên Mới"
-        subtitle="Ghi nhận hồ sơ thành viên mới sinh hoặc kết hôn vào cây gia phả; tự động kiểm tra quy luật thế hệ và tính cấp Đời."
+        subtitle="Ghi nhận hồ sơ thành viên mới sinh hoặc kết hôn vào cây gia phả; đồng bộ trực tiếp với REST API, tự động kiểm tra quy luật QĐ1 và tính cấp Đời."
         actions={
           <>
             {canAccess('dashboard') && (
@@ -147,18 +426,39 @@ export const AdmitMemberPage: React.FC = () => {
         }
       />
 
-      {feedback && (
+      {apiConnected === false && (
         <FeedbackBanner
-          type={feedback.type}
-          message={feedback.message}
-          onClose={() => setFeedback(null)}
+          type="info"
+          message="Chưa kết nối được máy chủ API (http://localhost:4000). Dữ liệu hiển thị hiện là bản lưu cục bộ; thao tác Lưu/Sửa/Xóa sẽ báo lỗi chi tiết nếu backend chưa khởi chạy."
         />
       )}
 
+      {feedback && (
+        <div className="space-y-1.5">
+          <FeedbackBanner
+            type={feedback.type}
+            message={
+              feedback.details && feedback.details.length > 0
+                ? `${feedback.message} (${feedback.details.join(' • ')})`
+                : feedback.message
+            }
+            onClose={() => setFeedback(null)}
+          />
+        </div>
+      )}
+
       <HeritageCard
-        title="Hồ Sơ Tiếp Nhận Thành Viên"
-        subtitle="Cấp Đời được tự động xác định theo quan hệ: tăng thêm 1 đời khi là Con, hoặc giữ nguyên đời khi là Vợ/Chồng."
-        badge={membersInTree.length === 0 ? 'Khởi tạo Thủy tổ Đời 1' : `Đời dự kiến: Đời ${computedDoi}`}
+        title={editingMemberId ? `Cập Nhật Hồ Sơ ${editingMemberId}` : 'Hồ Sơ Tiếp Nhận Thành Viên'}
+        subtitle="Cấp Đời được tự động xác định theo quy tắc QĐ1: Thủy tổ = Đời 1, tăng thêm 1 đời khi là Con, giữ nguyên đời khi là Vợ/Chồng."
+        badge={
+          editingMemberId
+            ? `Đang sửa: ${editingMemberId}${computedDoi !== null ? ` (Đời ${computedDoi})` : ''}`
+            : anchorDisabled
+              ? 'Khởi tạo Thủy tổ Đời 1'
+              : computedDoi !== null
+                ? `Đời dự kiến: Đời ${computedDoi}`
+                : 'Chưa chọn TV cũ'
+        }
       >
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -168,7 +468,17 @@ export const AdmitMemberPage: React.FC = () => {
               </label>
               <select
                 value={selectedTreeId}
-                onChange={(e) => setSelectedTreeId(e.target.value)}
+                disabled={Boolean(editingMemberId)}
+                onChange={(e) => {
+                  setSelectedTreeId(e.target.value);
+                  setEditingMemberId(null);
+                  setPendingPrefillMemberId(null);
+                  setMaThanhVienCu('');
+                  setMaChaMeConLai('');
+                  setStaleAnchorId(null);
+                  setFieldErrors({});
+                  setFeedback(null);
+                }}
                 className="heritage-input"
               >
                 {db.cayGiaPha.map((c) => (
@@ -181,34 +491,51 @@ export const AdmitMemberPage: React.FC = () => {
 
             <div>
               <label className="heritage-label">
-                Thành viên cũ {membersInTree.length > 0 && <span className="text-[#E05259]">*</span>}
+                Thành viên cũ {!anchorDisabled && <span className="text-[#E05259]">*</span>}
               </label>
               <select
-                value={maThanhVienCu}
-                onChange={(e) => setMaThanhVienCu(e.target.value)}
-                disabled={membersInTree.length === 0}
+                value={selectedOldMember ? maThanhVienCu : ''}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setPendingPrefillMemberId(null);
+                  setStaleAnchorId(null);
+                  setMaThanhVienCu(nextId);
+                  setFieldErrors((prev) => {
+                    if (!prev.maThanhVienCu) return prev;
+                    const next = { ...prev };
+                    delete next.maThanhVienCu;
+                    return next;
+                  });
+                }}
+                disabled={anchorDisabled}
                 className="heritage-input"
               >
-                {membersInTree.length === 0 ? (
+                {anchorDisabled ? (
                   <option value="">(Thủy tổ Đời 1 – Không cần TV cũ)</option>
                 ) : (
-                  membersInTree.map((m) => (
-                    <option key={m.maThanhVien} value={m.maThanhVien}>
-                      {m.maThanhVien} – {m.hoTen} (Đời {m.doi})
-                    </option>
-                  ))
+                  <>
+                    <option value="">— Chọn thành viên cũ —</option>
+                    {availableAnchors.map((m) => (
+                      <option key={m.maThanhVien} value={m.maThanhVien}>
+                        {m.maThanhVien} – {m.hoTen} (Đời {m.doi})
+                      </option>
+                    ))}
+                  </>
                 )}
               </select>
+              {fieldErrors.maThanhVienCu && (
+                <p className="mt-1 text-xs text-[#E05259]">{fieldErrors.maThanhVienCu}</p>
+              )}
             </div>
 
             <div>
               <label className="heritage-label">
-                Loại quan hệ {membersInTree.length > 0 && <span className="text-[#E05259]">*</span>}
+                Loại quan hệ {!anchorDisabled && <span className="text-[#E05259]">*</span>}
               </label>
               <select
                 value={maLoaiQuanHe}
                 onChange={(e) => setMaLoaiQuanHe(e.target.value)}
-                disabled={membersInTree.length === 0}
+                disabled={anchorDisabled}
                 className="heritage-input"
               >
                 {db.loaiQuanHe.map((r) => (
@@ -217,16 +544,19 @@ export const AdmitMemberPage: React.FC = () => {
                   </option>
                 ))}
               </select>
+              {fieldErrors.maLoaiQuanHe && (
+                <p className="mt-1 text-xs text-[#E05259]">{fieldErrors.maLoaiQuanHe}</p>
+              )}
             </div>
 
             <div>
               <label className="heritage-label">
-                Cha/Mẹ còn lại {isChildRelation && '(nếu có)'}
+                Cha/Mẹ còn lại {isChildRelation && '(tự suy luận nếu có vợ/chồng)'}
               </label>
               <select
                 value={maChaMeConLai}
                 onChange={(e) => setMaChaMeConLai(e.target.value)}
-                disabled={!isChildRelation || membersInTree.length === 0}
+                disabled={!isChildRelation || anchorDisabled}
                 className="heritage-input"
               >
                 <option value="">— Không chỉ định / Chưa ghi nhận —</option>
@@ -236,13 +566,22 @@ export const AdmitMemberPage: React.FC = () => {
                   </option>
                 ))}
               </select>
+              {fieldErrors.maChaMeConLai && (
+                <p className="mt-1 text-xs text-[#E05259]">{fieldErrors.maChaMeConLai}</p>
+              )}
+              {inferredParentsPreview && (
+                <p className="mt-1 text-[11px] text-[#B5A894]">
+                  Cha: {inferredParentsPreview.cha} · Mẹ: {inferredParentsPreview.me}
+                </p>
+              )}
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
             <div className="lg:col-span-2">
               <label className="heritage-label">
-                Họ và tên thành viên mới <span className="text-[#E05259]">*</span>
+                Họ và tên thành viên {editingMemberId ? '' : 'mới '}
+                <span className="text-[#E05259]">*</span>
               </label>
               <input
                 type="text"
@@ -252,6 +591,9 @@ export const AdmitMemberPage: React.FC = () => {
                 placeholder="Ví dụ: Nguyễn Minh Phúc"
                 className="heritage-input"
               />
+              {fieldErrors.hoTen && (
+                <p className="mt-1 text-xs text-[#E05259]">{fieldErrors.hoTen}</p>
+              )}
             </div>
 
             <div>
@@ -266,14 +608,17 @@ export const AdmitMemberPage: React.FC = () => {
                 <option value="Nam">Nam</option>
                 <option value="Nữ">Nữ</option>
               </select>
+              {fieldErrors.gioiTinh && (
+                <p className="mt-1 text-xs text-[#E05259]">{fieldErrors.gioiTinh}</p>
+              )}
             </div>
 
             <div>
-              <label className="heritage-label">Đời (Tự động tính)</label>
+              <label className="heritage-label">Đời (Tự động tính QĐ1)</label>
               <input
                 type="text"
                 readOnly
-                value={`Đời ${computedDoi}`}
+                value={computedDoi !== null ? `Đời ${computedDoi}` : '— (Chọn TV cũ)'}
                 className="heritage-input font-bold text-[#EBD197]"
               />
             </div>
@@ -290,12 +635,15 @@ export const AdmitMemberPage: React.FC = () => {
                 value={ngayGioSinh}
                 onChange={(e) => {
                   setNgayGioSinh(e.target.value);
-                  if (isChildRelation && e.target.value) {
+                  if (!editingMemberId && isChildRelation && e.target.value) {
                     setNgayPhatSinh(e.target.value.slice(0, 10));
                   }
                 }}
                 className="heritage-input"
               />
+              {fieldErrors.ngayGioSinh && (
+                <p className="mt-1 text-xs text-[#E05259]">{fieldErrors.ngayGioSinh}</p>
+              )}
             </div>
 
             <div>
@@ -309,6 +657,9 @@ export const AdmitMemberPage: React.FC = () => {
                 onChange={(e) => setNgayPhatSinh(e.target.value)}
                 className="heritage-input"
               />
+              {fieldErrors.ngayPhatSinh && (
+                <p className="mt-1 text-xs text-[#E05259]">{fieldErrors.ngayPhatSinh}</p>
+              )}
             </div>
 
             <div>
@@ -326,6 +677,9 @@ export const AdmitMemberPage: React.FC = () => {
                   </option>
                 ))}
               </select>
+              {fieldErrors.maQueQuan && (
+                <p className="mt-1 text-xs text-[#E05259]">{fieldErrors.maQueQuan}</p>
+              )}
             </div>
 
             <div>
@@ -343,6 +697,9 @@ export const AdmitMemberPage: React.FC = () => {
                   </option>
                 ))}
               </select>
+              {fieldErrors.maNgheNghiep && (
+                <p className="mt-1 text-xs text-[#E05259]">{fieldErrors.maNgheNghiep}</p>
+              )}
             </div>
           </div>
 
@@ -356,17 +713,40 @@ export const AdmitMemberPage: React.FC = () => {
                 placeholder="Số nhà, đường, quận/huyện, tỉnh/thành phố..."
                 className="heritage-input"
               />
+              {fieldErrors.diaChi && (
+                <p className="mt-1 text-xs text-[#E05259]">{fieldErrors.diaChi}</p>
+              )}
             </div>
             <div className="flex flex-wrap gap-2.5 lg:col-span-5 lg:justify-end">
-              <SecondaryButton
-                type="button"
-                onClick={handleReset}
-                icon={<RotateCcw className="h-4 w-4" />}
+              {editingMemberId ? (
+                <SecondaryButton
+                  type="button"
+                  onClick={handleReset}
+                  icon={<X className="h-4 w-4" />}
+                  disabled={isSubmitting}
+                >
+                  Hủy sửa
+                </SecondaryButton>
+              ) : (
+                <SecondaryButton
+                  type="button"
+                  onClick={handleReset}
+                  icon={<RotateCcw className="h-4 w-4" />}
+                  disabled={isSubmitting}
+                >
+                  Nhập lại
+                </SecondaryButton>
+              )}
+              <PrimaryButton
+                type="submit"
+                disabled={isSubmitting}
+                icon={<Save className="h-4 w-4" />}
               >
-                Nhập lại
-              </SecondaryButton>
-              <PrimaryButton type="submit" icon={<Save className="h-4 w-4" />}>
-                Lưu hồ sơ thành viên
+                {isSubmitting
+                  ? 'Đang lưu...'
+                  : editingMemberId
+                    ? 'Cập nhật hồ sơ'
+                    : 'Lưu hồ sơ thành viên'}
               </PrimaryButton>
             </div>
           </div>
@@ -375,8 +755,12 @@ export const AdmitMemberPage: React.FC = () => {
 
       <HeritageCard
         className="mt-6"
-        title="Danh Sách Thành Viên Tiếp Nhận Gần Đây"
-        subtitle={`Hiển thị ${recentMembers.length} hồ sơ mới nhất của cây gia phả đang chọn`}
+        title="Danh Sách Thành Viên"
+        subtitle={
+          isSyncing
+            ? 'Đang đồng bộ danh sách thành viên từ API...'
+            : `Hiển thị ${displayedMembers.length} hồ sơ của cây gia phả đang chọn`
+        }
         headerRight={
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4B16A]">
             <UserPlus className="h-3.5 w-3.5 text-[#E5C682]" /> Tổng: {membersInTree.length} thành viên
@@ -394,15 +778,23 @@ export const AdmitMemberPage: React.FC = () => {
                 <th className="px-4 py-3">Ngày sinh</th>
                 <th className="px-4 py-3 text-center">Đời</th>
                 <th className="px-4 py-3">Liên kết với TV cũ</th>
+                <th className="px-4 py-3">Cha / Mẹ</th>
                 <th className="px-4 py-3">Quê quán</th>
                 <th className="px-4 py-3">Trạng thái</th>
+                <th className="px-4 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
-              {recentMembers.map((m) => {
+              {displayedMembers.map((m) => {
                 const oldM = m.maThanhVienCu ? memberMap.get(m.maThanhVienCu) : null;
+                const chaM = m.maCha ? memberMap.get(m.maCha) : null;
+                const meM = m.maMe ? memberMap.get(m.maMe) : null;
                 const rel = db.loaiQuanHe.find((r) => r.maLoaiQuanHe === m.maLoaiQuanHe);
                 const qq = db.queQuan.find((q) => q.maQueQuan === m.maQueQuan);
+                const parentLabel =
+                  chaM || meM
+                    ? `${chaM?.hoTen ?? '—'} / ${meM?.hoTen ?? '—'}`
+                    : '—';
                 return (
                   <tr key={m.maThanhVien}>
                     <td className="px-4 py-3 font-mono text-xs font-semibold text-[#E5C682]">
@@ -417,11 +809,31 @@ export const AdmitMemberPage: React.FC = () => {
                     <td className="px-4 py-3 text-xs text-[#B5A894]">
                       {oldM ? `${rel?.tenLoaiQuanHe ?? ''} của ${oldM.hoTen}` : 'Thủy tổ Đời 1'}
                     </td>
+                    <td className="px-4 py-3 text-xs text-[#B5A894]">{parentLabel}</td>
                     <td className="px-4 py-3 text-[#C8BCA8]">{qq?.tenQueQuan ?? '—'}</td>
                     <td className="px-4 py-3">
                       <StatusBadge variant={m.trangThai === 'Còn sống' ? 'living' : 'deceased'}>
                         {m.trangThai}
                       </StatusBadge>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <IconButton
+                          type="button"
+                          title={`Chỉnh sửa ${m.hoTen}`}
+                          aria-label={`Chỉnh sửa ${m.hoTen}`}
+                          disabled={deletingMemberId === m.maThanhVien}
+                          onClick={() => handleStartEdit(m)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </IconButton>
+                        <InlineDeleteConfirm
+                          title={`Xóa ${m.hoTen}`}
+                          onConfirm={() => {
+                            void handleDeleteMember(m);
+                          }}
+                        />
+                      </div>
                     </td>
                   </tr>
                 );

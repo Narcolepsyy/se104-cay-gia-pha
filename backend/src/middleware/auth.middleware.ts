@@ -110,3 +110,15 @@ export function requireWritePermission(maChucNang: string) {
     next();
   };
 }
+
+export function requireLinkedMember(req: Request, res: Response, next: NextFunction): void {
+  if (!req.auth) {
+    sendError(res, 'Vui lòng đăng nhập để thực hiện thao tác này.', 401);
+    return;
+  }
+  if (!req.auth.maThanhVien) {
+    sendError(res, 'Tài khoản chưa liên kết với thành viên để lập phiếu.', 403);
+    return;
+  }
+  next();
+}

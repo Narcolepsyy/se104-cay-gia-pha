@@ -43,6 +43,7 @@ import { fetchBootstrapApi } from '../services/bootstrapApi';
 const STORAGE_KEY = 'giaphaviet_db_v2';
 const THEME_STORAGE_KEY = 'giaphaviet_theme_v2';
 const SOUND_STORAGE_KEY = 'giaphaviet_sound_v1';
+const ACTIVE_TREE_KEY = 'giaphaviet_active_tree_v1';
 
 export type ThemeMode = 'dark' | 'light';
 
@@ -114,6 +115,13 @@ interface GenealogyContextValue {
     diaChi: string;
   }) => ActionResult<ThanhVien>;
 
+  upsertMemberLocal: (member: ThanhVien) => void;
+  removeMemberLocal: (maThanhVien: string) => void;
+  replaceTreeMembersLocal: (treeId: string, members: ThanhVien[]) => void;
+  replaceTreeAchievementsLocal: (treeId: string, members: ThanhVien[], achievements: GhiNhanThanhTich[], types: GenealogyDatabase['loaiThanhTich']) => void;
+  replaceSettingsLocal: (settings: Pick<GenealogyDatabase, 'loaiQuanHe' | 'queQuan' | 'ngheNghiep' | 'loaiThanhTich' | 'nguyenNhanMat' | 'diaDiemMaiTang' | 'mocTuoiMungTho' | 'loaiThuChi' | 'thamSo'>) => void;
+  replaceTreeFundLocal: (treeId: string, receipts: PhieuThuQuy[], expenses: PhieuChiQuy[]) => void;
+
   addAchievement: (input: {
     maThanhVien: string;
     maLoaiThanhTich: string;
@@ -168,6 +176,8 @@ interface GenealogyContextValue {
     moTaLoiBat: string;
   }) => ActionResult<CayGiaPha>;
 
+  deleteTree: (maCayGiaPha: string) => ActionResult;
+  exportTreeJson: (maCayGiaPha: string) => string;
   // Accounts & RBAC (BM11, QĐ11)
   saveAccount: (input: {
     tenDangNhap: string;
@@ -241,7 +251,13 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   });
   const [dbLoading, setDbLoading] = useState<boolean>(false);
   const [dbError, setDbError] = useState<string | null>(null);
-  const [activeTreeId, setActiveTreeId] = useState<string>('CGP01');
+  const [activeTreeId, setActiveTreeId] = useState<string>(() => {
+    try {
+      return localStorage.getItem(ACTIVE_TREE_KEY) ?? 'CGP01';
+    } catch {
+      return 'CGP01';
+    }
+  });
   const [activeScreen, setActiveScreen] = useState<ScreenId>('dashboard');
   const [prefill, setPrefill] = useState<QuickLinkPrefill | null>(null);
   const [largeText, setLargeText] = useState<boolean>(false);
@@ -323,6 +339,14 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const resolvedTreeId = activeTree?.maCayGiaPha ?? activeTreeId;
+  useEffect(() => {
+    try { localStorage.setItem(ACTIVE_TREE_KEY, resolvedTreeId); } catch { /* ignore */ }
+  }, [resolvedTreeId]);
+
+  const selectTree = (id: string) => {
+    setActiveTreeId(id);
+    setPrefill(null);   // bỏ dữ liệu điền sẵn của cây cũ
+  };
 
   const refreshDatabase = useCallback(async () => {
     if (!getAuthToken()) return;
@@ -686,6 +710,41 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       data: newMember,
     };
   };
+
+  const upsertMemberLocal = (member: ThanhVien) => {
+    setDb((prev) => {
+      const exists = prev.thanhVien.some((m) => m.maThanhVien === member.maThanhVien);
+      return {
+        ...prev,
+        thanhVien: exists
+          ? prev.thanhVien.map((m) => (m.maThanhVien === member.maThanhVien ? member : m))
+          : [...prev.thanhVien, member],
+      };
+    });
+  };
+
+  const removeMemberLocal = (maThanhVien: string) => {
+    setDb((prev) => ({
+      ...prev,
+      thanhVien: prev.thanhVien.filter((m) => m.maThanhVien !== maThanhVien),
+      taiKhoan: prev.taiKhoan.map((t) =>
+        t.maThanhVien === maThanhVien ? { ...t, maThanhVien: null } : t
+      ),
+    }));
+  };
+
+  const replaceTreeMembersLocal = (treeId: string, members: ThanhVien[]) => {
+    setDb((prev) => ({
+      ...prev,
+      thanhVien: [
+        ...prev.thanhVien.filter((m) => m.maCayGiaPha !== treeId),
+        ...members,
+      ],
+    }));
+  };
+  const replaceTreeAchievementsLocal: GenealogyContextValue['replaceTreeAchievementsLocal'] = (treeId, members, achievements, types) => setDb((prev) => { const ids = new Set([...prev.thanhVien.filter((m) => m.maCayGiaPha === treeId), ...members].map((m) => m.maThanhVien)); return { ...prev, thanhVien: [...prev.thanhVien.filter((m) => m.maCayGiaPha !== treeId), ...members], ghiNhanThanhTich: [...prev.ghiNhanThanhTich.filter((a) => !ids.has(a.maThanhVien)), ...achievements], loaiThanhTich: types }; });
+  const replaceSettingsLocal: GenealogyContextValue['replaceSettingsLocal'] = settings => setDb(prev => ({ ...prev, ...settings }));
+  const replaceTreeFundLocal: GenealogyContextValue['replaceTreeFundLocal'] = (treeId, receipts, expenses) => setDb(prev => ({ ...prev, phieuThuQuy: [...prev.phieuThuQuy.filter(r => r.maCayGiaPha !== treeId), ...receipts], phieuChiQuy: [...prev.phieuChiQuy.filter(r => r.maCayGiaPha !== treeId), ...expenses] }));
 
   // Ghi nhận thành tích
   const addAchievement: GenealogyContextValue['addAchievement'] = (input) => {
@@ -1119,6 +1178,59 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return { ok: true, message: `Đã khởi tạo cây gia phả "${created.tenCayGiaPha}" (${created.maCayGiaPha}).`, data: created };
   };
 
+  const deleteTree: GenealogyContextValue['deleteTree'] = (maCayGiaPha) => {
+    const tree = db.cayGiaPha.find((c) => c.maCayGiaPha === maCayGiaPha);
+    if (!tree) return { ok: false, message: 'Cây gia phả không tồn tại.' };
+    if (db.cayGiaPha.length <= 1) {
+      return { ok: false, message: 'Không thể xóa cây gia phả duy nhất của hệ thống.' };
+    }
+    const memberIds = new Set(
+      db.thanhVien.filter((m) => m.maCayGiaPha === maCayGiaPha).map((m) => m.maThanhVien)
+    );
+    setDb((prev) => ({
+      ...prev,
+      cayGiaPha: prev.cayGiaPha.filter((c) => c.maCayGiaPha !== maCayGiaPha),
+      thanhVien: prev.thanhVien.filter((m) => m.maCayGiaPha !== maCayGiaPha),
+      ghiNhanThanhTich: prev.ghiNhanThanhTich.filter((g) => !memberIds.has(g.maThanhVien)),
+      ketThuc: prev.ketThuc.filter((k) => !memberIds.has(k.maThanhVien)),
+      suKien: prev.suKien.filter((s) => s.maCayGiaPha !== maCayGiaPha),
+      phieuThuQuy: prev.phieuThuQuy.filter((p) => p.maCayGiaPha !== maCayGiaPha),
+      phieuChiQuy: prev.phieuChiQuy.filter((p) => p.maCayGiaPha !== maCayGiaPha),
+      baoCaoTangGiam: prev.baoCaoTangGiam.filter((b) => b.maCayGiaPha !== maCayGiaPha),
+      baoCaoThanhTich: prev.baoCaoThanhTich.filter((b) => b.maCayGiaPha !== maCayGiaPha),
+      taiKhoan: prev.taiKhoan.map((t) =>
+        t.maThanhVien && memberIds.has(t.maThanhVien) ? { ...t, maThanhVien: null } : t
+      ),
+    }));
+    return {
+      ok: true,
+      message: `Đã xóa cây gia phả "${tree.tenCayGiaPha}" (${maCayGiaPha}) cùng ${memberIds.size} thành viên.`,
+    };
+  };
+
+  const exportTreeJson = (maCayGiaPha: string): string => {
+    const memberIds = new Set(
+      db.thanhVien.filter((m) => m.maCayGiaPha === maCayGiaPha).map((m) => m.maThanhVien)
+    );
+    return JSON.stringify(
+      {
+        schemaVersion: 'giaphaviet-tree-v1',
+        exportedAt: new Date().toISOString(),
+        cayGiaPha: db.cayGiaPha.find((c) => c.maCayGiaPha === maCayGiaPha) ?? null,
+        thanhVien: db.thanhVien.filter((m) => m.maCayGiaPha === maCayGiaPha),
+        ghiNhanThanhTich: db.ghiNhanThanhTich.filter((g) => memberIds.has(g.maThanhVien)),
+        ketThuc: db.ketThuc.filter((k) => memberIds.has(k.maThanhVien)),
+        suKien: db.suKien.filter((s) => s.maCayGiaPha === maCayGiaPha),
+        phieuThuQuy: db.phieuThuQuy.filter((p) => p.maCayGiaPha === maCayGiaPha),
+        phieuChiQuy: db.phieuChiQuy.filter((p) => p.maCayGiaPha === maCayGiaPha),
+        baoCaoTangGiam: db.baoCaoTangGiam.filter((b) => b.maCayGiaPha === maCayGiaPha),
+        baoCaoThanhTich: db.baoCaoThanhTich.filter((b) => b.maCayGiaPha === maCayGiaPha),
+      },
+      null,
+      2
+    );
+  };
+
   // YC11: Tài khoản & Phân quyền (BM11, QĐ11)
   const saveAccount: GenealogyContextValue['saveAccount'] = (input) => {
     const cleanUser = input.tenDangNhap.trim();
@@ -1247,7 +1359,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     toggleTheme,
     soundEnabled,
     setSoundEnabled,
-    setActiveTreeId,
+    setActiveTreeId: selectTree,
     navigate,
     clearPrefill,
     login,
@@ -1267,6 +1379,12 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     soNgayNhacGio,
     dinhMucPhungVieng,
     admitMember,
+    upsertMemberLocal,
+    removeMemberLocal,
+    replaceTreeMembersLocal,
+    replaceTreeAchievementsLocal,
+    replaceSettingsLocal,
+    replaceTreeFundLocal,
     addAchievement,
     deleteAchievement,
     recordDeath,
@@ -1280,6 +1398,8 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     deleteCatalogItem,
     updateThamSo,
     saveTree,
+    deleteTree,
+    exportTreeJson,
     saveAccount,
     togglePermission,
     exportBackupJson,

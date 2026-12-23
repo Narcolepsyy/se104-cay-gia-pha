@@ -1,3 +1,5 @@
+import { fetchTreeMembersApi } from '../services/memberApi';
+import { fetchAchievementsApi, fetchAchievementTypesApi, createAchievementApi, updateAchievementApi, deleteAchievementApi } from '../services/achievementApi';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Award, BarChart3, PlusCircle, Wallet } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
@@ -19,8 +21,7 @@ export const AchievementPage: React.FC = () => {
     treeAchievements,
     prefill,
     clearPrefill,
-    addAchievement,
-    deleteAchievement,
+    activeTreeId, replaceTreeAchievementsLocal,
     navigate,
     canAccess,
   } = useGenealogy();
@@ -35,18 +36,16 @@ export const AchievementPage: React.FC = () => {
     null
   );
 
-  useEffect(() => {
-    if (prefill?.screen === 'thanh-tich' && prefill.memberId) {
-      setMaThanhVien(prefill.memberId);
-      clearPrefill();
-    }
-  }, [prefill, clearPrefill]);
-
-  useEffect(() => {
-    if (treeMembers.length > 0 && !treeMembers.some((m) => m.maThanhVien === maThanhVien)) {
-      setMaThanhVien(treeMembers[0].maThanhVien);
-    }
-  }, [treeMembers, maThanhVien]);
+  const [loadedTreeId, setLoadedTreeId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [filterType, setFilterType] = useState('');
+  const [filterYear, setFilterYear] = useState('');
+  const activeTreeRef = React.useRef(activeTreeId); activeTreeRef.current = activeTreeId;
+  const ready = !!activeTreeId && loadedTreeId === activeTreeId;
+  useEffect(() => { const controller = new AbortController(); setLoadedTreeId(null); setBusy(false); setEditingId(null); setFeedback(null); if (!activeTreeId) return () => controller.abort(); Promise.all([fetchTreeMembersApi(activeTreeId, { signal: controller.signal }).then((r) => { if (!r.ok || !r.data) throw new Error(r.message); return r.data; }), fetchAchievementsApi(activeTreeId, controller.signal), fetchAchievementTypesApi(controller.signal)]).then(([members, records, types]) => { if (controller.signal.aborted) return; replaceTreeAchievementsLocal(activeTreeId, members, records, types); setMaLoaiThanhTich(types[0]?.maLoaiThanhTich ?? ''); setLoadedTreeId(activeTreeId); }).catch((err: unknown) => { if (!controller.signal.aborted) setFeedback({ type: 'error', message: err instanceof Error ? err.message : 'Không tải được dữ liệu.' }); }); return () => controller.abort(); }, [activeTreeId]);
+  useEffect(() => { if (!ready) return; if (prefill?.screen === 'thanh-tich' && prefill.memberId) { setMaThanhVien(treeMembers.some((m) => m.maThanhVien === prefill.memberId) ? prefill.memberId : ''); clearPrefill(); } else if (!treeMembers.some((m) => m.maThanhVien === maThanhVien)) setMaThanhVien(treeMembers[0]?.maThanhVien ?? ''); }, [ready, prefill, treeMembers, maThanhVien, clearPrefill]);
+  const filteredAchievements = ready ? treeAchievements.filter((a) => (!filterType || a.maLoaiThanhTich === filterType) && (!filterYear || a.ngayPhatSinh.slice(0, 4) === filterYear)) : [];
 
   const selectedType = useMemo(
     () => db.loaiThanhTich.find((t) => t.maLoaiThanhTich === maLoaiThanhTich),
@@ -58,19 +57,8 @@ export const AchievementPage: React.FC = () => {
     [treeMembers]
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = addAchievement({
-      maThanhVien,
-      maLoaiThanhTich,
-      ngayPhatSinh,
-      noiDungThanhTich,
-    });
-    setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-    if (res.ok) {
-      setNoiDungThanhTich('');
-    }
-  };
+  const handleSubmit = async (e: React.FormEvent) => { e.preventDefault(); if (!ready || busy || !activeTreeId) return; const treeId = activeTreeId; setBusy(true); try { const payload = { maThanhVien, maLoaiThanhTich, ngayPhatSinh, noiDungThanhTich }; const item = editingId ? await updateAchievementApi(treeId, editingId, payload) : await createAchievementApi(treeId, payload); if (activeTreeRef.current !== treeId) return; const records = editingId ? treeAchievements.map((a) => a.maGhiNhan === editingId ? item : a) : [item, ...treeAchievements]; replaceTreeAchievementsLocal(treeId, treeMembers, records, db.loaiThanhTich); setEditingId(null); setNoiDungThanhTich(''); setFeedback({ type: 'success', message: 'Đã lưu thành tích.' }); } catch (err: unknown) { if (activeTreeRef.current === treeId) setFeedback({ type: 'error', message: err instanceof Error ? err.message : 'Không lưu được thành tích.' }); } finally { if (activeTreeRef.current === treeId) setBusy(false); } };
+  const handleDelete = async (id: string) => { if (!ready || busy || !activeTreeId) return; const treeId = activeTreeId; setBusy(true); try { await deleteAchievementApi(treeId, id); if (activeTreeRef.current !== treeId) return; replaceTreeAchievementsLocal(treeId, treeMembers, treeAchievements.filter((a) => a.maGhiNhan !== id), db.loaiThanhTich); if (editingId === id) { setEditingId(null); setNoiDungThanhTich(''); } setFeedback({ type: 'success', message: 'Đã xóa thành tích.' }); } catch (err: unknown) { if (activeTreeRef.current === treeId) setFeedback({ type: 'error', message: err instanceof Error ? err.message : 'Không xóa được thành tích.' }); } finally { if (activeTreeRef.current === treeId) setBusy(false); } };
 
   return (
     <div>
@@ -172,9 +160,10 @@ export const AchievementPage: React.FC = () => {
                   </div>
                 </div>
               )}
-              <PrimaryButton type="submit" icon={<PlusCircle className="h-4 w-4" />}>
-                Ghi nhận thành tích
+              <PrimaryButton type="submit" disabled={!ready || busy || !maThanhVien || !maLoaiThanhTich} icon={<PlusCircle className="h-4 w-4" />}>
+                {editingId ? 'Cập nhật thành tích' : 'Ghi nhận thành tích'}
               </PrimaryButton>
+              {editingId && <button type="button" disabled={busy} onClick={() => { setEditingId(null); setNoiDungThanhTich(''); setNgayPhatSinh(todayIso()); }}>Hủy sửa</button>}
             </div>
           </div>
         </form>
@@ -183,9 +172,10 @@ export const AchievementPage: React.FC = () => {
       <HeritageCard
         className="mt-6"
         title="Bảng Vàng Thành Tích Đã Ghi Nhận"
-        badge={`${treeAchievements.length} bản ghi`}
+        badge={`${ready ? treeAchievements.length : 0} bản ghi`}
         bodyClassName="p-0"
       >
+        <div className="flex flex-wrap gap-3 p-4"><label>Loại thành tích <select className="heritage-input" value={filterType} onChange={(e) => setFilterType(e.target.value)}><option value="">Tất cả</option>{db.loaiThanhTich.map((t) => <option key={t.maLoaiThanhTich} value={t.maLoaiThanhTich}>{t.tenLoaiThanhTich}</option>)}</select></label><label>Năm <input className="heritage-input" type="number" value={filterYear} onChange={(e) => setFilterYear(e.target.value)} placeholder="Tất cả" /></label></div>
         <div className="overflow-x-auto">
           <table className="archival-table">
             <thead>
@@ -200,14 +190,14 @@ export const AchievementPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {treeAchievements.length === 0 ? (
+              {filteredAchievements.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-10 text-center text-sm text-[#918473]">
-                    Chưa có thành tích nào được ghi nhận cho cây gia phả này.
+                    {!activeTreeId ? 'Chọn cây gia phả.' : !ready ? (feedback?.type === 'error' ? 'Không tải được dữ liệu thành tích.' : 'Dữ liệu thành tích chưa sẵn sàng.') : 'Không có thành tích phù hợp.'}
                   </td>
                 </tr>
               ) : (
-                treeAchievements.map((item) => {
+                filteredAchievements.map((item) => {
                   const member = memberById.get(item.maThanhVien);
                   const ltt = db.loaiThanhTich.find(
                     (t) => t.maLoaiThanhTich === item.maLoaiThanhTich
@@ -257,11 +247,11 @@ export const AchievementPage: React.FC = () => {
                               <Wallet className="h-3.5 w-3.5" /> Chi thưởng
                             </button>
                           )}
+                          <button type="button" disabled={!ready || busy} onClick={() => { setEditingId(item.maGhiNhan); setMaThanhVien(item.maThanhVien); setMaLoaiThanhTich(item.maLoaiThanhTich); setNgayPhatSinh(item.ngayPhatSinh.slice(0, 10)); setNoiDungThanhTich(item.noiDungThanhTich ?? ''); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>Sửa</button>
                           <InlineDeleteConfirm
                             title="Xóa bản ghi thành tích"
                             onConfirm={() => {
-                              const r = deleteAchievement(item.maGhiNhan);
-                              setFeedback({ type: 'success', message: r.message });
+                              void handleDelete(item.maGhiNhan);
                             }}
                           />
                         </div>

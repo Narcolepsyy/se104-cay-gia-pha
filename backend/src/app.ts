@@ -9,6 +9,8 @@ import { bootstrapRouter } from './routes/bootstrap.routes.js';
 import { eventsRouter } from './routes/events.routes.js';
 import { healthRouter } from './routes/health.routes.js';
 import { kinshipRouter } from './routes/kinship.routes.js';
+import { membersRouter } from './routes/members.routes.js';
+import { treesRouter } from './routes/trees.routes.js';
 import { sendOk } from './utils/response.js';
 
 export function createApp() {
@@ -39,6 +41,14 @@ export function createApp() {
         auth: 'POST /api/auth/login | POST /api/auth/guest | GET /api/auth/me | POST /api/auth/refresh | PUT /api/auth/change-password',
         accounts: 'GET|POST /api/accounts | GET|PUT|DELETE /api/accounts/:username | PATCH /api/accounts/:username/status',
         roles: 'GET|POST /api/roles | GET|PUT /api/roles/:id/permissions',
+        trees: 'GET|POST /api/trees | GET|PUT|DELETE /api/trees/:treeId | GET /api/trees/:treeId/summary | GET /api/trees/:treeId/export',
+        members: 'GET /api/trees/:treeId/members (BM3 search) | GET /api/trees/:treeId/members/all | POST /api/trees/:treeId/members | PUT|DELETE /api/members/:id',
+        graph: 'GET /api/trees/:treeId/graph',
+        deaths: 'GET|POST /api/trees/:treeId/deaths | GET /api/settings/death-catalogs',
+        achievements: 'GET|POST /api/trees/:treeId/achievements | PUT|DELETE /api/trees/:treeId/achievements/:id | GET /api/settings/achievement-types',
+        reports: 'GET /api/trees/:treeId/reports/demographics | GET /api/trees/:treeId/reports/achievements',
+        settings: 'GET /api/settings | POST /api/settings/catalogs/:catalog | PUT|DELETE /api/settings/catalogs/:catalog/:id | GET|PUT /api/settings/params',
+        fund: 'GET|POST /api/trees/:treeId/fund/receipts | DELETE /api/trees/:treeId/fund/receipts/:id | GET|POST /api/trees/:treeId/fund/disbursements | DELETE /api/trees/:treeId/fund/disbursements/:id | GET /api/trees/:treeId/fund/summary',
         events: 'GET|POST /api/trees/:treeId/events | PUT|DELETE /api/trees/:treeId/events/:eventId',
         eventsUpcoming: 'GET /api/trees/:treeId/events/upcoming | POST /api/trees/:treeId/events/scan-longevity',
         kinshipResolve: 'POST /api/trees/:treeId/kinship/resolve | GET /api/kinship/rules',
@@ -53,6 +63,8 @@ export function createApp() {
   app.use('/api', healthRouter);
   app.use('/api', authRouter);
   app.use('/api', bootstrapRouter);
+  app.use('/api/trees', treesRouter);
+  app.use('/api', membersRouter);
   app.use('/api', eventsRouter);
   app.use('/api', kinshipRouter);
 

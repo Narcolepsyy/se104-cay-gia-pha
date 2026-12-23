@@ -4,7 +4,7 @@ export const openApiSpec = {
     title: 'Gia Phả Việt API — SE104.R11 Nhóm 16 (UIT)',
     version: '1.0.0',
     description:
-      'REST API cho Hệ thống Quản lý Cây Gia Phả với lược đồ CSDL 23 bảng chuẩn Chương 4 báo cáo SE104.',
+      'REST API cho Hệ thống Quản lý Cây Gia Phả với lược đồ CSDL 23 bảng chuẩn Chương 4 báo cáo SE104, tích hợp xác thực JWT & phân quyền động RBAC (MH01–MH13).',
   },
   servers: [{ url: 'http://localhost:4000/api', description: 'Local development server' }],
   paths: {
@@ -35,6 +35,7 @@ export const openApiSpec = {
     },
     '/auth/login': {
       post: {
+        tags: ['Auth & RBAC (MH01, MH13)'],
         summary: 'Đăng nhập hệ thống bằng tài khoản & mật khẩu (cấp JWT)',
         responses: {
           '200': { description: 'Đăng nhập thành công, trả về token, account, role, permissions' },
@@ -46,6 +47,7 @@ export const openApiSpec = {
     },
     '/auth/guest': {
       post: {
+        tags: ['Auth & RBAC (MH01, MH13)'],
         summary: 'Đăng nhập nhanh chế độ Khách tra cứu (cấp JWT NQ_GUEST)',
         responses: {
           '200': { description: 'Đăng nhập thành công' },
@@ -55,6 +57,7 @@ export const openApiSpec = {
     },
     '/auth/me': {
       get: {
+        tags: ['Auth & RBAC (MH01, MH13)'],
         summary: 'Lấy thông tin phiên đăng nhập hiện tại và danh sách quyền động',
         security: [{ bearerAuth: [] }],
         responses: {
@@ -66,6 +69,7 @@ export const openApiSpec = {
     },
     '/auth/refresh': {
       post: {
+        tags: ['Auth & RBAC (MH01, MH13)'],
         summary: 'Làm mới JWT phiên đăng nhập và đồng bộ quyền động',
         security: [{ bearerAuth: [] }],
         responses: {
@@ -75,8 +79,31 @@ export const openApiSpec = {
         },
       },
     },
+    '/auth/change-password': {
+      put: {
+        tags: ['Auth & RBAC (MH01, MH13)'],
+        summary: 'Đổi mật khẩu tài khoản đang đăng nhập',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Đổi mật khẩu thành công' },
+          '400': { description: 'Mật khẩu cũ sai hoặc mật khẩu mới không hợp lệ' },
+          '401': { description: 'Chưa xác thực' },
+        },
+      },
+      post: {
+        tags: ['Auth & RBAC (MH01, MH13)'],
+        summary: 'Đổi mật khẩu tài khoản đang đăng nhập (alias POST)',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Đổi mật khẩu thành công' },
+          '400': { description: 'Mật khẩu cũ sai hoặc mật khẩu mới không hợp lệ' },
+          '401': { description: 'Chưa xác thực' },
+        },
+      },
+    },
     '/bootstrap': {
       get: {
+        tags: ['Integration'],
         summary: 'Tải toàn bộ dữ liệu 23 bảng đã ẩn matKhauHash để khởi tạo trạng thái Frontend',
         security: [{ bearerAuth: [] }],
         responses: {
@@ -87,6 +114,7 @@ export const openApiSpec = {
     },
     '/backup/export': {
       get: {
+        tags: ['Integration'],
         summary: 'Xuất bản sao lưu JSON toàn vẹn 23 bảng từ CSDL (RBAC: tai-khoan)',
         security: [{ bearerAuth: [] }],
         responses: {
@@ -96,243 +124,472 @@ export const openApiSpec = {
         },
       },
     },
-    '/auth/change-password': {
-      put: {
-        summary: 'Đổi mật khẩu tài khoản đang đăng nhập',
-        security: [{ bearerAuth: [] }],
-        responses: {
-          '200': { description: 'Đổi mật khẩu thành công' },
-          '400': { description: 'Mật khẩu cũ sai hoặc mật khẩu mới không hợp lệ' },
-          '401': { description: 'Chưa xác thực' },
-        },
-      },
-      post: {
-        summary: 'Đổi mật khẩu tài khoản đang đăng nhập (alias POST)',
-        security: [{ bearerAuth: [] }],
-        responses: {
-          '200': { description: 'Đổi mật khẩu thành công' },
-          '400': { description: 'Mật khẩu cũ sai hoặc mật khẩu mới không hợp lệ' },
-          '401': { description: 'Chưa xác thực' },
-        },
-      },
-    },
     '/accounts': {
       get: {
+        tags: ['Auth & RBAC (MH01, MH13)'],
         summary: 'Lấy danh sách tài khoản người dùng (RBAC: tai-khoan)',
         security: [{ bearerAuth: [] }],
-        parameters: [
-          { name: 'search', in: 'query', schema: { type: 'string' } },
-          { name: 'maNhomQuyen', in: 'query', schema: { type: 'string' } },
-          { name: 'trangThai', in: 'query', schema: { type: 'string', enum: ['Kích hoạt', 'Khóa'] } },
-        ],
-        responses: {
-          '200': { description: 'Danh sách tài khoản (ẩn matKhauHash)' },
-          '401': { description: 'Chưa đăng nhập' },
-          '403': { description: 'Không đủ quyền' },
-        },
+        responses: { '200': { description: 'Danh sách tài khoản' }, '403': { description: 'Không đủ quyền' } },
       },
       post: {
-        summary: 'Tạo tài khoản mới, kiểm tra ràng buộc 1 thành viên – 1 tài khoản (QĐ11)',
+        tags: ['Auth & RBAC (MH01, MH13)'],
+        summary: 'Tạo tài khoản mới (QĐ11)',
         security: [{ bearerAuth: [] }],
-        responses: {
-          '201': { description: 'Tạo tài khoản thành công' },
-          '400': { description: 'Dữ liệu không hợp lệ' },
-          '403': { description: 'Không đủ quyền' },
-          '409': { description: 'Trùng tên đăng nhập hoặc thành viên đã gắn tài khoản khác' },
-        },
+        responses: { '201': { description: 'Tạo tài khoản thành công' }, '409': { description: 'Trùng username hoặc mã thành viên' } },
       },
     },
     '/accounts/{username}': {
       get: {
+        tags: ['Auth & RBAC (MH01, MH13)'],
         summary: 'Lấy chi tiết tài khoản theo tên đăng nhập',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'username', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: {
-          '200': { description: 'Thông tin tài khoản' },
-          '404': { description: 'Không tìm thấy tài khoản' },
-        },
+        responses: { '200': { description: 'Chi tiết tài khoản' }, '404': { description: 'Không tìm thấy' } },
       },
       put: {
-        summary: 'Cập nhật tài khoản (nhóm quyền, trạng thái, mật khẩu, liên kết thành viên QĐ11)',
+        tags: ['Auth & RBAC (MH01, MH13)'],
+        summary: 'Cập nhật tài khoản',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'username', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: {
-          '200': { description: 'Cập nhật thành công' },
-          '400': { description: 'Vi phạm ràng buộc nghiệp vụ' },
-          '404': { description: 'Không tìm thấy tài khoản' },
-          '409': { description: 'Xung đột QĐ11' },
-        },
+        responses: { '200': { description: 'Cập nhật thành công' }, '409': { description: 'Xung đột QĐ11' } },
       },
       delete: {
-        summary: 'Xóa tài khoản người dùng (bảo vệ admin và người tạo cây)',
+        tags: ['Auth & RBAC (MH01, MH13)'],
+        summary: 'Xóa tài khoản',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'username', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: {
-          '200': { description: 'Xóa thành công' },
-          '400': { description: 'Không thể xóa admin hoặc chính mình' },
-          '404': { description: 'Không tìm thấy tài khoản' },
-          '409': { description: 'Tài khoản đang là người tạo cây gia phả' },
-        },
+        responses: { '200': { description: 'Xóa thành công' }, '409': { description: 'Tài khoản đang là người tạo cây' } },
       },
     },
     '/accounts/{username}/status': {
       patch: {
-        summary: 'Khóa / mở khóa trạng thái tài khoản',
+        tags: ['Auth & RBAC (MH01, MH13)'],
+        summary: 'Khóa / mở khóa tài khoản',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'username', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: {
-          '200': { description: 'Cập nhật trạng thái thành công' },
-          '400': { description: 'Không thể khóa admin hoặc chính mình' },
-          '404': { description: 'Không tìm thấy tài khoản' },
-        },
+        responses: { '200': { description: 'Cập nhật trạng thái thành công' } },
       },
     },
     '/roles': {
       get: {
-        summary: 'Lấy ma trận phân quyền đầy đủ (NHOMNGUOIDUNG, CHUCNANG, PHANQUYEN)',
+        tags: ['Auth & RBAC (MH01, MH13)'],
+        summary: 'Lấy ma trận phân quyền',
         security: [{ bearerAuth: [] }],
-        responses: {
-          '200': { description: 'Ma trận phân quyền' },
-          '403': { description: 'Không đủ quyền' },
-        },
+        responses: { '200': { description: 'Ma trận phân quyền' } },
       },
       post: {
-        summary: 'Tạo nhóm quyền mới kèm danh sách chức năng',
+        tags: ['Auth & RBAC (MH01, MH13)'],
+        summary: 'Tạo nhóm quyền mới',
         security: [{ bearerAuth: [] }],
-        responses: {
-          '201': { description: 'Tạo nhóm quyền thành công' },
-          '409': { description: 'Trùng mã hoặc tên nhóm quyền' },
-        },
+        responses: { '201': { description: 'Tạo nhóm quyền thành công' } },
       },
     },
     '/roles/{id}/permissions': {
       get: {
-        summary: 'Lấy danh sách quyền của một nhóm người dùng',
+        tags: ['Auth & RBAC (MH01, MH13)'],
+        summary: 'Lấy quyền của nhóm người dùng',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: {
-          '200': { description: 'Danh sách mã chức năng được cấp' },
-          '404': { description: 'Không tìm thấy nhóm quyền' },
-        },
+        responses: { '200': { description: 'Danh sách mã chức năng' } },
       },
       put: {
-        summary: 'Cập nhật toàn bộ danh sách quyền của một nhóm người dùng',
+        tags: ['Auth & RBAC (MH01, MH13)'],
+        summary: 'Cập nhật quyền của nhóm người dùng',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: {
-          '200': { description: 'Cập nhật thành công' },
-          '400': { description: 'Mã chức năng không hợp lệ hoặc vi phạm bảo vệ NQ_ADMIN' },
-          '404': { description: 'Không tìm thấy nhóm quyền' },
-        },
+        responses: { '200': { description: 'Cập nhật thành công' } },
+      },
+    },
+    '/trees': {
+      get: {
+        tags: ['Trees (MH12)'],
+        summary: 'Danh sách cây gia phả kèm số thành viên, số đời (RBAC: da-pha-he)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Danh sách cây gia phả' } },
+      },
+      post: {
+        tags: ['Trees (MH12)'],
+        summary: 'Tạo cây gia phả mới (người tạo lấy từ JWT)',
+        security: [{ bearerAuth: [] }],
+        responses: { '201': { description: 'Đã khởi tạo cây gia phả' }, '403': { description: 'Không có quyền ghi' } },
+      },
+    },
+    '/trees/{treeId}': {
+      parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+      get: {
+        tags: ['Trees (MH12)'],
+        summary: 'Chi tiết cây gia phả',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Thông tin cây gia phả' }, '404': { description: 'Không tìm thấy' } },
+      },
+      put: {
+        tags: ['Trees (MH12)'],
+        summary: 'Cập nhật thông tin cây gia phả',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Đã cập nhật' }, '404': { description: 'Không tìm thấy' } },
+      },
+      delete: {
+        tags: ['Trees (MH12)'],
+        summary: 'Xóa cây gia phả (yêu cầu ?force=true nếu còn thành viên)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'force', in: 'query', schema: { type: 'boolean' } }],
+        responses: { '200': { description: 'Đã xóa' }, '409': { description: 'Cây duy nhất hoặc còn dữ liệu' } },
+      },
+    },
+    '/trees/{treeId}/summary': {
+      get: {
+        tags: ['Trees (MH12)'],
+        summary: 'Thống kê tổng quan theo cây gia phả',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Số liệu tổng quan' } },
+      },
+    },
+    '/trees/{treeId}/export': {
+      get: {
+        tags: ['Trees (MH12)'],
+        summary: 'Xuất JSON dữ liệu riêng của một cây gia phả',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Dữ liệu cây gia phả đã xuất' } },
+      },
+    },
+    '/trees/{treeId}/members': {
+      get: {
+        tags: ['Members (MH03, MH05)'],
+        summary: 'Tra cứu thành viên đa tiêu chí BM3 có phân trang, lọc không dấu (RBAC: tra-cuu)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'q', in: 'query', schema: { type: 'string' } },
+          { name: 'doi', in: 'query', schema: { type: 'integer' } },
+          { name: 'gioiTinh', in: 'query', schema: { type: 'string', enum: ['Nam', 'Nữ'] } },
+          { name: 'maQueQuan', in: 'query', schema: { type: 'string' } },
+          { name: 'maNgheNghiep', in: 'query', schema: { type: 'string' } },
+          { name: 'trangThai', in: 'query', schema: { type: 'string', enum: ['Còn sống', 'Đã mất'] } },
+          { name: 'namSinhTu', in: 'query', schema: { type: 'integer' } },
+          { name: 'namSinhDen', in: 'query', schema: { type: 'integer' } },
+          { name: 'page', in: 'query', schema: { type: 'integer' } },
+          { name: 'pageSize', in: 'query', schema: { type: 'integer' } },
+          { name: 'sortBy', in: 'query', schema: { type: 'string', enum: ['doi', 'ngaySinh', 'hoTen', 'maThanhVien'] } },
+          { name: 'sortDir', in: 'query', schema: { type: 'string', enum: ['asc', 'desc'] } },
+        ],
+        responses: { '200': { description: 'Danh sách phân trang và thống kê' }, '404': { description: 'Không tìm thấy cây' } },
+      },
+      post: {
+        tags: ['Members (MH03, MH05)'],
+        summary: 'Tiếp nhận thành viên mới kiểm tra QĐ1 (RBAC write: tiep-nhan)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '201': { description: 'Tiếp nhận thành công' }, '400': { description: 'Vi phạm QĐ1' } },
+      },
+    },
+    '/trees/{treeId}/members/all': {
+      get: {
+        tags: ['Members (MH03, MH05)'],
+        summary: 'Lấy toàn bộ danh sách thành viên thô của cây cho dropdown/bảng quản lý',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Mảng ThanhVien[]' } },
+      },
+    },
+    '/members/{id}': {
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+      put: {
+        tags: ['Members (MH03, MH05)'],
+        summary: 'Cập nhật hồ sơ thành viên (RBAC write: tiep-nhan)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Cập nhật thành công' } },
+      },
+      delete: {
+        tags: ['Members (MH03, MH05)'],
+        summary: 'Xóa hồ sơ thành viên (RBAC write: tiep-nhan)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Xóa thành công' }, '409': { description: 'Còn dữ liệu tham chiếu' } },
+      },
+    },
+    '/trees/{treeId}/graph': {
+      get: {
+        tags: ['Graph (MH02)'],
+        summary: 'Lấy dữ liệu sơ đồ phả đồ (members, links, stats) (RBAC: dashboard)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Dữ liệu đồ thị gia phả' } },
+      },
+    },
+    '/trees/{treeId}/deaths': {
+      parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+      get: {
+        tags: ['Deaths (MH06)'],
+        summary: 'Danh sách hồ sơ kết thúc kèm sự kiện giỗ',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Danh sách KETTHUC' } },
+      },
+      post: {
+        tags: ['Deaths (MH06)'],
+        summary: 'Ghi nhận kết thúc & tự động tạo lịch giỗ Âm lịch (RBAC write: ket-thuc)',
+        security: [{ bearerAuth: [] }],
+        responses: { '201': { description: 'Ghi nhận thành công' } },
+      },
+    },
+    '/trees/{treeId}/achievements': {
+      parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+      get: {
+        tags: ['Achievements (MH04)'],
+        summary: 'Danh sách thành tích theo cây',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Danh sách GHINHANTHANHTICH' } },
+      },
+      post: {
+        tags: ['Achievements (MH04)'],
+        summary: 'Ghi nhận thành tích mới (RBAC write: thanh-tich)',
+        security: [{ bearerAuth: [] }],
+        responses: { '201': { description: 'Ghi nhận thành công' } },
+      },
+    },
+    '/trees/{treeId}/achievements/{id}': {
+      parameters: [
+        { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
+        { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+      ],
+      put: {
+        tags: ['Achievements (MH04)'],
+        summary: 'Cập nhật thành tích (RBAC write: thanh-tich)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Cập nhật thành công' } },
+      },
+      delete: {
+        tags: ['Achievements (MH04)'],
+        summary: 'Xóa thành tích (RBAC write: thanh-tich)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Xóa thành công' } },
+      },
+    },
+    '/trees/{treeId}/reports/demographics': {
+      get: {
+        tags: ['Reports (MH07)'],
+        summary: 'Báo cáo tăng giảm thành viên BM5.1 (RBAC: bao-cao)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'fromYear', in: 'query', schema: { type: 'integer' } },
+          { name: 'toYear', in: 'query', schema: { type: 'integer' } },
+        ],
+        responses: { '200': { description: 'Dữ liệu báo cáo BM5.1' } },
+      },
+    },
+    '/trees/{treeId}/reports/achievements': {
+      get: {
+        tags: ['Reports (MH07)'],
+        summary: 'Báo cáo thành tích năm BM5.2 (RBAC: bao-cao)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'fromYear', in: 'query', schema: { type: 'integer' } },
+          { name: 'toYear', in: 'query', schema: { type: 'integer' } },
+        ],
+        responses: { '200': { description: 'Dữ liệu báo cáo BM5.2' } },
+      },
+    },
+    '/settings': {
+      get: {
+        tags: ['Settings (MH08)'],
+        summary: 'Lấy toàn bộ danh mục và tham số hệ thống',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Danh mục & tham số' } },
+      },
+    },
+    '/settings/death-catalogs': {
+      get: {
+        tags: ['Settings (MH08)'],
+        summary: 'Lấy danh mục nguyên nhân mất & địa điểm mai táng',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Danh mục kết thúc' } },
+      },
+    },
+    '/settings/achievement-types': {
+      get: {
+        tags: ['Settings (MH08)'],
+        summary: 'Lấy danh mục loại thành tích & định mức khen thưởng',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Danh sách loại thành tích' } },
+      },
+    },
+    '/settings/params': {
+      get: {
+        tags: ['Settings (MH08)'],
+        summary: 'Lấy tham số hệ thống',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Danh sách THAMSO' } },
+      },
+      put: {
+        tags: ['Settings (MH08)'],
+        summary: 'Cập nhật tham số hệ thống (RBAC write: quy-dinh)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Cập nhật thành công' } },
+      },
+    },
+    '/settings/catalogs/{catalog}': {
+      post: {
+        tags: ['Settings (MH08)'],
+        summary: 'Thêm mục danh mục (RBAC write: quy-dinh)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'catalog', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '201': { description: 'Thêm thành công' } },
+      },
+    },
+    '/settings/catalogs/{catalog}/{id}': {
+      parameters: [
+        { name: 'catalog', in: 'path', required: true, schema: { type: 'string' } },
+        { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+      ],
+      put: {
+        tags: ['Settings (MH08)'],
+        summary: 'Cập nhật mục danh mục (RBAC write: quy-dinh)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Cập nhật thành công' } },
+      },
+      delete: {
+        tags: ['Settings (MH08)'],
+        summary: 'Xóa mục danh mục (RBAC write: quy-dinh)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Xóa thành công' }, '409': { description: 'Đang được sử dụng' } },
+      },
+    },
+    '/trees/{treeId}/fund/receipts': {
+      parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+      get: {
+        tags: ['Clan Fund (MH10)'],
+        summary: 'Danh sách phiếu thu (RBAC: quy-dong-ho)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Danh sách PHIEUTHUQUY' } },
+      },
+      post: {
+        tags: ['Clan Fund (MH10)'],
+        summary: 'Lập phiếu thu (RBAC write: quy-dong-ho + liên kết thành viên)',
+        security: [{ bearerAuth: [] }],
+        responses: { '201': { description: 'Đã lập phiếu thu' } },
+      },
+    },
+    '/trees/{treeId}/fund/receipts/{id}': {
+      delete: {
+        tags: ['Clan Fund (MH10)'],
+        summary: 'Xóa phiếu thu (chặn làm âm quỹ)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Đã xóa' }, '409': { description: 'Làm tồn quỹ âm' } },
+      },
+    },
+    '/trees/{treeId}/fund/disbursements': {
+      parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+      get: {
+        tags: ['Clan Fund (MH10)'],
+        summary: 'Danh sách phiếu chi (RBAC: quy-dong-ho)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Danh sách PHIEUCHIQUY' } },
+      },
+      post: {
+        tags: ['Clan Fund (MH10)'],
+        summary: 'Lập phiếu chi (kiểm tra tồn quỹ, RBAC write: quy-dong-ho + liên kết thành viên)',
+        security: [{ bearerAuth: [] }],
+        responses: { '201': { description: 'Đã lập phiếu chi' }, '409': { description: 'Vượt tồn quỹ' } },
+      },
+    },
+    '/trees/{treeId}/fund/disbursements/{id}': {
+      delete: {
+        tags: ['Clan Fund (MH10)'],
+        summary: 'Xóa phiếu chi',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Đã xóa' } },
+      },
+    },
+    '/trees/{treeId}/fund/summary': {
+      get: {
+        tags: ['Clan Fund (MH10)'],
+        summary: 'Tổng hợp thu, chi và tồn quỹ (RBAC: quy-dong-ho)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Tổng thu/chi/tồn quỹ' } },
       },
     },
     '/trees/{treeId}/events': {
       get: {
-        summary: 'Lấy danh sách sự kiện / lịch giỗ / mừng thọ theo cây gia phả (BM7, QĐ7)',
-        security: [{ bearerAuth: [] }],
-        parameters: [
-          { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
-          { name: 'year', in: 'query', schema: { type: 'integer' } },
-          { name: 'loaiSuKien', in: 'query', schema: { type: 'string', enum: ['Giỗ', 'Mừng thọ', 'Sự kiện vui'] } },
-          { name: 'thangAmLich', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 12 } },
-          { name: 'onlyUpcoming', in: 'query', schema: { type: 'string', enum: ['true', 'false'] } },
-          { name: 'asOf', in: 'query', schema: { type: 'string', example: '2026-11-24' } },
-        ],
-        responses: {
-          '200': { description: 'Danh sách sự kiện kèm ngày Dương lịch quy đổi và nhắc giỗ' },
-          '403': { description: 'Không có quyền truy cập su-kien' },
-          '404': { description: 'Không tìm thấy cây gia phả' },
-        },
-      },
-      post: {
-        summary: 'Thêm mới sự kiện dòng họ (tự động tính Âm lịch từ Dương lịch)',
+        tags: ['Events (MH09)'],
+        summary: 'Lấy danh sách sự kiện / lịch giỗ / mừng thọ (RBAC: su-kien)',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: {
-          '201': { description: 'Tạo sự kiện thành công' },
-          '400': { description: 'Dữ liệu không hợp lệ hoặc thành viên khác cây' },
-          '403': { description: 'Không có quyền ghi su-kien' },
-        },
+        responses: { '200': { description: 'Danh sách sự kiện' } },
+      },
+      post: {
+        tags: ['Events (MH09)'],
+        summary: 'Thêm mới sự kiện (RBAC write: su-kien)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '201': { description: 'Tạo sự kiện thành công' } },
       },
     },
     '/trees/{treeId}/events/upcoming': {
       get: {
-        summary: 'Lọc ngày giỗ sắp tới theo THAMSO.SoNgayNhacGioTruoc & phát hiện Mừng thọ theo MOCTUOIMUNGTHO',
+        tags: ['Events (MH09)'],
+        summary: 'Lọc ngày giỗ sắp tới & phát hiện Mừng thọ theo cấu hình động',
         security: [{ bearerAuth: [] }],
-        parameters: [
-          { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
-          { name: 'year', in: 'query', schema: { type: 'integer' } },
-          { name: 'asOf', in: 'query', schema: { type: 'string', example: '2026-11-24' } },
-          { name: 'withinDays', in: 'query', schema: { type: 'integer' } },
-        ],
-        responses: {
-          '200': { description: 'Danh sách nhắc giỗ sắp tới và ứng viên mừng thọ' },
-          '403': { description: 'Không có quyền truy cập su-kien' },
-          '404': { description: 'Không tìm thấy cây gia phả' },
-        },
+        parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Nhắc giỗ và ứng viên mừng thọ' } },
       },
     },
     '/trees/{treeId}/events/scan-longevity': {
       post: {
-        summary: 'Tự động quét và tạo sự kiện Mừng thọ còn thiếu cho năm được chọn',
+        tags: ['Events (MH09)'],
+        summary: 'Tự động quét và tạo sự kiện Mừng thọ còn thiếu',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: {
-          '200': { description: 'Kết quả rà soát và danh sách sự kiện vừa tạo' },
-          '403': { description: 'Không có quyền ghi su-kien' },
-        },
+        responses: { '200': { description: 'Kết quả rà soát' } },
       },
     },
     '/trees/{treeId}/events/{eventId}': {
       put: {
-        summary: 'Cập nhật sự kiện (người chủ trì, địa điểm, ghi chú, ngày diễn ra)',
+        tags: ['Events (MH09)'],
+        summary: 'Cập nhật sự kiện (RBAC write: su-kien)',
         security: [{ bearerAuth: [] }],
         parameters: [
           { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
           { name: 'eventId', in: 'path', required: true, schema: { type: 'string' } },
         ],
-        responses: {
-          '200': { description: 'Cập nhật thành công' },
-          '403': { description: 'Không có quyền ghi su-kien' },
-          '404': { description: 'Không tìm thấy sự kiện' },
-        },
+        responses: { '200': { description: 'Cập nhật thành công' } },
       },
       delete: {
+        tags: ['Events (MH09)'],
         summary: 'Xóa sự kiện (chặn xóa sự kiện Giỗ gắn liền KETTHUC)',
         security: [{ bearerAuth: [] }],
         parameters: [
           { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
           { name: 'eventId', in: 'path', required: true, schema: { type: 'string' } },
         ],
-        responses: {
-          '200': { description: 'Xóa thành công' },
-          '403': { description: 'Không có quyền ghi su-kien' },
-          '404': { description: 'Không tìm thấy sự kiện' },
-          '409': { description: 'Sự kiện Giỗ gắn liền hồ sơ kết thúc' },
-        },
+        responses: { '200': { description: 'Xóa thành công' }, '409': { description: 'Gắn liền hồ sơ kết thúc' } },
       },
     },
     '/trees/{treeId}/kinship/resolve': {
       post: {
-        summary: 'Tra cứu quan hệ huyết thống & xưng hô 2 chiều bằng thuật toán LCA (BM9, QĐ9)',
+        tags: ['Kinship (MH11)'],
+        summary: 'Tra cứu quan hệ huyết thống & xưng hô 2 chiều bằng LCA (RBAC: xung-ho)',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: {
-          '200': { description: 'Trả về LCA, đường đi huyết thống và danh xưng 2 chiều' },
-          '400': { description: 'Trùng thành viên hoặc hai thành viên khác cây gia phả' },
-          '403': { description: 'Không có quyền truy cập xung-ho' },
-          '404': { description: 'Không tìm thấy cây hoặc thành viên' },
-        },
+        responses: { '200': { description: 'Kết quả LCA và xưng hô 2 chiều' } },
       },
     },
     '/kinship/rules': {
       get: {
-        summary: 'Lấy danh sách bảng quy tắc xưng hô (QUYTACXUNGHO)',
+        tags: ['Kinship (MH11)'],
+        summary: 'Lấy danh sách quy tắc xưng hô QUYTACXUNGHO',
         security: [{ bearerAuth: [] }],
-        responses: {
-          '200': { description: 'Danh sách quy tắc xưng hô' },
-          '403': { description: 'Không có quyền truy cập xung-ho' },
-        },
+        responses: { '200': { description: 'Danh sách quy tắc' } },
       },
     },
   },

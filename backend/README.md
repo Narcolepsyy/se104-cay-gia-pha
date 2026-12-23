@@ -27,6 +27,18 @@ API chạy mặc định tại `http://localhost:4000/api`.
 | `npm run db:reset` | Xóa CSDL, chạy lại migration và seed |
 | `npm test` | Chạy kiểm thử tự động |
 
+Kiểm thử tích hợp chỉ chạy với CSDL SQLite dùng riêng cho test. Tạo một file test mới, áp dụng schema và seed trước khi chạy:
+
+```powershell
+$env:DATABASE_URL = "file:./local-disposable-test.db"
+$env:QLCGP_TEST_DB_DISPOSABLE = "1"
+npx prisma db push
+npm run db:seed
+npm test
+```
+
+`db:seed` xóa dữ liệu trong CSDL được chỉ định; chỉ dùng các lệnh trên với file test riêng. API mới gồm báo cáo năm (`/api/trees/:treeId/reports/*`), danh mục và tham số (`/api/settings/*`), quỹ (`/api/trees/:treeId/fund/*`). Các thao tác ghi danh mục và quỹ yêu cầu đăng nhập bằng `/api/auth/login` và gửi JWT trong header `Authorization: Bearer <token>`.
+
 ## Chuẩn Response (`ActionResult<T>`)
 
 Mọi endpoint đều trả về JSON thống nhất:
