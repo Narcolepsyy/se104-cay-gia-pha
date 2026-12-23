@@ -70,6 +70,7 @@ export const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [activeChapter, setActiveChapter] = useState<0 | 1 | 2>(0);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
 
@@ -109,11 +110,29 @@ export const LoginPage: React.FC = () => {
     setParallax({ x: -nx * 10, y: -ny * 6 });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
-    const res = login(username, password);
-    if (!res.ok) setError(res.message);
+    setSubmitting(true);
+    try {
+      const res = await login(username, password, remember);
+      if (!res.ok) setError(res.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGuestLogin = async () => {
+    if (submitting) return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await loginAsGuest();
+      if (!res.ok) setError(res.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const currentChapter = chapters[activeChapter];
@@ -525,16 +544,18 @@ export const LoginPage: React.FC = () => {
                 <div className="space-y-2.5 pt-1">
                   <button
                     type="submit"
-                    className="game-cta-sheen seal-press flex w-full items-center justify-center gap-2.5 rounded-[2px] border border-[#E5C682]/60 bg-gradient-to-b from-[#B3232A] to-[#87161C] px-4 py-3 font-heritage text-[13px] font-bold uppercase tracking-[0.16em] text-[#FFF8EB] shadow-[0_8px_24px_rgba(168,32,38,0.34)] hover:from-[#C22930] hover:to-[#941920]"
+                    disabled={submitting}
+                    className="game-cta-sheen seal-press flex w-full items-center justify-center gap-2.5 rounded-[2px] border border-[#E5C682]/60 bg-gradient-to-b from-[#B3232A] to-[#87161C] px-4 py-3 font-heritage text-[13px] font-bold uppercase tracking-[0.16em] text-[#FFF8EB] shadow-[0_8px_24px_rgba(168,32,38,0.34)] hover:from-[#C22930] hover:to-[#941920] disabled:cursor-not-allowed disabled:opacity-65"
                   >
                     <KeyRound className="h-4 w-4 text-[#F3D89A]" />
-                    <span>Khởi Ấn · Đăng Nhập</span>
+                    <span>{submitting ? 'Đang xác thực...' : 'Khởi Ấn · Đăng Nhập'}</span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={loginAsGuest}
-                    className={`seal-press flex w-full items-center justify-center gap-2 rounded-[2px] border px-4 py-2.5 text-[12.5px] font-medium transition ${
+                    disabled={submitting}
+                    onClick={handleGuestLogin}
+                    className={`seal-press flex w-full items-center justify-center gap-2 rounded-[2px] border px-4 py-2.5 text-[12.5px] font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${
                       isLight
                         ? 'border-[#C5B08B] bg-[#FFFDF8]/90 text-[#1F5C51] hover:border-[#245C52] hover:bg-[#E7F2EF]'
                         : 'border-[#C9A45C]/30 bg-[#1F1A15]/60 text-[#E5D4B3] hover:border-[#E5C682]/65 hover:bg-[#2A231B]/80 hover:text-[#FFF8EB]'

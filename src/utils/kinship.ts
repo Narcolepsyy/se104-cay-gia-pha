@@ -30,18 +30,7 @@ function isMarriedIn(member: ThanhVien): boolean {
 }
 
 /**
- * Find bloodline anchor: if member married into the tree (no MaCha/MaMe), anchor to their spouse for LCA tracing.
- */
-function getBloodAnchor(member: ThanhVien, all: ThanhVien[]): { anchor: ThanhVien; viaSpouse: boolean } {
-  if (isMarriedIn(member)) {
-    const sp = getSpouse(member, all);
-    if (sp) return { anchor: sp, viaSpouse: true };
-  }
-  return { anchor: member, viaSpouse: false };
-}
-
-/**
- * BFS ancestor map from a bloodline member upward through MaCha and MaMe.
+ * BFS ancestor map from a member upward through maCha and maMe.
  * Stores shortest path from member up to every ancestor.
  */
 function collectAncestors(
@@ -57,8 +46,13 @@ function collectAncestors(
     const parents: ThanhVien[] = [];
     if (node.maCha && byId.has(node.maCha)) parents.push(byId.get(node.maCha)!);
     if (node.maMe && byId.has(node.maMe)) parents.push(byId.get(node.maMe)!);
-    // Fallback to MaThanhVienCu if Con relation without explicit MaCha/MaMe
-    if (parents.length === 0 && node.maLoaiQuanHe === 'LQH01' && node.maThanhVienCu && byId.has(node.maThanhVienCu)) {
+    // Fallback to maThanhVienCu if Con relation without explicit maCha/maMe
+    if (
+      parents.length === 0 &&
+      node.maLoaiQuanHe === 'LQH01' &&
+      node.maThanhVienCu &&
+      byId.has(node.maThanhVienCu)
+    ) {
       parents.push(byId.get(node.maThanhVienCu)!);
     }
 
@@ -73,6 +67,28 @@ function collectAncestors(
   return paths;
 }
 
+function findBestLca(
+  ancestorsA: Map<string, ThanhVien[]>,
+  ancestorsB: Map<string, ThanhVien[]>,
+  byId: Map<string, ThanhVien>
+): ThanhVien | null {
+  let bestLca: ThanhVien | null = null;
+  let bestScore = -1;
+  for (const [id, pathA] of ancestorsA.entries()) {
+    if (ancestorsB.has(id)) {
+      const node = byId.get(id)!;
+      const pathB = ancestorsB.get(id)!;
+      const score =
+        node.doi * 1000 - (pathA.length + pathB.length) * 10 + (node.gioiTinh === 'Nam' ? 1 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        bestLca = node;
+      }
+    }
+  }
+  return bestLca;
+}
+
 function lookupRule(
   rules: QuyTacXungHo[],
   branch: QuyTacXungHo['nhanhQuanHe'],
@@ -80,7 +96,10 @@ function lookupRule(
   targetGender: 'Nam' | 'Nữ'
 ): string | null {
   const exact = rules.find(
-    (r) => r.nhanhQuanHe === branch && r.khoangCachDoi === diff && r.gioiTinh === targetGender
+    (r) =>
+      r.nhanhQuanHe === branch &&
+      r.khoangCachDoi === diff &&
+      r.gioiTinh === targetGender
   );
   return exact ? exact.danhXung : null;
 }
@@ -99,9 +118,22 @@ export function analyzeKinship(
 
   const byId = new Map(treeMembers.map((m) => [m.maThanhVien, m]));
 
-  // Direct Spouse check
+  // Direct Spouse check (in either direction)
   const spouseA = getSpouse(memberA, treeMembers);
-  if (spouseA && spouseA.maThanhVien === memberB.maThanhVien) {
+  const spouseB = getSpouse(memberB, treeMembers);
+  const isDirectSpouse =
+    (spouseA && spouseA.maThanhVien === memberB.maThanhVien) ||
+    (spouseB && spouseB.maThanhVien === memberA.maThanhVien) ||
+    (memberA.maLoaiQuanHe === 'LQH02' && memberA.maThanhVienCu === memberB.maThanhVien) ||
+    (memberB.maLoaiQuanHe === 'LQH02' && memberB.maThanhVienCu === memberA.maThanhVien);
+
+  if (isDirectSpouse) {
+    const aCallsB =
+      lookupRule(rules, 'Vợ/Chồng', 0, memberB.gioiTinh) ??
+      (memberB.gioiTinh === 'Nam' ? 'Chồng' : 'Vợ');
+    const bCallsA =
+      lookupRule(rules, 'Vợ/Chồng', 0, memberA.gioiTinh) ??
+      (memberA.gioiTinh === 'Nam' ? 'Chồng' : 'Vợ');
     return {
       memberA,
       memberB,
@@ -110,56 +142,92 @@ export function analyzeKinship(
       generationGap: 0,
       relationBranch: 'Vợ/Chồng',
       relationSummary: 'Quan hệ hôn nhân trực tiếp (Vợ – Chồng)',
-      aCallsB: memberB.gioiTinh === 'Nam' ? 'Chồng' : 'Vợ',
-      bCallsA: memberA.gioiTinh === 'Nam' ? 'Chồng' : 'Vợ',
+      aCallsB,
+      bCallsA,
       pathAtoLCA: [memberA],
       pathLCAtoB: [memberB],
       isSpouseInvolved: true,
     };
   }
 
-  const { anchor: ancA, viaSpouse: aViaSpouse } = getBloodAnchor(memberA, treeMembers);
-  const { anchor: ancB, viaSpouse: bViaSpouse } = getBloodAnchor(memberB, treeMembers);
+  // 4-step LCA resolution cascade:
+  // 1. Direct (A, B) — preserves biological bloodline for married-in mother/grandmother
+  // 2. (spouse(A), B) if A married into tree
+  // 3. (A, spouse(B)) if B married into tree
+  // 4. (spouse(A), spouse(B)) if both married into tree
+  const candidates: Array<{
+    ancA: ThanhVien;
+    ancB: ThanhVien;
+    aViaSpouse: boolean;
+    bViaSpouse: boolean;
+  }> = [{ ancA: memberA, ancB: memberB, aViaSpouse: false, bViaSpouse: false }];
 
-  const ancestorsA = collectAncestors(ancA, byId);
-  const ancestorsB = collectAncestors(ancB, byId);
+  if (isMarriedIn(memberA) && spouseA) {
+    candidates.push({ ancA: spouseA, ancB: memberB, aViaSpouse: true, bViaSpouse: false });
+  }
+  if (isMarriedIn(memberB) && spouseB) {
+    candidates.push({ ancA: memberA, ancB: spouseB, aViaSpouse: false, bViaSpouse: true });
+  }
+  if (isMarriedIn(memberA) && spouseA && isMarriedIn(memberB) && spouseB) {
+    candidates.push({ ancA: spouseA, ancB: spouseB, aViaSpouse: true, bViaSpouse: true });
+  }
 
-  // Find Lowest Common Ancestor (highest generation number = deepest in tree, prefer male patriarch if couple)
   let bestLca: ThanhVien | null = null;
-  let bestScore = -1;
-  for (const [id, pathA] of ancestorsA.entries()) {
-    if (ancestorsB.has(id)) {
-      const node = byId.get(id)!;
-      const pathB = ancestorsB.get(id)!;
-      const score = node.doi * 1000 - (pathA.length + pathB.length) * 10 + (node.gioiTinh === 'Nam' ? 1 : 0);
-      if (score > bestScore) {
-        bestScore = score;
-        bestLca = node;
-      }
+  let chosenA = memberA;
+  let chosenB = memberB;
+  let aViaSpouse = false;
+  let bViaSpouse = false;
+  let ancestorsA = new Map<string, ThanhVien[]>();
+  let ancestorsB = new Map<string, ThanhVien[]>();
+
+  for (const cand of candidates) {
+    const mapA = collectAncestors(cand.ancA, byId);
+    const mapB = collectAncestors(cand.ancB, byId);
+    const lca = findBestLca(mapA, mapB, byId);
+    if (lca) {
+      bestLca = lca;
+      chosenA = cand.ancA;
+      chosenB = cand.ancB;
+      aViaSpouse = cand.aViaSpouse;
+      bViaSpouse = cand.bViaSpouse;
+      ancestorsA = mapA;
+      ancestorsB = mapB;
+      break;
     }
   }
 
   const gap = Math.abs(memberA.doi - memberB.doi);
 
   if (!bestLca) {
+    const fallbackViaSpouse = isMarriedIn(memberA) || isMarriedIn(memberB);
     return {
       memberA,
       memberB,
       lca: null,
       lcaGeneration: null,
       generationGap: gap,
-      relationBranch: aViaSpouse || bViaSpouse ? 'Dâu/Rể' : 'Ngang hàng Nội',
+      relationBranch: fallbackViaSpouse ? 'Dâu/Rể' : 'Ngang hàng Nội',
       relationSummary: 'Cùng thuộc phả hệ nhưng chưa xác định được tổ tiên chung trực tiếp',
-      aCallsB: memberB.doi < memberA.doi ? (memberB.gioiTinh === 'Nam' ? 'Bác / Chú' : 'Bác / Cô') : 'Họ hàng',
-      bCallsA: memberA.doi < memberB.doi ? (memberA.gioiTinh === 'Nam' ? 'Bác / Chú' : 'Bác / Cô') : 'Họ hàng',
+      aCallsB:
+        memberB.doi < memberA.doi
+          ? memberB.gioiTinh === 'Nam'
+            ? 'Bác / Chú'
+            : 'Bác / Cô'
+          : 'Họ hàng',
+      bCallsA:
+        memberA.doi < memberB.doi
+          ? memberA.gioiTinh === 'Nam'
+            ? 'Bác / Chú'
+            : 'Bác / Cô'
+          : 'Họ hàng',
       pathAtoLCA: [memberA],
       pathLCAtoB: [memberB],
-      isSpouseInvolved: aViaSpouse || bViaSpouse,
+      isSpouseInvolved: fallbackViaSpouse,
     };
   }
 
-  const pathA = ancestorsA.get(bestLca.maThanhVien)!; // [ancA, ..., bestLca]
-  const pathB = ancestorsB.get(bestLca.maThanhVien)!; // [ancB, ..., bestLca]
+  const pathA = ancestorsA.get(bestLca.maThanhVien)!; // [chosenA, ..., bestLca]
+  const pathB = ancestorsB.get(bestLca.maThanhVien)!; // [chosenB, ..., bestLca]
   const distA = pathA.length - 1;
   const distB = pathB.length - 1;
 
@@ -188,19 +256,23 @@ export function analyzeKinship(
   const diffBA = memberA.doi - memberB.doi;
 
   const inferTitle = (
-    caller: ThanhVien,
+    callerAnchor: ThanhVien,
     target: ThanhVien,
+    targetAnchor: ThanhVien,
+    callerPath: ThanhVien[],
+    targetPath: ThanhVien[],
     diff: number,
     targetViaSpouse: boolean,
     callerViaSpouse: boolean
   ): string => {
+    const callerDist = callerPath.length - 1;
+    const targetDist = targetPath.length - 1;
+
     // Same generation (diff === 0)
     if (diff === 0) {
-      const targetRef = targetViaSpouse ? getSpouse(target, treeMembers) ?? target : target;
-      const callerRef = callerViaSpouse ? getSpouse(caller, treeMembers) ?? caller : caller;
-      const targetSenior = isOlder(targetRef, callerRef);
+      const targetSenior = isOlder(targetAnchor, callerAnchor);
 
-      if (distA === 1 && distB === 1 && !isSpouseInvolved) {
+      if (callerDist === 1 && targetDist === 1 && !callerViaSpouse && !targetViaSpouse) {
         // Full siblings
         if (targetSenior) return target.gioiTinh === 'Nam' ? 'Anh trai' : 'Chị gái';
         return target.gioiTinh === 'Nam' ? 'Em trai' : 'Em gái';
@@ -209,48 +281,106 @@ export function analyzeKinship(
         if (targetSenior) return target.gioiTinh === 'Nam' ? 'Anh rể' : 'Chị dâu';
         return target.gioiTinh === 'Nam' ? 'Em rể' : 'Em dâu';
       }
+      if (callerViaSpouse && callerDist === 1 && targetDist === 1) {
+        const spouseSuffix = callerAnchor.gioiTinh === 'Nam' ? 'chồng' : 'vợ';
+        if (targetSenior) {
+          return target.gioiTinh === 'Nam' ? `Anh ${spouseSuffix}` : `Chị ${spouseSuffix}`;
+        }
+        return target.gioiTinh === 'Nam' ? `Em trai ${spouseSuffix}` : `Em gái ${spouseSuffix}`;
+      }
+      const customRule = lookupRule(rules, branch, 0, target.gioiTinh);
+      if (customRule && !customRule.includes('/')) return customRule;
       if (targetSenior) return target.gioiTinh === 'Nam' ? 'Anh họ' : 'Chị họ';
-      return target.gioiTinh === 'Nam' ? 'Em họ' : 'Em họ';
+      return 'Em họ';
     }
 
     // Direct bloodline or in-law parents/children
     if (isDirectLine) {
       if (diff === -1) {
-        if (callerViaSpouse) return target.gioiTinh === 'Nam' ? 'Cha chồng / Cha vợ' : 'Mẹ chồng / Mẹ vợ';
-        return target.gioiTinh === 'Nam' ? 'Cha (Bố)' : 'Mẹ';
+        if (callerViaSpouse) {
+          return callerAnchor.gioiTinh === 'Nam'
+            ? target.gioiTinh === 'Nam'
+              ? 'Cha chồng'
+              : 'Mẹ chồng'
+            : target.gioiTinh === 'Nam'
+              ? 'Cha vợ'
+              : 'Mẹ vợ';
+        }
+        return (
+          lookupRule(rules, 'Trực hệ', -1, target.gioiTinh) ??
+          (target.gioiTinh === 'Nam' ? 'Cha (Bố)' : 'Mẹ')
+        );
       }
       if (diff === 1) {
-        if (targetViaSpouse) return target.gioiTinh === 'Nam' ? 'Con rể' : 'Con dâu';
-        return target.gioiTinh === 'Nam' ? 'Con trai' : 'Con gái';
+        if (targetViaSpouse) {
+          return (
+            lookupRule(rules, 'Dâu/Rể', 1, target.gioiTinh) ??
+            (target.gioiTinh === 'Nam' ? 'Con rể' : 'Con dâu')
+          );
+        }
+        return (
+          lookupRule(rules, 'Trực hệ', 1, target.gioiTinh) ??
+          (target.gioiTinh === 'Nam' ? 'Con trai' : 'Con gái')
+        );
       }
       if (diff === -2) {
-        const throughMother = pathA.length >= 2 && pathA[1].gioiTinh === 'Nữ';
-        if (target.gioiTinh === 'Nam') return throughMother ? 'Ông ngoại' : 'Ông nội';
-        return throughMother ? 'Bà ngoại' : 'Bà nội';
+        const throughMother = callerPath.length >= 2 && callerPath[1].gioiTinh === 'Nữ';
+        if (throughMother) {
+          return target.gioiTinh === 'Nam' ? 'Ông ngoại' : 'Bà ngoại';
+        }
+        return (
+          lookupRule(rules, 'Trực hệ', -2, target.gioiTinh) ??
+          (target.gioiTinh === 'Nam' ? 'Ông nội' : 'Bà nội')
+        );
       }
       if (diff === 2) {
-        if (targetViaSpouse) return target.gioiTinh === 'Nam' ? 'Cháu rể' : 'Cháu dâu';
-        return target.gioiTinh === 'Nam' ? 'Cháu trai' : 'Cháu gái';
+        if (targetViaSpouse) {
+          return target.gioiTinh === 'Nam' ? 'Cháu rể' : 'Cháu dâu';
+        }
+        return (
+          lookupRule(rules, 'Trực hệ', 2, target.gioiTinh) ??
+          (target.gioiTinh === 'Nam' ? 'Cháu trai' : 'Cháu gái')
+        );
       }
-      if (diff === -3) return target.gioiTinh === 'Nam' ? 'Cụ ông' : 'Cụ bà';
+      if (diff === -3) {
+        return (
+          lookupRule(rules, 'Trực hệ', -3, target.gioiTinh) ??
+          (target.gioiTinh === 'Nam' ? 'Cụ ông' : 'Cụ bà')
+        );
+      }
       if (diff === 3) return 'Chắt';
-      if (diff <= -4) return target.gioiTinh === 'Nam' ? 'Kỵ ông (Tổ tiên)' : 'Kỵ bà (Tổ tiên)';
+      if (diff <= -4) {
+        return target.gioiTinh === 'Nam' ? 'Kỵ ông (Tổ tiên)' : 'Kỵ bà (Tổ tiên)';
+      }
       if (diff >= 4) return 'Chút (Chít)';
     }
 
-    // Collateral (uncle/aunt/nephew/niece)
+    // Collateral (uncle/aunt/nephew/niece) — uses callerPath symmetrically
     if (diff === -1) {
-      // Compare seniority of target's branch vs caller's parent branch
-      const callerParent = pathA.length >= 2 ? pathA[1] : null;
-      const targetRef = targetViaSpouse ? getSpouse(target, treeMembers) ?? target : target;
-      const targetOlderThanParent = callerParent ? isOlder(targetRef, callerParent) : false;
+      const callerParent = callerPath.length >= 2 ? callerPath[1] : null;
+      const isMaternalCaller =
+        callerParent?.gioiTinh === 'Nữ' || branch === 'Ngang hàng Ngoại';
+      const targetOlderThanParent = callerParent
+        ? isOlder(targetAnchor, callerParent)
+        : false;
 
       if (targetViaSpouse) {
-        if (target.gioiTinh === 'Nữ') return targetOlderThanParent ? 'Bác gái' : 'Thím / Mợ';
-        return targetOlderThanParent ? 'Bác trai' : 'Chú rể / Dượng';
+        if (target.gioiTinh === 'Nữ') {
+          if (isMaternalCaller) return 'Mợ';
+          return targetOlderThanParent ? 'Bác gái' : 'Thím';
+        }
+        if (isMaternalCaller) return 'Dượng';
+        return targetOlderThanParent ? 'Bác trai' : 'Dượng';
       }
-      if (branch === 'Ngang hàng Ngoại') {
-        return target.gioiTinh === 'Nam' ? 'Cậu' : 'Dì';
+      if (isMaternalCaller) {
+        return (
+          lookupRule(rules, 'Ngang hàng Ngoại', -1, target.gioiTinh) ??
+          (target.gioiTinh === 'Nam' ? 'Cậu' : 'Dì')
+        );
+      }
+      const customPaternal = lookupRule(rules, 'Ngang hàng Nội', -1, target.gioiTinh);
+      if (customPaternal && !customPaternal.includes('/')) {
+        return customPaternal;
       }
       if (targetOlderThanParent) {
         return target.gioiTinh === 'Nam' ? 'Bác trai' : 'Bác gái (Cô cả)';
@@ -274,12 +404,34 @@ export function analyzeKinship(
     const ruleMatch = lookupRule(rules, branch, diff, target.gioiTinh);
     if (ruleMatch) return ruleMatch;
 
-    if (diff < 0) return target.gioiTinh === 'Nam' ? `Cụ ông (trên ${Math.abs(diff)} đời)` : `Cụ bà (trên ${Math.abs(diff)} đời)`;
+    if (diff < 0) {
+      return target.gioiTinh === 'Nam'
+        ? `Cụ ông (trên ${Math.abs(diff)} đời)`
+        : `Cụ bà (trên ${Math.abs(diff)} đời)`;
+    }
     return `Cháu / Chắt (dưới ${diff} đời)`;
   };
 
-  const aCallsB = inferTitle(memberA, memberB, diffAB, bViaSpouse, aViaSpouse);
-  const bCallsA = inferTitle(memberB, memberA, diffBA, aViaSpouse, bViaSpouse);
+  const aCallsB = inferTitle(
+    chosenA,
+    memberB,
+    chosenB,
+    pathA,
+    pathB,
+    diffAB,
+    bViaSpouse,
+    aViaSpouse
+  );
+  const bCallsA = inferTitle(
+    chosenB,
+    memberA,
+    chosenA,
+    pathB,
+    pathA,
+    diffBA,
+    aViaSpouse,
+    bViaSpouse
+  );
 
   let relationSummary = '';
   if (isDirectLine && !isSpouseInvolved) {

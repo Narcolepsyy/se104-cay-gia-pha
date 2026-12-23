@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BellRing,
   CalendarHeart,
@@ -8,9 +8,19 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
-import type { LoaiSuKienType, SuKien } from '../types/models';
+import type { LoaiSuKienType } from '../types/models';
 import { formatDateVN, todayIso } from '../utils/format';
-import { formatLunarShort, getNextAnniversaryInfo, solarDateForLunarInYear } from '../utils/lunar';
+import { formatLunarShort } from '../utils/lunar';
+import {
+  createEventApi,
+  deleteEventApi,
+  getUpcomingEventsApi,
+  listEventsApi,
+  scanLongevityEventsApi,
+  updateEventApi,
+  type ApiEventItem,
+  type UpcomingEventsPayload,
+} from '../services/eventsApi';
 import {
   FeedbackBanner,
   HeritageCard,
@@ -25,24 +35,21 @@ import {
 import { LongevityMedallionIcon, MemorialLotusIcon } from '../components/ui/ArchivalIcons';
 
 export const EventsAnniversaryPage: React.FC = () => {
-  const {
-    db,
-    activeTreeId,
-    treeMembers,
-    treeEvents,
-    soNgayNhacGio,
-    isAdmin,
-    addEvent,
-    updateEventHost,
-    deleteEvent,
-    scanLongevityEvents,
-  } = useGenealogy();
+  const { activeTreeId, treeMembers, soNgayNhacGio: fallbackReminderDays, isAdmin } =
+    useGenealogy();
 
   const currentYear = new Date().getFullYear();
   const [filterYear, setFilterYear] = useState(currentYear);
   const [filterType, setFilterType] = useState<'all' | LoaiSuKienType>('all');
   const [filterMonthAL, setFilterMonthAL] = useState('all');
   const [onlyUpcoming, setOnlyUpcoming] = useState(false);
+
+  const [events, setEvents] = useState<ApiEventItem[]>([]);
+  const [upcomingData, setUpcomingData] = useState<UpcomingEventsPayload | null>(null);
+  const [reminderDays, setReminderDays] = useState<number>(fallbackReminderDays);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [tenSuKien, setTenSuKien] = useState('');
@@ -53,7 +60,7 @@ export const EventsAnniversaryPage: React.FC = () => {
   const [diaDiem, setDiaDiem] = useState('Từ đường dòng họ');
   const [ghiChu, setGhiChu] = useState('');
 
-  const [editingEvent, setEditingEvent] = useState<SuKien | null>(null);
+  const [editingEvent, setEditingEvent] = useState<ApiEventItem | null>(null);
   const [editHostId, setEditHostId] = useState('');
   const [editLocation, setEditLocation] = useState('');
   const [editNote, setEditNote] = useState('');
@@ -71,66 +78,123 @@ export const EventsAnniversaryPage: React.FC = () => {
     [treeMembers]
   );
 
-  const enrichedEvents = useMemo(() => {
-    return treeEvents
-      .map((ev) => {
-        const displaySolar =
-          ev.loaiSuKien === 'Giỗ' && ev.ngayAmLich && ev.thangAmLich
-            ? solarDateForLunarInYear(ev.ngayAmLich, ev.thangAmLich, filterYear)
-            : ev.ngayDienRa;
-        const nextInfo =
-          ev.loaiSuKien === 'Giỗ' && ev.ngayAmLich && ev.thangAmLich
-            ? getNextAnniversaryInfo(ev.ngayAmLich, ev.thangAmLich)
-            : null;
-        return { ev, displaySolar, nextInfo };
-      })
-      .filter(({ ev, nextInfo }) => {
-        if (filterType !== 'all' && ev.loaiSuKien !== filterType) return false;
-        if (filterMonthAL !== 'all' && ev.thangAmLich !== Number(filterMonthAL)) return false;
-        if (onlyUpcoming) {
-          if (!nextInfo || nextInfo.daysRemaining > soNgayNhacGio) return false;
-        }
-        return true;
-      })
-      .sort((a, b) => a.displaySolar.localeCompare(b.displaySolar));
-  }, [treeEvents, filterYear, filterType, filterMonthAL, onlyUpcoming, soNgayNhacGio]);
+  useEffect(() => {
+    if (!treeMembers.some((m) => m.maThanhVien === maNhanVatChinh)) {
+      setMaNhanVatChinh(treeMembers[0]?.maThanhVien ?? '');
+    }
+    if (!livingMembers.some((m) => m.maThanhVien === maNguoiChuTri)) {
+      setMaNguoiChuTri(livingMembers[0]?.maThanhVien ?? treeMembers[0]?.maThanhVien ?? '');
+    }
+  }, [treeMembers, livingMembers, maNhanVatChinh, maNguoiChuTri]);
 
-  const handleScanLongevity = () => {
-    const res = scanLongevityEvents(filterYear);
-    setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-  };
+  const fetchEventsData = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      setLoadError(null);
+      const [listRes, upRes] = await Promise.all([
+        listEventsApi(
+          activeTreeId,
+          {
+            year: filterYear,
+            loaiSuKien: filterType,
+            thangAmLich: filterMonthAL,
+            onlyUpcoming,
+          },
+          signal
+        ),
+        getUpcomingEventsApi(activeTreeId, { year: filterYear }, signal),
+      ]);
 
-  const handleAddEvent = (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = addEvent({
-      maCayGiaPha: activeTreeId,
-      maNhanVatChinh: maNhanVatChinh || treeMembers[0]?.maThanhVien || '',
-      maNguoiChuTri: maNguoiChuTri || livingMembers[0]?.maThanhVien || '',
-      maKetThuc: null,
-      maMocTuoi: null,
-      tenSuKien,
-      loaiSuKien,
-      ngayDienRa,
-      ngayAmLich: null,
-      thangAmLich: null,
-      diaDiem,
-      ghiChu,
-    });
-    setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-    if (res.ok) {
-      setTenSuKien('');
-      setGhiChu('');
-      setShowAddModal(false);
+      if (listRes.aborted || upRes.aborted) return;
+
+      if (!listRes.ok) {
+        setLoadError(listRes.message);
+        setLoading(false);
+        return;
+      }
+      setEvents(listRes.data?.events ?? []);
+      setReminderDays(listRes.data?.soNgayNhacGioTruoc ?? fallbackReminderDays);
+      if (upRes.ok && upRes.data) {
+        setUpcomingData(upRes.data);
+        setReminderDays(upRes.data.soNgayNhacGioTruoc);
+      }
+      setLoading(false);
+    },
+    [activeTreeId, filterYear, filterType, filterMonthAL, onlyUpcoming, fallbackReminderDays]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchEventsData(controller.signal);
+    return () => controller.abort();
+  }, [fetchEventsData]);
+
+  const handleScanLongevity = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const res = await scanLongevityEventsApi(activeTreeId, filterYear);
+      setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
+      if (res.ok) await fetchEventsData();
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const handleSaveHostEdit = (e: React.FormEvent) => {
+  const handleAddEvent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingEvent) return;
-    const res = updateEventHost(editingEvent.maSuKien, editHostId, editLocation, editNote);
-    setFeedback({ type: 'success', message: res.message });
-    setEditingEvent(null);
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const res = await createEventApi(activeTreeId, {
+        maNhanVatChinh: maNhanVatChinh || treeMembers[0]?.maThanhVien || '',
+        maNguoiChuTri: maNguoiChuTri || livingMembers[0]?.maThanhVien || '',
+        tenSuKien,
+        loaiSuKien,
+        ngayDienRa,
+        diaDiem,
+        ghiChu,
+      });
+      setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
+      if (res.ok) {
+        setTenSuKien('');
+        setGhiChu('');
+        setShowAddModal(false);
+        await fetchEventsData();
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
+
+  const handleSaveHostEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingEvent || submitting) return;
+    setSubmitting(true);
+    try {
+      const res = await updateEventApi(activeTreeId, editingEvent.maSuKien, {
+        maNguoiChuTri: editHostId,
+        diaDiem: editLocation,
+        ghiChu: editNote,
+      });
+      setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
+      if (res.ok) {
+        setEditingEvent(null);
+        await fetchEventsData();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDeleteEvent = async (ev: ApiEventItem) => {
+    const res = await deleteEventApi(activeTreeId, ev.maSuKien);
+    setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
+    if (res.ok) await fetchEventsData();
+  };
+
+  const upcomingCount = upcomingData?.upcomingAnniversaries.length ?? 0;
+  const longevityCandidates = upcomingData?.longevityCandidates ?? [];
 
   return (
     <div>
@@ -143,8 +207,9 @@ export const EventsAnniversaryPage: React.FC = () => {
             {isAdmin && (
               <>
                 <SecondaryButton
+                  disabled={submitting}
                   icon={<Sparkles className="h-4 w-4 text-[#E5C682]" />}
-                  onClick={handleScanLongevity}
+                  onClick={() => void handleScanLongevity()}
                 >
                   Rà soát Mừng thọ {filterYear}
                 </SecondaryButton>
@@ -170,6 +235,87 @@ export const EventsAnniversaryPage: React.FC = () => {
           onClose={() => setFeedback(null)}
         />
       )}
+
+      {loadError && (
+        <div className="mb-6 flex items-center justify-between gap-4 rounded-[2px] border border-[#E05259]/50 bg-[#5C1216]/75 px-4 py-3 text-xs text-[#FFE8E9]">
+          <span>{loadError}</span>
+          <SecondaryButton
+            type="button"
+            onClick={() => void fetchEventsData()}
+            className="py-1 px-3 text-xs"
+          >
+            Thử lại
+          </SecondaryButton>
+        </div>
+      )}
+
+      {/* Live Upcoming Reminder & Longevity Summary */}
+      <div className="no-print mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <HeritageCard
+          title="Nhắc Giỗ Sắp Tới"
+          subtitle={`Cửa sổ cảnh báo hiện hành: trước ${reminderDays} ngày`}
+          badge={`${upcomingCount} ngày giỗ`}
+        >
+          {upcomingCount === 0 ? (
+            <p className="text-xs text-[#A89B87]">
+              Không có lễ giỗ nào diễn ra trong {reminderDays} ngày tới.
+            </p>
+          ) : (
+            <ul className="space-y-2 text-xs">
+              {upcomingData!.upcomingAnniversaries.map((ev) => (
+                <li
+                  key={ev.maSuKien}
+                  className="flex items-center justify-between gap-2 rounded-[2px] border border-[#D69838]/35 bg-[#2B1F0F]/50 px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-[#FAF4E6]">{ev.tenSuKien}</div>
+                    <div className="text-[#C8BCA8]">
+                      {formatLunarShort(ev.ngayAmLich, ev.thangAmLich)} · DL:{' '}
+                      {formatDateVN(ev.nextAnniversary?.solarIso ?? ev.displaySolarDate)}
+                    </div>
+                  </div>
+                  <StatusBadge variant="amber">
+                    {ev.nextAnniversary?.daysRemaining === 0
+                      ? 'Hôm nay'
+                      : `Còn ${ev.nextAnniversary?.daysRemaining} ngày`}
+                  </StatusBadge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </HeritageCard>
+
+        <HeritageCard
+          title={`Đạt Mốc Mừng Thọ Năm ${filterYear}`}
+          subtitle="Tự động đối chiếu tuổi các cụ còn sống với bảng mốc mừng thọ"
+          badge={`${longevityCandidates.length} cụ`}
+        >
+          {longevityCandidates.length === 0 ? (
+            <p className="text-xs text-[#A89B87]">
+              Chưa có thành viên còn sống chạm mốc mừng thọ trong năm {filterYear}.
+            </p>
+          ) : (
+            <ul className="space-y-2 text-xs">
+              {longevityCandidates.map((c) => (
+                <li
+                  key={`${c.member.maThanhVien}-${c.milestone.maMocTuoi}`}
+                  className="flex items-center justify-between gap-2 rounded-[2px] border border-[#C9A45C]/25 bg-[#1B1713]/70 px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-[#FAF4E6]">
+                      {c.member.hoTen} ({c.age} tuổi)
+                    </div>
+                    <div className="text-[#C8BCA8]">{c.milestone.danhHieuMungTho}</div>
+                  </div>
+                  <StatusBadge variant={c.hasEvent ? 'living' : 'gold'}>
+                    {c.hasEvent ? 'Đã lập lịch' : 'Chưa tạo lễ'}
+                  </StatusBadge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </HeritageCard>
+      </div>
 
       {/* Filter Bar */}
       <HeritageCard className="no-print mb-6">
@@ -227,7 +373,7 @@ export const EventsAnniversaryPage: React.FC = () => {
               className="h-4 w-4 accent-[#B3232A]"
             />
             <BellRing className="h-3.5 w-3.5" />
-            <span>Chỉ hiện giỗ nhắc trước {soNgayNhacGio} ngày</span>
+            <span>Chỉ hiện giỗ nhắc trước {reminderDays} ngày</span>
           </label>
         </div>
       </HeritageCard>
@@ -236,7 +382,7 @@ export const EventsAnniversaryPage: React.FC = () => {
       <HeritageCard
         className="print-container"
         title={`Lịch Giỗ Âm Lịch & Sự Kiện Dòng Họ (Năm ${filterYear})`}
-        badge={`${enrichedEvents.length} sự kiện`}
+        badge={`${events.length} sự kiện`}
         bodyClassName="p-0"
       >
         <div className="overflow-x-auto">
@@ -253,20 +399,31 @@ export const EventsAnniversaryPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {enrichedEvents.length === 0 ? (
+              {loading ? (
                 <tr>
-                  <td colSpan={isAdmin ? 7 : 6} className="px-4 py-10 text-center text-sm text-[#918473]">
+                  <td
+                    colSpan={isAdmin ? 7 : 6}
+                    className="px-4 py-10 text-center text-sm text-[#A89B87]"
+                  >
+                    Đang tải lịch giỗ và sự kiện dòng họ...
+                  </td>
+                </tr>
+              ) : events.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={isAdmin ? 7 : 6}
+                    className="px-4 py-10 text-center text-sm text-[#918473]"
+                  >
                     Không có sự kiện nào khớp điều kiện lọc.
                   </td>
                 </tr>
               ) : (
-                enrichedEvents.map(({ ev, displaySolar, nextInfo }, idx) => {
-                  const mainPerson = memberById.get(ev.maNhanVatChinh);
-                  const hostPerson = memberById.get(ev.maNguoiChuTri);
-                  const milestone = ev.maMocTuoi
-                    ? db.mocTuoiMungTho.find((m) => m.maMocTuoi === ev.maMocTuoi)
-                    : null;
-                  const isUrgent = nextInfo && nextInfo.daysRemaining <= soNgayNhacGio;
+                events.map((ev, idx) => {
+                  const mainPerson = ev.nhanVatChinh ?? memberById.get(ev.maNhanVatChinh);
+                  const hostPerson = ev.nguoiChuTri ?? memberById.get(ev.maNguoiChuTri);
+                  const milestone = ev.mocTuoi;
+                  const nextInfo = ev.nextAnniversary;
+                  const isUrgent = Boolean(nextInfo?.isUrgent);
 
                   return (
                     <tr key={ev.maSuKien} className={isUrgent ? 'bg-[#2B2010]/65' : ''}>
@@ -295,7 +452,9 @@ export const EventsAnniversaryPage: React.FC = () => {
                         <div className="mt-1 font-semibold text-[#FAF4E6]">{ev.tenSuKien}</div>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-[#FAF4E6]">{mainPerson?.hoTen ?? '—'}</div>
+                        <div className="font-semibold text-[#FAF4E6]">
+                          {mainPerson?.hoTen ?? '—'}
+                        </div>
                         <div className="text-xs text-[#9E907C]">Đời {mainPerson?.doi ?? '?'}</div>
                       </td>
                       <td className="px-4 py-3 text-[#C8BCA8] font-medium">
@@ -305,7 +464,9 @@ export const EventsAnniversaryPage: React.FC = () => {
                         <div className="font-semibold text-[#F2969B]">
                           {formatLunarShort(ev.ngayAmLich, ev.thangAmLich)}
                         </div>
-                        <div className="text-xs text-[#A89B87]">DL: {formatDateVN(displaySolar)}</div>
+                        <div className="text-xs text-[#A89B87]">
+                          DL: {formatDateVN(ev.displaySolarDate)}
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-xs text-[#C8BCA8]">
                         <div>{ev.diaDiem || '—'}</div>
@@ -341,10 +502,7 @@ export const EventsAnniversaryPage: React.FC = () => {
                             {!ev.maKetThuc && (
                               <InlineDeleteConfirm
                                 title={`Xóa sự kiện ${ev.tenSuKien}`}
-                                onConfirm={() => {
-                                  const r = deleteEvent(ev.maSuKien);
-                                  setFeedback({ type: r.ok ? 'success' : 'error', message: r.message });
-                                }}
+                                onConfirm={() => void handleDeleteEvent(ev)}
                               />
                             )}
                           </div>
@@ -463,8 +621,8 @@ export const EventsAnniversaryPage: React.FC = () => {
             <SecondaryButton type="button" onClick={() => setShowAddModal(false)}>
               Hủy
             </SecondaryButton>
-            <PrimaryButton type="submit" icon={<CalendarHeart className="h-4 w-4" />}>
-              Lưu sự kiện
+            <PrimaryButton type="submit" disabled={submitting} icon={<CalendarHeart className="h-4 w-4" />}>
+              {submitting ? 'Đang lưu...' : 'Lưu sự kiện'}
             </PrimaryButton>
           </div>
         </form>
@@ -515,7 +673,9 @@ export const EventsAnniversaryPage: React.FC = () => {
             <SecondaryButton type="button" onClick={() => setEditingEvent(null)}>
               Hủy
             </SecondaryButton>
-            <PrimaryButton type="submit">Lưu phân công</PrimaryButton>
+            <PrimaryButton type="submit" disabled={submitting}>
+              {submitting ? 'Đang lưu...' : 'Lưu phân công'}
+            </PrimaryButton>
           </div>
         </form>
       </ModalDialog>

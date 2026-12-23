@@ -225,22 +225,40 @@ export function daysUntilSolarDate(targetIso: string, fromDate = new Date()): nu
   return Math.round((targetMidnight.getTime() - fromMidnight.getTime()) / (1000 * 60 * 60 * 24));
 }
 
+export function parseIsoToLocalDate(isoDate: string): Date {
+  const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function toSolarIso(s: { day: number; month: number; year: number }): string {
+  return `${s.year}-${String(s.month).padStart(2, '0')}-${String(s.day).padStart(2, '0')}`;
+}
+
 export function getNextAnniversaryInfo(
   lunarDay: number,
   lunarMonth: number,
   fromDate = new Date()
 ): { solarIso: string; daysRemaining: number } {
-  const year = fromDate.getFullYear();
-  const candidates = [
-    solarDateForLunarInYear(lunarDay, lunarMonth, year),
-    solarDateForLunarInYear(lunarDay, lunarMonth, year + 1),
-  ];
-  for (const iso of candidates) {
-    const diff = daysUntilSolarDate(iso, fromDate);
-    if (diff >= 0) {
-      return { solarIso: iso, daysRemaining: diff };
-    }
+  const curLunar = solarToLunar(
+    fromDate.getDate(),
+    fromDate.getMonth() + 1,
+    fromDate.getFullYear()
+  );
+  const candidates = [curLunar.year - 1, curLunar.year, curLunar.year + 1]
+    .map((ly) => {
+      const solarIso = toSolarIso(lunarToSolar(lunarDay, lunarMonth, ly, false));
+      return {
+        solarIso,
+        daysRemaining: daysUntilSolarDate(solarIso, fromDate),
+      };
+    })
+    .filter((c) => c.daysRemaining >= 0)
+    .sort((a, b) => a.daysRemaining - b.daysRemaining);
+
+  if (candidates.length > 0) {
+    return candidates[0];
   }
-  const fallback = candidates[1];
-  return { solarIso: fallback, daysRemaining: daysUntilSolarDate(fallback, fromDate) };
+
+  const fallbackIso = toSolarIso(lunarToSolar(lunarDay, lunarMonth, curLunar.year + 1, false));
+  return { solarIso: fallbackIso, daysRemaining: daysUntilSolarDate(fallbackIso, fromDate) };
 }

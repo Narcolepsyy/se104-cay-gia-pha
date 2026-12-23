@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, ArrowRight, Crown, GitCompareArrows, Sparkles } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
-import { analyzeKinship } from '../utils/kinship';
+import type { KinshipResult } from '../utils/kinship';
+import { resolveKinshipApi } from '../services/kinshipApi';
 import {
   FeedbackBanner,
   HeritageCard,
@@ -14,7 +15,7 @@ import { AncestralAvatar } from '../components/ui/ArchivalComponents';
 import { AncestralHallIcon } from '../components/ui/ArchivalIcons';
 
 export const KinshipLookupPage: React.FC = () => {
-  const { db, treeMembers, prefill, clearPrefill } = useGenealogy();
+  const { activeTreeId, treeMembers, prefill, clearPrefill } = useGenealogy();
 
   const [memberAId, setMemberAId] = useState(
     treeMembers.find((m) => m.maThanhVien === 'TV015')?.maThanhVien ??
@@ -24,6 +25,9 @@ export const KinshipLookupPage: React.FC = () => {
   const [memberBId, setMemberBId] = useState(
     treeMembers.find((m) => m.maThanhVien === 'TV012')?.maThanhVien ?? treeMembers[0]?.maThanhVien ?? ''
   );
+  const [result, setResult] = useState<KinshipResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (prefill?.screen === 'xung-ho' && prefill.memberId) {
@@ -54,10 +58,35 @@ export const KinshipLookupPage: React.FC = () => {
     [treeMembers, memberBId]
   );
 
-  const result = useMemo(() => {
-    if (!memberA || !memberB || memberA.maThanhVien === memberB.maThanhVien) return null;
-    return analyzeKinship(memberA, memberB, treeMembers, db.quyTacXungHo);
-  }, [memberA, memberB, treeMembers, db.quyTacXungHo]);
+  const fetchKinship = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!memberAId || !memberBId || memberAId === memberBId) {
+        setResult(null);
+        setError(null);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setError(null);
+      const res = await resolveKinshipApi(activeTreeId, memberAId, memberBId, signal);
+      if (res.aborted) return;
+      if (!res.ok || !res.data) {
+        setResult(null);
+        setError(res.message);
+        setLoading(false);
+        return;
+      }
+      setResult(res.data);
+      setLoading(false);
+    },
+    [activeTreeId, memberAId, memberBId]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchKinship(controller.signal);
+    return () => controller.abort();
+  }, [fetchKinship]);
 
   const handleSwap = () => {
     setMemberAId(memberBId);
@@ -165,9 +194,30 @@ export const KinshipLookupPage: React.FC = () => {
         />
       )}
 
+      {error && (
+        <div className="mb-6 flex items-center justify-between gap-4 rounded-[2px] border border-[#E05259]/50 bg-[#5C1216]/75 px-4 py-3 text-xs text-[#FFE8E9]">
+          <span>{error}</span>
+          <SecondaryButton
+            type="button"
+            onClick={() => void fetchKinship()}
+            className="py-1 px-3 text-xs"
+          >
+            Thử lại
+          </SecondaryButton>
+        </div>
+      )}
+
+      {loading && !result && (
+        <HeritageCard>
+          <p className="py-6 text-center text-sm text-[#A89B87]">
+            Đang phân tích tổ tiên chung gần nhất (LCA) và quy tắc xưng hô...
+          </p>
+        </HeritageCard>
+      )}
+
       {/* Result Plaque (BM9) */}
       {result && (
-        <div className="space-y-6">
+        <div className={`space-y-6 transition-opacity ${loading ? 'opacity-65' : 'opacity-100'}`}>
           {/* Two-way Engraved Lacquer Addressing Plaques */}
           <div
             key={`${result.memberA.maThanhVien}-${result.memberB.maThanhVien}`}

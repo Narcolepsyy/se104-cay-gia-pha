@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
+import { AppError } from '../utils/errors.js';
 import { sendError } from '../utils/response.js';
 
 export function notFoundHandler(_req: Request, res: Response): Response {
@@ -12,8 +13,21 @@ export function errorHandler(
   res: Response,
   _next: NextFunction
 ): Response {
+  if (err instanceof AppError) {
+    return sendError(res, err.message, err.status, err.data);
+  }
+
   if (err instanceof ZodError) {
     return sendError(res, 'Dữ liệu đầu vào không hợp lệ', 400, err.flatten());
+  }
+
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: string }).code === 'P2002'
+  ) {
+    return sendError(res, 'Dữ liệu bị trùng khóa duy nhất trong CSDL.', 409);
   }
 
   console.error('[API Error]', err);

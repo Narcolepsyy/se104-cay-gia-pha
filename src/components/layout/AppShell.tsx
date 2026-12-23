@@ -4,6 +4,7 @@ import {
   ChevronDown,
   GitBranch,
   GitCompareArrows,
+  KeyRound,
   LogOut,
   Menu,
   Moon,
@@ -19,7 +20,13 @@ import { useGenealogy } from '../../store/GenealogyContext';
 import type { ScreenId } from '../../types/models';
 import { todayIso } from '../../utils/format';
 import { solarIsoToLunar } from '../../utils/lunar';
-import { HeritageSeal } from '../ui/Primitives';
+import {
+  FeedbackBanner,
+  HeritageSeal,
+  ModalDialog,
+  PrimaryButton,
+  SecondaryButton,
+} from '../ui/Primitives';
 
 const MENU_GROUPS: Array<{
   key: 'tong-quan' | 'ho-so' | 'van-hoa-quy' | 'tra-cuu' | 'quan-tri';
@@ -64,6 +71,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     navigate,
     canAccess,
     logout,
+    changePassword,
     largeText,
     setLargeText,
     theme,
@@ -74,6 +82,39 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   const isLight = theme === 'light';
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pwdModalOpen, setPwdModalOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwdSubmitting, setPwdSubmitting] = useState(false);
+  const [pwdFeedback, setPwdFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
+    null
+  );
+
+  const handleChangePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdFeedback(null);
+    if (newPassword.length < 6) {
+      setPwdFeedback({ type: 'error', message: 'Mật khẩu mới phải có tối thiểu 6 ký tự.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwdFeedback({ type: 'error', message: 'Mật khẩu xác nhận không khớp.' });
+      return;
+    }
+    setPwdSubmitting(true);
+    try {
+      const res = await changePassword(currentPassword, newPassword);
+      setPwdFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
+      if (res.ok) {
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+      }
+    } finally {
+      setPwdSubmitting(false);
+    }
+  };
 
   // Global keyboard shortcuts (Chương 7 - Slide 21 & 32): Alt+1..0 menu hotkeys + T Day/Night
   useEffect(() => {
@@ -233,13 +274,36 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         >
           {currentUser?.hoTenHienThi || currentUser?.tenDangNhap}
         </div>
-        <div
-          className={`mt-0.5 flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] ${
-            isLight ? 'text-[#245C52]' : 'text-[#7BD4C2]'
-          }`}
-        >
-          <span className={`h-1.5 w-1.5 rounded-full ${isLight ? 'bg-[#245C52]' : 'bg-[#52AC9C]'}`} />
-          <span className="truncate">{roleObj?.tenNhomQuyen ?? 'Người dùng'}</span>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <div
+            className={`flex min-w-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] ${
+              isLight ? 'text-[#245C52]' : 'text-[#7BD4C2]'
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${isLight ? 'bg-[#245C52]' : 'bg-[#52AC9C]'}`} />
+            <span className="truncate">{roleObj?.tenNhomQuyen ?? 'Người dùng'}</span>
+          </div>
+          {currentUser && currentUser.maNhomQuyen !== 'NQ_GUEST' && (
+            <button
+              type="button"
+              onClick={() => {
+                setPwdFeedback(null);
+                setCurrentPassword('');
+                setNewPassword('');
+                setConfirmPassword('');
+                setPwdModalOpen(true);
+              }}
+              className={`shrink-0 inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 font-mono text-[9.5px] transition ${
+                isLight
+                  ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#6B4B13] hover:border-[#9B1F24] hover:text-[#9B1F24]'
+                  : 'border-[#C9A45C]/30 bg-[#1B1713] text-[#E5C682] hover:border-[#E5C682]'
+              }`}
+              title="Đổi mật khẩu tài khoản"
+            >
+              <KeyRound className="h-3 w-3" />
+              <span>Đổi MK</span>
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -495,6 +559,70 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         </nav>
       </div>
+
+      <ModalDialog
+        open={pwdModalOpen}
+        onClose={() => setPwdModalOpen(false)}
+        title="Đổi Mật Khẩu Tài Khoản"
+        subtitle={`Tài khoản đang đăng nhập: ${currentUser?.tenDangNhap ?? ''}`}
+        maxWidthClass="max-w-md"
+      >
+        {pwdFeedback && (
+          <FeedbackBanner
+            type={pwdFeedback.type}
+            message={pwdFeedback.message}
+            onClose={() => setPwdFeedback(null)}
+          />
+        )}
+        <form onSubmit={handleChangePasswordSubmit} className="space-y-4">
+          <div>
+            <label className="heritage-label">Mật khẩu hiện tại *</label>
+            <input
+              type="password"
+              required
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              className="heritage-input"
+              placeholder="Nhập mật khẩu đang dùng"
+            />
+          </div>
+          <div>
+            <label className="heritage-label">Mật khẩu mới *</label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="heritage-input"
+              placeholder="Tối thiểu 6 ký tự"
+            />
+          </div>
+          <div>
+            <label className="heritage-label">Xác nhận mật khẩu mới *</label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="heritage-input"
+              placeholder="Nhập lại mật khẩu mới"
+            />
+          </div>
+          <div className="flex justify-end gap-2 border-t border-[#C9A45C]/20 pt-4">
+            <SecondaryButton type="button" onClick={() => setPwdModalOpen(false)}>
+              Đóng
+            </SecondaryButton>
+            <PrimaryButton type="submit" disabled={pwdSubmitting} icon={<KeyRound className="h-4 w-4" />}>
+              {pwdSubmitting ? 'Đang lưu...' : 'Cập nhật mật khẩu'}
+            </PrimaryButton>
+          </div>
+        </form>
+      </ModalDialog>
     </div>
   );
 };

@@ -25,6 +25,19 @@ import {
   playWoodClick,
   setGameSoundEnabled,
 } from '../utils/gameAudio';
+import {
+  changePasswordApi,
+  getMeApi,
+  loginApi,
+  loginGuestApi,
+  type ApiAccount,
+} from '../services/authApi';
+import {
+  clearAuthToken,
+  getAuthToken,
+  registerUnauthorizedHandler,
+  setAuthToken,
+} from '../services/http';
 
 const STORAGE_KEY = 'giaphaviet_db_v2';
 const THEME_STORAGE_KEY = 'giaphaviet_theme_v2';
@@ -45,6 +58,8 @@ export type CatalogKey =
 interface GenealogyContextValue {
   db: GenealogyDatabase;
   currentUser: TaiKhoan | null;
+  authLoading: boolean;
+  authPermissions: ScreenId[] | null;
   activeTreeId: string;
   activeTree: CayGiaPha | undefined;
   activeScreen: ScreenId;
@@ -61,9 +76,11 @@ interface GenealogyContextValue {
   clearPrefill: () => void;
 
   // Auth & RBAC
-  login: (username: string, password: string) => ActionResult<TaiKhoan>;
-  loginAsGuest: () => void;
+  login: (username: string, password: string, remember?: boolean) => Promise<ActionResult<TaiKhoan>>;
+  loginAsGuest: () => Promise<ActionResult<TaiKhoan>>;
   logout: () => void;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<ActionResult>;
+  syncRolePermissions: (maNhomQuyen: string, permissions: ScreenId[]) => void;
   canAccess: (screen: ScreenId) => boolean;
   isAdmin: boolean;
 
@@ -180,12 +197,39 @@ function loadInitialDb(): GenealogyDatabase {
   return createSeedDatabase();
 }
 
+function toSafeUser(account: ApiAccount): TaiKhoan {
+  return {
+    tenDangNhap: account.tenDangNhap,
+    matKhauHash: '',
+    maThanhVien: account.maThanhVien ?? null,
+    maNhomQuyen: account.maNhomQuyen,
+    ngayTao: account.ngayTao,
+    trangThai: account.trangThai,
+    hoTenHienThi: account.hoTenHienThi,
+  };
+}
+
 export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [db, setDb] = useState<GenealogyDatabase>(loadInitialDb);
   const [currentUser, setCurrentUser] = useState<TaiKhoan | null>(() => {
     try {
+      if (!getAuthToken()) return null;
       const savedUser = sessionStorage.getItem('qlcgp_session_user');
-      if (savedUser) return JSON.parse(savedUser) as TaiKhoan;
+      if (savedUser) {
+        const parsed = JSON.parse(savedUser) as TaiKhoan;
+        return { ...parsed, matKhauHash: '' };
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  });
+  const [authLoading, setAuthLoading] = useState<boolean>(() => Boolean(getAuthToken()));
+  const [authPermissions, setAuthPermissions] = useState<ScreenId[] | null>(() => {
+    try {
+      if (!getAuthToken()) return null;
+      const savedPerms = sessionStorage.getItem('qlcgp_session_perms');
+      if (savedPerms) return JSON.parse(savedPerms) as ScreenId[];
     } catch {
       // ignore
     }
@@ -270,8 +314,91 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const resolvedTreeId = activeTree?.maCayGiaPha ?? activeTreeId;
 
+  const logout = () => {
+    clearAuthToken();
+    setCurrentUser(null);
+    setAuthPermissions(null);
+    setAuthLoading(false);
+    try {
+      sessionStorage.removeItem('qlcgp_session_user');
+      sessionStorage.removeItem('qlcgp_session_perms');
+    } catch {
+      // ignore
+    }
+    setActiveScreen('dashboard');
+    setPrefill(null);
+  };
+
+  const syncRolePermissions = (maNhomQuyen: string, permissions: ScreenId[]) => {
+    setDb((prev) => ({
+      ...prev,
+      phanQuyen: [
+        ...prev.phanQuyen.filter((p) => p.maNhomQuyen !== maNhomQuyen),
+        ...permissions.map((maChucNang) => ({ maNhomQuyen, maChucNang })),
+      ],
+    }));
+    if (currentUser?.maNhomQuyen === maNhomQuyen) {
+      setAuthPermissions(permissions);
+      try {
+        sessionStorage.setItem('qlcgp_session_perms', JSON.stringify(permissions));
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  useEffect(() => {
+    registerUnauthorizedHandler(() => {
+      logout();
+    });
+    return () => registerUnauthorizedHandler(null);
+  }, []);
+
+  useEffect(() => {
+    const token = getAuthToken();
+    if (!token) {
+      setAuthLoading(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const res = await getMeApi();
+      if (cancelled) return;
+      if (res.ok && res.data) {
+        const safeUser = toSafeUser(res.data.account);
+        setCurrentUser(safeUser);
+        setAuthPermissions(res.data.permissions);
+        try {
+          sessionStorage.setItem('qlcgp_session_user', JSON.stringify(safeUser));
+          sessionStorage.setItem('qlcgp_session_perms', JSON.stringify(res.data.permissions));
+        } catch {
+          // ignore
+        }
+        setDb((prev) => ({
+          ...prev,
+          phanQuyen: [
+            ...prev.phanQuyen.filter((p) => p.maNhomQuyen !== safeUser.maNhomQuyen),
+            ...res.data!.permissions.map((maChucNang) => ({
+              maNhomQuyen: safeUser.maNhomQuyen,
+              maChucNang,
+            })),
+          ],
+        }));
+      } else if (res.status === 401 || res.status === 403) {
+        logout();
+      }
+      setAuthLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const canAccess = (screen: ScreenId): boolean => {
     if (!currentUser) return false;
+    if (authPermissions !== null) {
+      return authPermissions.includes(screen);
+    }
     return db.phanQuyen.some(
       (p) => p.maNhomQuyen === currentUser.maNhomQuyen && p.maChucNang === screen
     );
@@ -288,53 +415,84 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const clearPrefill = () => setPrefill(null);
 
-  const login = (username: string, password: string): ActionResult<TaiKhoan> => {
-    const clean = username.trim();
-    const found = db.taiKhoan.find((t) => t.tenDangNhap.toLowerCase() === clean.toLowerCase());
-    if (!found) {
-      playWarningThud();
-      return { ok: false, message: 'Tên đăng nhập không tồn tại trong hệ thống.' };
+  const applyAuthenticatedSession = (
+    token: string,
+    account: ApiAccount,
+    permissions: ScreenId[],
+    remember: boolean
+  ): TaiKhoan => {
+    const safeUser = toSafeUser(account);
+    setAuthToken(token, remember);
+    setCurrentUser(safeUser);
+    setAuthPermissions(permissions);
+    setAuthLoading(false);
+    try {
+      sessionStorage.setItem('qlcgp_session_user', JSON.stringify(safeUser));
+      sessionStorage.setItem('qlcgp_session_perms', JSON.stringify(permissions));
+    } catch {
+      // ignore
     }
-    if (found.trangThai === 'Khóa') {
-      playWarningThud();
-      return {
-        ok: false,
-        message: 'Tài khoản này đang bị tạm khóa. Vui lòng liên hệ Quản trị hệ thống để được mở lại.',
-      };
-    }
-    if (found.matKhauHash !== password) {
-      playWarningThud();
-      return { ok: false, message: 'Mật khẩu xác thực không chính xác.' };
-    }
-    playSealStamp();
-    setCurrentUser(found);
-    sessionStorage.setItem('qlcgp_session_user', JSON.stringify(found));
-    setActiveScreen('dashboard');
-    return { ok: true, message: 'Đăng nhập thành công.', data: found };
+    setDb((prev) => ({
+      ...prev,
+      phanQuyen: [
+        ...prev.phanQuyen.filter((p) => p.maNhomQuyen !== safeUser.maNhomQuyen),
+        ...permissions.map((maChucNang) => ({
+          maNhomQuyen: safeUser.maNhomQuyen,
+          maChucNang,
+        })),
+      ],
+    }));
+    setActiveScreen(permissions.includes('dashboard') ? 'dashboard' : (permissions[0] ?? 'dashboard'));
+    return safeUser;
   };
 
-  const loginAsGuest = () => {
+  const login = async (
+    username: string,
+    password: string,
+    remember = true
+  ): Promise<ActionResult<TaiKhoan>> => {
+    const res = await loginApi(username.trim(), password);
+    if (!res.ok || !res.data) {
+      playWarningThud();
+      return { ok: false, message: res.message || 'Đăng nhập thất bại.' };
+    }
     playSealStamp();
-    const guest =
-      db.taiKhoan.find((t) => t.maNhomQuyen === 'NQ_GUEST' && t.trangThai === 'Kích hoạt') ?? {
-        tenDangNhap: 'khach_xem',
-        matKhauHash: '',
-        maThanhVien: null,
-        maNhomQuyen: 'NQ_GUEST',
-        ngayTao: todayIso(),
-        trangThai: 'Kích hoạt' as const,
-        hoTenHienThi: 'Khách tra cứu công khai',
-      };
-    setCurrentUser(guest);
-    sessionStorage.setItem('qlcgp_session_user', JSON.stringify(guest));
-    setActiveScreen('dashboard');
+    const safeUser = applyAuthenticatedSession(
+      res.data.token,
+      res.data.account,
+      res.data.permissions,
+      remember
+    );
+    return { ok: true, message: res.message, data: safeUser };
   };
 
-  const logout = () => {
-    setCurrentUser(null);
-    sessionStorage.removeItem('qlcgp_session_user');
-    setActiveScreen('dashboard');
-    setPrefill(null);
+  const loginAsGuest = async (): Promise<ActionResult<TaiKhoan>> => {
+    const res = await loginGuestApi();
+    if (!res.ok || !res.data) {
+      playWarningThud();
+      return { ok: false, message: res.message || 'Không thể truy cập chế độ Khách.' };
+    }
+    playSealStamp();
+    const safeUser = applyAuthenticatedSession(
+      res.data.token,
+      res.data.account,
+      res.data.permissions,
+      false
+    );
+    return { ok: true, message: res.message, data: safeUser };
+  };
+
+  const changePassword = async (
+    currentPassword: string,
+    newPassword: string
+  ): Promise<ActionResult> => {
+    const res = await changePasswordApi(currentPassword, newPassword);
+    if (res.ok) {
+      playSealStamp();
+    } else {
+      playWarningThud();
+    }
+    return { ok: res.ok, message: res.message };
   };
 
   // Filtered views for active tree
@@ -1035,6 +1193,8 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const value: GenealogyContextValue = {
     db,
     currentUser,
+    authLoading,
+    authPermissions,
     activeTreeId: resolvedTreeId,
     activeTree,
     activeScreen,
@@ -1052,6 +1212,8 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     login,
     loginAsGuest,
     logout,
+    changePassword,
+    syncRolePermissions,
     canAccess,
     isAdmin,
     treeMembers,
