@@ -6,6 +6,7 @@ import { openApiSpec } from './docs/openapi.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { healthRouter } from './routes/health.routes.js';
 import { sendOk } from './utils/response.js';
+import { treesRouter } from './routes/trees.routes.js';
 
 export function createApp() {
   const app = express();
@@ -29,6 +30,7 @@ export function createApp() {
   });
 
   app.use('/api', healthRouter);
+  app.use('/api/trees', treesRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
