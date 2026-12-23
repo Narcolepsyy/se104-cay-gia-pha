@@ -4,7 +4,10 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { openApiSpec } from './docs/openapi.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { authRouter } from './routes/auth.routes.js';
+import { eventsRouter } from './routes/events.routes.js';
 import { healthRouter } from './routes/health.routes.js';
+import { kinshipRouter } from './routes/kinship.routes.js';
 import { sendOk } from './utils/response.js';
 
 export function createApp() {
@@ -20,6 +23,12 @@ export function createApp() {
       endpoints: {
         health: 'GET /api/health',
         openapi: 'GET /api/openapi.json',
+        auth: 'POST /api/auth/login | POST /api/auth/guest | GET /api/auth/me | PUT /api/auth/change-password',
+        accounts: 'GET|POST /api/accounts | GET|PUT|DELETE /api/accounts/:username | PATCH /api/accounts/:username/status',
+        roles: 'GET|POST /api/roles | GET|PUT /api/roles/:id/permissions',
+        events: 'GET|POST /api/trees/:treeId/events | PUT|DELETE /api/trees/:treeId/events/:eventId',
+        eventsUpcoming: 'GET /api/trees/:treeId/events/upcoming | POST /api/trees/:treeId/events/scan-longevity',
+        kinshipResolve: 'POST /api/trees/:treeId/kinship/resolve | GET /api/kinship/rules',
       },
     });
   });
@@ -29,6 +38,9 @@ export function createApp() {
   });
 
   app.use('/api', healthRouter);
+  app.use('/api', authRouter);
+  app.use('/api', eventsRouter);
+  app.use('/api', kinshipRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

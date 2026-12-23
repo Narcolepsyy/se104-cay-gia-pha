@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DatabaseBackup,
   Download,
@@ -12,8 +12,18 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
-import type { TaiKhoan, TrangThaiTaiKhoan } from '../types/models';
+import type { ChucNang, ScreenId, TrangThaiTaiKhoan } from '../types/models';
 import { formatDateVN } from '../utils/format';
+import {
+  createAccountApi,
+  getRolesMatrixApi,
+  listAccountsApi,
+  updateAccountApi,
+  updateAccountStatusApi,
+  updateRolePermissionsApi,
+  type ApiAccount,
+  type RoleWithPermissions,
+} from '../services/authApi';
 import {
   FeedbackBanner,
   HeritageCard,
@@ -29,8 +39,7 @@ export const AccountsRbacPage: React.FC = () => {
   const {
     db,
     theme,
-    saveAccount,
-    togglePermission,
+    syncRolePermissions,
     exportBackupJson,
     importBackupJson,
     resetDemoData,
@@ -38,6 +47,15 @@ export const AccountsRbacPage: React.FC = () => {
   const isLight = theme === 'light';
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [accounts, setAccounts] = useState<ApiAccount[]>([]);
+  const [roles, setRoles] = useState<RoleWithPermissions[]>([]);
+  const [functionsList, setFunctionsList] = useState<ChucNang[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [savingAccount, setSavingAccount] = useState(false);
+  const [updatingStatusUser, setUpdatingStatusUser] = useState<string | null>(null);
+  const [updatingPermKey, setUpdatingPermKey] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [isEdit, setIsEdit] = useState(false);
@@ -52,19 +70,43 @@ export const AccountsRbacPage: React.FC = () => {
     null
   );
 
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    const [accRes, roleRes] = await Promise.all([listAccountsApi(), getRolesMatrixApi()]);
+    if (!accRes.ok) {
+      setLoadError(accRes.message);
+      setLoading(false);
+      return;
+    }
+    if (!roleRes.ok) {
+      setLoadError(roleRes.message);
+      setLoading(false);
+      return;
+    }
+    setAccounts(accRes.data ?? []);
+    setRoles(roleRes.data?.roles ?? []);
+    setFunctionsList(roleRes.data?.functions ?? []);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
   const openCreateModal = () => {
     setIsEdit(false);
     setTenDangNhap('');
     setMatKhau('');
     setHoTenHienThi('');
     setMaThanhVien('');
-    setMaNhomQuyen('NQ_MEMBER');
+    setMaNhomQuyen(roles.find((r) => r.maNhomQuyen === 'NQ_MEMBER')?.maNhomQuyen ?? roles[0]?.maNhomQuyen ?? 'NQ_MEMBER');
     setTrangThai('Kích hoạt');
     setModalError(null);
     setModalOpen(true);
   };
 
-  const openEditModal = (tk: TaiKhoan) => {
+  const openEditModal = (tk: ApiAccount) => {
     setIsEdit(true);
     setTenDangNhap(tk.tenDangNhap);
     setMatKhau('');
@@ -76,23 +118,98 @@ export const AccountsRbacPage: React.FC = () => {
     setModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = saveAccount({
-      tenDangNhap,
-      matKhauHash: matKhau,
-      maThanhVien: maThanhVien || null,
-      maNhomQuyen,
-      trangThai,
-      hoTenHienThi,
-      isEdit,
-    });
-    if (!res.ok) {
-      setModalError(res.message);
-      return;
+    if (savingAccount) return;
+    setModalError(null);
+    setSavingAccount(true);
+    try {
+      const res = isEdit
+        ? await updateAccountApi(tenDangNhap, {
+            ...(matKhau.trim() ? { matKhau } : {}),
+            maThanhVien: maThanhVien || null,
+            maNhomQuyen,
+            trangThai,
+            hoTenHienThi,
+          })
+        : await createAccountApi({
+            tenDangNhap,
+            matKhau,
+            maThanhVien: maThanhVien || null,
+            maNhomQuyen,
+            trangThai,
+            hoTenHienThi,
+          });
+      if (!res.ok) {
+        setModalError(res.message);
+        return;
+      }
+      setModalOpen(false);
+      setFeedback({ type: 'success', message: res.message });
+      await loadData();
+    } finally {
+      setSavingAccount(false);
     }
-    setModalOpen(false);
-    setFeedback({ type: 'success', message: res.message });
+  };
+
+  const handleToggleStatus = async (tk: ApiAccount) => {
+    if (updatingStatusUser) return;
+    const nextStatus: TrangThaiTaiKhoan = tk.trangThai === 'Kích hoạt' ? 'Khóa' : 'Kích hoạt';
+    setUpdatingStatusUser(tk.tenDangNhap);
+    try {
+      const res = await updateAccountStatusApi(tk.tenDangNhap, nextStatus);
+      if (!res.ok) {
+        setFeedback({ type: 'error', message: res.message });
+        return;
+      }
+      setFeedback({ type: 'success', message: res.message });
+      setAccounts((prev) =>
+        prev.map((row) => (row.tenDangNhap === tk.tenDangNhap ? (res.data ?? { ...row, trangThai: nextStatus }) : row))
+      );
+    } finally {
+      setUpdatingStatusUser(null);
+    }
+  };
+
+  const handleTogglePermission = async (role: RoleWithPermissions, maChucNang: ScreenId) => {
+    const key = `${role.maNhomQuyen}:${maChucNang}`;
+    if (updatingPermKey === key) return;
+
+    const prevPermissions = role.permissions;
+    const has = prevPermissions.includes(maChucNang);
+    const nextPermissions = has
+      ? prevPermissions.filter((p) => p !== maChucNang)
+      : [...prevPermissions, maChucNang];
+
+    setUpdatingPermKey(key);
+    setRoles((prev) =>
+      prev.map((r) =>
+        r.maNhomQuyen === role.maNhomQuyen ? { ...r, permissions: nextPermissions } : r
+      )
+    );
+
+    try {
+      const res = await updateRolePermissionsApi(role.maNhomQuyen, nextPermissions);
+      if (!res.ok || !res.data) {
+        setRoles((prev) =>
+          prev.map((r) =>
+            r.maNhomQuyen === role.maNhomQuyen ? { ...r, permissions: prevPermissions } : r
+          )
+        );
+        setFeedback({ type: 'error', message: res.message });
+        return;
+      }
+      const savedPermissions = res.data.permissions;
+      setRoles((prev) =>
+        prev.map((r) =>
+          r.maNhomQuyen === role.maNhomQuyen ? { ...r, permissions: savedPermissions } : r
+        )
+      );
+      syncRolePermissions(role.maNhomQuyen, savedPermissions);
+      setFeedback({ type: 'success', message: res.message });
+    } finally {
+      setUpdatingPermKey(null);
+    }
   };
 
   const handleDownloadBackup = () => {
@@ -121,6 +238,8 @@ export const AccountsRbacPage: React.FC = () => {
     reader.readAsText(file);
     e.target.value = '';
   };
+
+  const roleOptions = roles.length > 0 ? roles : db.nhomNguoiDung;
 
   return (
     <div>
@@ -161,12 +280,21 @@ export const AccountsRbacPage: React.FC = () => {
         />
       )}
 
+      {loadError && (
+        <div className="mb-6 flex items-center justify-between gap-4 rounded-[2px] border border-[#E05259]/50 bg-[#5C1216]/75 px-4 py-3 text-xs text-[#FFE8E9]">
+          <span>{loadError}</span>
+          <SecondaryButton type="button" onClick={() => void loadData()} className="py-1 px-3 text-xs">
+            Thử lại
+          </SecondaryButton>
+        </div>
+      )}
+
       {/* Accounts Table */}
       <HeritageCard
         className="mb-6"
         title="Danh Sách Tài Khoản Người Dùng"
         subtitle="Mỗi thành viên trong phả hệ được liên kết tối đa một tài khoản đăng nhập riêng biệt."
-        badge={`${db.taiKhoan.length} tài khoản`}
+        badge={`${accounts.length} tài khoản`}
         bodyClassName="p-0"
       >
         <div className="overflow-x-auto">
@@ -182,92 +310,103 @@ export const AccountsRbacPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {db.taiKhoan.map((tk) => {
-                const linkedMember = tk.maThanhVien
-                  ? db.thanhVien.find((m) => m.maThanhVien === tk.maThanhVien)
-                  : null;
-                const role = db.nhomNguoiDung.find((n) => n.maNhomQuyen === tk.maNhomQuyen);
-                return (
-                  <tr key={tk.tenDangNhap}>
-                    <td className="px-4 py-3">
-                      <div className="font-mono text-xs font-bold text-[#E5C682]">
-                        {tk.tenDangNhap}
-                      </div>
-                      <div className="text-xs text-[#A89B87]">{tk.hoTenHienThi}</div>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-[#D4C8B4]">
-                      {linkedMember ? (
-                        <span>
-                          <strong className="text-[#FAF4E6]">{linkedMember.maThanhVien}</strong> –{' '}
-                          {linkedMember.hoTen}
-                        </span>
-                      ) : (
-                        <span className="italic text-[#8E816F]">Chưa gắn thành viên</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge
-                        variant={
-                          tk.maNhomQuyen === 'NQ_ADMIN'
-                            ? 'crimson'
-                            : tk.maNhomQuyen === 'NQ_MEMBER'
-                              ? 'gold'
-                              : 'neutral'
-                        }
-                      >
-                        {role?.tenNhomQuyen ?? tk.maNhomQuyen}
-                      </StatusBadge>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-[#B5A894]">{formatDateVN(tk.ngayTao)}</td>
-                    <td className="px-4 py-3">
-                      <StatusBadge variant={tk.trangThai === 'Kích hoạt' ? 'living' : 'deceased'}>
-                        {tk.trangThai}
-                      </StatusBadge>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        <IconButton
-                          type="button"
-                          variant="neutral"
-                          title="Chỉnh sửa tài khoản"
-                          aria-label={`Chỉnh sửa tài khoản ${tk.tenDangNhap}`}
-                          onClick={() => openEditModal(tk)}
+              {loading ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-[#A89B87]">
+                    Đang tải danh sách tài khoản từ máy chủ...
+                  </td>
+                </tr>
+              ) : accounts.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-sm text-[#918473]">
+                    Chưa có tài khoản người dùng nào.
+                  </td>
+                </tr>
+              ) : (
+                accounts.map((tk) => {
+                  const linkedMember =
+                    tk.thanhVien ??
+                    (tk.maThanhVien
+                      ? db.thanhVien.find((m) => m.maThanhVien === tk.maThanhVien)
+                      : null);
+                  const roleName =
+                    tk.nhomNguoiDung?.tenNhomQuyen ??
+                    roles.find((n) => n.maNhomQuyen === tk.maNhomQuyen)?.tenNhomQuyen ??
+                    tk.maNhomQuyen;
+                  return (
+                    <tr key={tk.tenDangNhap}>
+                      <td className="px-4 py-3">
+                        <div className="font-mono text-xs font-bold text-[#E5C682]">
+                          {tk.tenDangNhap}
+                        </div>
+                        <div className="text-xs text-[#A89B87]">{tk.hoTenHienThi}</div>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-[#D4C8B4]">
+                        {linkedMember ? (
+                          <span>
+                            <strong className="text-[#FAF4E6]">{linkedMember.maThanhVien}</strong> –{' '}
+                            {linkedMember.hoTen}
+                          </span>
+                        ) : (
+                          <span className="italic text-[#8E816F]">Chưa gắn thành viên</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge
+                          variant={
+                            tk.maNhomQuyen === 'NQ_ADMIN'
+                              ? 'crimson'
+                              : tk.maNhomQuyen === 'NQ_MEMBER'
+                                ? 'gold'
+                                : 'neutral'
+                          }
                         >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </IconButton>
-                        {tk.tenDangNhap !== 'admin' && (
+                          {roleName}
+                        </StatusBadge>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-[#B5A894]">{formatDateVN(tk.ngayTao)}</td>
+                      <td className="px-4 py-3">
+                        <StatusBadge variant={tk.trangThai === 'Kích hoạt' ? 'living' : 'deceased'}>
+                          {tk.trangThai}
+                        </StatusBadge>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
                           <IconButton
                             type="button"
-                            variant={tk.trangThai === 'Kích hoạt' ? 'danger' : 'neutral'}
-                            title={tk.trangThai === 'Kích hoạt' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
-                            aria-label={
-                              tk.trangThai === 'Kích hoạt'
-                                ? `Khóa tài khoản ${tk.tenDangNhap}`
-                                : `Mở khóa tài khoản ${tk.tenDangNhap}`
-                            }
-                            onClick={() => {
-                              const nextStatus: TrangThaiTaiKhoan =
-                                tk.trangThai === 'Kích hoạt' ? 'Khóa' : 'Kích hoạt';
-                              const res = saveAccount({
-                                ...tk,
-                                trangThai: nextStatus,
-                                isEdit: true,
-                              });
-                              setFeedback({ type: 'success', message: res.message });
-                            }}
+                            variant="neutral"
+                            title="Chỉnh sửa tài khoản"
+                            aria-label={`Chỉnh sửa tài khoản ${tk.tenDangNhap}`}
+                            onClick={() => openEditModal(tk)}
                           >
-                            {tk.trangThai === 'Kích hoạt' ? (
-                              <Lock className="h-3.5 w-3.5" />
-                            ) : (
-                              <Unlock className="h-3.5 w-3.5" />
-                            )}
+                            <Pencil className="h-3.5 w-3.5" />
                           </IconButton>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                          {tk.tenDangNhap !== 'admin' && (
+                            <IconButton
+                              type="button"
+                              variant={tk.trangThai === 'Kích hoạt' ? 'danger' : 'neutral'}
+                              disabled={updatingStatusUser === tk.tenDangNhap}
+                              title={tk.trangThai === 'Kích hoạt' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+                              aria-label={
+                                tk.trangThai === 'Kích hoạt'
+                                  ? `Khóa tài khoản ${tk.tenDangNhap}`
+                                  : `Mở khóa tài khoản ${tk.tenDangNhap}`
+                              }
+                              onClick={() => void handleToggleStatus(tk)}
+                            >
+                              {tk.trangThai === 'Kích hoạt' ? (
+                                <Lock className="h-3.5 w-3.5" />
+                              ) : (
+                                <Unlock className="h-3.5 w-3.5" />
+                              )}
+                            </IconButton>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -278,7 +417,7 @@ export const AccountsRbacPage: React.FC = () => {
         <HeritageCard
           className="xl:col-span-8"
           title="Ma Trận Phân Quyền Chức Năng"
-          subtitle="Bật hoặc tắt quyền truy cập từng màn hình cho 3 nhóm người dùng theo thời gian thực."
+          subtitle="Bật hoặc tắt quyền truy cập từng màn hình cho các nhóm người dùng trực tiếp trên CSDL."
           bodyClassName="p-0"
         >
           <div className="overflow-x-auto">
@@ -286,7 +425,7 @@ export const AccountsRbacPage: React.FC = () => {
               <thead>
                 <tr>
                   <th className="px-4 py-3">Chức năng hệ thống</th>
-                  {db.nhomNguoiDung.map((r) => (
+                  {roles.map((r) => (
                     <th key={r.maNhomQuyen} className="px-4 py-3 text-center">
                       {r.tenNhomQuyen}
                     </th>
@@ -294,32 +433,36 @@ export const AccountsRbacPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {db.chucNang.map((cn) => (
-                  <tr key={cn.maChucNang}>
-                    <td className="px-4 py-2.5">
-                      <div className="font-medium text-[#FAF4E6]">{cn.tenChucNang}</div>
+                {loading ? (
+                  <tr>
+                    <td colSpan={Math.max(roles.length + 1, 2)} className="px-4 py-8 text-center text-sm text-[#A89B87]">
+                      Đang tải ma trận phân quyền...
                     </td>
-                    {db.nhomNguoiDung.map((role) => {
-                      const checked = db.phanQuyen.some(
-                        (p) =>
-                          p.maNhomQuyen === role.maNhomQuyen && p.maChucNang === cn.maChucNang
-                      );
-                      return (
-                        <td key={role.maNhomQuyen} className="px-4 py-2.5 text-center">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => {
-                              const r = togglePermission(role.maNhomQuyen, cn.maChucNang);
-                              if (!r.ok) setFeedback({ type: 'error', message: r.message });
-                            }}
-                            className="h-4 w-4 cursor-pointer accent-[#B3232A]"
-                          />
-                        </td>
-                      );
-                    })}
                   </tr>
-                ))}
+                ) : (
+                  functionsList.map((cn) => (
+                    <tr key={cn.maChucNang}>
+                      <td className="px-4 py-2.5">
+                        <div className="font-medium text-[#FAF4E6]">{cn.tenChucNang}</div>
+                      </td>
+                      {roles.map((role) => {
+                        const checked = role.permissions.includes(cn.maChucNang);
+                        const permKey = `${role.maNhomQuyen}:${cn.maChucNang}`;
+                        return (
+                          <td key={role.maNhomQuyen} className="px-4 py-2.5 text-center">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={updatingPermKey === permKey}
+                              onChange={() => void handleTogglePermission(role, cn.maChucNang)}
+                              className="h-4 w-4 cursor-pointer accent-[#B3232A] disabled:cursor-wait disabled:opacity-50"
+                            />
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -451,7 +594,7 @@ export const AccountsRbacPage: React.FC = () => {
                 onChange={(e) => setMaNhomQuyen(e.target.value)}
                 className="heritage-input"
               >
-                {db.nhomNguoiDung.map((n) => (
+                {roleOptions.map((n) => (
                   <option key={n.maNhomQuyen} value={n.maNhomQuyen}>
                     {n.tenNhomQuyen}
                   </option>
@@ -476,8 +619,8 @@ export const AccountsRbacPage: React.FC = () => {
             <SecondaryButton type="button" onClick={() => setModalOpen(false)}>
               Hủy
             </SecondaryButton>
-            <PrimaryButton type="submit" icon={<UserCheck className="h-4 w-4" />}>
-              {isEdit ? 'Lưu thay đổi' : 'Tạo tài khoản'}
+            <PrimaryButton type="submit" disabled={savingAccount} icon={<UserCheck className="h-4 w-4" />}>
+              {savingAccount ? 'Đang lưu...' : isEdit ? 'Lưu thay đổi' : 'Tạo tài khoản'}
             </PrimaryButton>
           </div>
         </form>

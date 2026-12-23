@@ -1,0 +1,525 @@
+import { prisma } from '../db/prisma.js';
+import { getVietnamTodayIso, nextCode } from '../utils/codeGen.js';
+import { AppError } from '../utils/errors.js';
+import {
+  getNextAnniversaryInfo,
+  parseIsoToLocalDate,
+  solarDateForLunarInYear,
+  solarIsoToLunar,
+  solarToLunar,
+} from '../utils/lunar.js';
+
+const DEFAULT_REMINDER_DAYS = 7;
+
+async function ensureTreeExists(treeId: string) {
+  const tree = await prisma.cayGiaPha.findUnique({ where: { maCayGiaPha: treeId } });
+  if (!tree) {
+    throw new AppError(`Không tìm thấy cây gia phả "${treeId}".`, 404);
+  }
+  return tree;
+}
+
+async function getReminderWindowDays(): Promise<number> {
+  const param = await prisma.thamSo.findUnique({
+    where: { tenThamSo: 'SoNgayNhacGioTruoc' },
+  });
+  return param?.giaTri ?? DEFAULT_REMINDER_DAYS;
+}
+
+const eventInclude = {
+  nhanVatChinh: {
+    select: { maThanhVien: true, hoTen: true, doi: true, gioiTinh: true, trangThai: true },
+  },
+  nguoiChuTri: {
+    select: { maThanhVien: true, hoTen: true, doi: true, gioiTinh: true, trangThai: true },
+  },
+  mocTuoi: {
+    select: { maMocTuoi: true, tuoiMungTho: true, danhHieuMungTho: true },
+  },
+  ketThuc: {
+    select: { maKetThuc: true, ngayGioMat: true },
+  },
+} as const;
+
+type EventWithRelations = NonNullable<
+  Awaited<
+    ReturnType<
+      typeof prisma.suKien.findFirst<{
+        include: typeof eventInclude;
+      }>
+    >
+  >
+>;
+
+function enrichEvent(
+  ev: EventWithRelations,
+  year: number,
+  refDate: Date,
+  reminderWindowDays: number
+) {
+  const displaySolarDate =
+    ev.loaiSuKien === 'Giỗ' && ev.ngayAmLich && ev.thangAmLich
+      ? solarDateForLunarInYear(ev.ngayAmLich, ev.thangAmLich, year)
+      : ev.ngayDienRa;
+
+  const nextInfo =
+    ev.loaiSuKien === 'Giỗ' && ev.ngayAmLich && ev.thangAmLich
+      ? getNextAnniversaryInfo(ev.ngayAmLich, ev.thangAmLich, refDate)
+      : null;
+
+  return {
+    ...ev,
+    displaySolarDate,
+    nextAnniversary: nextInfo
+      ? {
+          ...nextInfo,
+          isUrgent: nextInfo.daysRemaining <= reminderWindowDays,
+        }
+      : null,
+  };
+}
+
+export async function listEvents(
+  treeId: string,
+  query: {
+    year?: number;
+    loaiSuKien?: string;
+    thangAmLich?: number;
+    onlyUpcoming?: 'true' | 'false';
+    asOf?: string;
+  }
+) {
+  await ensureTreeExists(treeId);
+
+  const asOf = query.asOf ?? getVietnamTodayIso();
+  const refDate = parseIsoToLocalDate(asOf);
+  const year = query.year ?? refDate.getFullYear();
+  const todayLunar = solarToLunar(refDate.getDate(), refDate.getMonth() + 1, refDate.getFullYear());
+  const soNgayNhacGioTruoc = await getReminderWindowDays();
+
+  const rows = await prisma.suKien.findMany({
+    where: {
+      maCayGiaPha: treeId,
+      ...(query.loaiSuKien ? { loaiSuKien: query.loaiSuKien } : {}),
+      ...(query.thangAmLich ? { thangAmLich: query.thangAmLich } : {}),
+    },
+    include: eventInclude,
+  });
+
+  let enriched = rows.map((ev) => enrichEvent(ev, year, refDate, soNgayNhacGioTruoc));
+
+  if (query.onlyUpcoming === 'true') {
+    enriched = enriched.filter(
+      (ev) => ev.nextAnniversary !== null && ev.nextAnniversary.daysRemaining <= soNgayNhacGioTruoc
+    );
+  }
+
+  enriched.sort((a, b) => {
+    const cmp = a.displaySolarDate.localeCompare(b.displaySolarDate);
+    if (cmp !== 0) return cmp;
+    return a.maSuKien.localeCompare(b.maSuKien);
+  });
+
+  return {
+    treeId,
+    year,
+    asOf,
+    todayLunar,
+    soNgayNhacGioTruoc,
+    events: enriched,
+    total: enriched.length,
+  };
+}
+
+export async function getUpcomingEvents(
+  treeId: string,
+  query: {
+    year?: number;
+    asOf?: string;
+    withinDays?: number;
+  }
+) {
+  await ensureTreeExists(treeId);
+
+  const asOf = query.asOf ?? getVietnamTodayIso();
+  const refDate = parseIsoToLocalDate(asOf);
+  const year = query.year ?? refDate.getFullYear();
+  const todayLunar = solarToLunar(refDate.getDate(), refDate.getMonth() + 1, refDate.getFullYear());
+  const dbReminderDays = await getReminderWindowDays();
+  const reminderWindow = query.withinDays ?? dbReminderDays;
+
+  const [events, milestones, livingMembers] = await Promise.all([
+    prisma.suKien.findMany({
+      where: { maCayGiaPha: treeId },
+      include: eventInclude,
+    }),
+    prisma.mocTuoiMungTho.findMany({
+      orderBy: { tuoiMungTho: 'asc' },
+    }),
+    prisma.thanhVien.findMany({
+      where: { maCayGiaPha: treeId, trangThai: 'Còn sống' },
+      orderBy: [{ doi: 'asc' }, { ngayGioSinh: 'asc' }],
+    }),
+  ]);
+
+  const upcomingAnniversaries = events
+    .filter((ev) => ev.loaiSuKien === 'Giỗ' && ev.ngayAmLich && ev.thangAmLich)
+    .map((ev) => enrichEvent(ev, year, refDate, reminderWindow))
+    .filter(
+      (ev) =>
+        ev.nextAnniversary !== null &&
+        ev.nextAnniversary.daysRemaining >= 0 &&
+        ev.nextAnniversary.daysRemaining <= reminderWindow
+    )
+    .sort((a, b) => a.nextAnniversary!.daysRemaining - b.nextAnniversary!.daysRemaining);
+
+  const existingLongevityMap = new Map<string, string>();
+  for (const ev of events) {
+    if (ev.loaiSuKien === 'Mừng thọ' && ev.maMocTuoi) {
+      const key = `${ev.maNhanVatChinh}_${ev.maMocTuoi}_${ev.ngayDienRa.slice(0, 4)}`;
+      existingLongevityMap.set(key, ev.maSuKien);
+    }
+  }
+
+  const defaultHost = livingMembers[0] ?? null;
+  const mung4TetSolar = solarDateForLunarInYear(4, 1, year);
+
+  const longevityCandidates = livingMembers
+    .map((member) => {
+      const birthYear = Number(member.ngayGioSinh.slice(0, 4));
+      if (!birthYear || Number.isNaN(birthYear)) return null;
+      const age = year - birthYear;
+      const milestone = milestones.find((mt) => mt.tuoiMungTho === age);
+      if (!milestone) return null;
+
+      const key = `${member.maThanhVien}_${milestone.maMocTuoi}_${year}`;
+      const existingEventId = existingLongevityMap.get(key) ?? null;
+      const childHost =
+        livingMembers.find(
+          (c) => c.maCha === member.maThanhVien || c.maMe === member.maThanhVien
+        ) ?? defaultHost;
+
+      return {
+        member: {
+          maThanhVien: member.maThanhVien,
+          hoTen: member.hoTen,
+          doi: member.doi,
+          gioiTinh: member.gioiTinh,
+          ngayGioSinh: member.ngayGioSinh,
+        },
+        age,
+        milestone,
+        hasEvent: existingEventId !== null,
+        existingEventId,
+        suggestedHost: childHost
+          ? {
+              maThanhVien: childHost.maThanhVien,
+              hoTen: childHost.hoTen,
+              doi: childHost.doi,
+            }
+          : null,
+        suggestedSolarDate: mung4TetSolar,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  return {
+    treeId,
+    year,
+    asOf,
+    todayLunar,
+    soNgayNhacGioTruoc: reminderWindow,
+    milestones,
+    upcomingAnniversaries,
+    longevityCandidates,
+  };
+}
+
+export async function scanLongevityEvents(treeId: string, yearInput?: number) {
+  await ensureTreeExists(treeId);
+  const year = yearInput ?? parseIsoToLocalDate(getVietnamTodayIso()).getFullYear();
+  const refDate = parseIsoToLocalDate(getVietnamTodayIso());
+  const reminderDays = await getReminderWindowDays();
+
+  const [milestones, livingMembers, existingEvents, allEventIds] = await Promise.all([
+    prisma.mocTuoiMungTho.findMany({ orderBy: { tuoiMungTho: 'asc' } }),
+    prisma.thanhVien.findMany({
+      where: { maCayGiaPha: treeId, trangThai: 'Còn sống' },
+      orderBy: [{ doi: 'asc' }, { ngayGioSinh: 'asc' }],
+    }),
+    prisma.suKien.findMany({
+      where: { maCayGiaPha: treeId, loaiSuKien: 'Mừng thọ' },
+      select: { maNhanVatChinh: true, maMocTuoi: true, ngayDienRa: true },
+    }),
+    prisma.suKien.findMany({ select: { maSuKien: true } }),
+  ]);
+
+  const existingKeys = new Set(
+    existingEvents
+      .filter((e) => e.maMocTuoi)
+      .map((e) => `${e.maNhanVatChinh}_${e.maMocTuoi}_${e.ngayDienRa.slice(0, 4)}`)
+  );
+  const idsInUse = allEventIds.map((e) => e.maSuKien);
+  const defaultHostId = livingMembers[0]?.maThanhVien ?? '';
+  const mung4TetSolar = solarDateForLunarInYear(4, 1, year);
+
+  const toCreate: Array<{
+    maSuKien: string;
+    maCayGiaPha: string;
+    maNhanVatChinh: string;
+    maNguoiChuTri: string;
+    maKetThuc: null;
+    maMocTuoi: string;
+    tenSuKien: string;
+    loaiSuKien: string;
+    ngayDienRa: string;
+    ngayAmLich: number;
+    thangAmLich: number;
+    diaDiem: string;
+    ghiChu: string;
+  }> = [];
+
+  for (const m of livingMembers) {
+    const birthYear = Number(m.ngayGioSinh.slice(0, 4));
+    if (!birthYear || Number.isNaN(birthYear)) continue;
+    const age = year - birthYear;
+    const hit = milestones.find((mt) => mt.tuoiMungTho === age);
+    if (!hit) continue;
+
+    const key = `${m.maThanhVien}_${hit.maMocTuoi}_${year}`;
+    if (existingKeys.has(key)) continue;
+
+    const childHostId =
+      livingMembers.find((c) => c.maCha === m.maThanhVien || c.maMe === m.maThanhVien)
+        ?.maThanhVien ?? defaultHostId;
+    if (!childHostId) continue;
+
+    const maSuKien = nextCode('SK', idsInUse);
+    idsInUse.push(maSuKien);
+    existingKeys.add(key);
+
+    toCreate.push({
+      maSuKien,
+      maCayGiaPha: treeId,
+      maNhanVatChinh: m.maThanhVien,
+      maNguoiChuTri: childHostId,
+      maKetThuc: null,
+      maMocTuoi: hit.maMocTuoi,
+      tenSuKien: `Lễ Mừng ${hit.danhHieuMungTho} (${age} tuổi) – ${m.hoTen}`,
+      loaiSuKien: 'Mừng thọ',
+      ngayDienRa: mung4TetSolar,
+      ngayAmLich: 4,
+      thangAmLich: 1,
+      diaDiem: 'Từ đường dòng họ',
+      ghiChu: `Tự động rà soát đầu xuân năm ${year} theo mốc ${age} tuổi`,
+    });
+  }
+
+  const createdRows =
+    toCreate.length === 0
+      ? []
+      : await prisma.$transaction(
+          toCreate.map((data) =>
+            prisma.suKien.create({
+              data,
+              include: eventInclude,
+            })
+          )
+        );
+
+  return {
+    year,
+    createdCount: createdRows.length,
+    createdEvents: createdRows.map((row) => enrichEvent(row, year, refDate, reminderDays)),
+  };
+}
+
+export async function createEvent(
+  treeId: string,
+  input: {
+    tenSuKien: string;
+    loaiSuKien: 'Giỗ' | 'Mừng thọ' | 'Sự kiện vui';
+    maNhanVatChinh: string;
+    maNguoiChuTri: string;
+    maKetThuc?: string | null;
+    maMocTuoi?: string | null;
+    ngayDienRa: string;
+    ngayAmLich?: number | null;
+    thangAmLich?: number | null;
+    diaDiem: string;
+    ghiChu: string;
+  }
+) {
+  await ensureTreeExists(treeId);
+
+  const [mainMember, hostMember] = await Promise.all([
+    prisma.thanhVien.findUnique({ where: { maThanhVien: input.maNhanVatChinh } }),
+    prisma.thanhVien.findUnique({ where: { maThanhVien: input.maNguoiChuTri } }),
+  ]);
+
+  if (
+    !mainMember ||
+    !hostMember ||
+    mainMember.maCayGiaPha !== treeId ||
+    hostMember.maCayGiaPha !== treeId
+  ) {
+    throw new AppError(
+      'Nhân vật chính và Người chủ trì phải tồn tại và thuộc cùng cây gia phả.',
+      400
+    );
+  }
+
+  if (input.maMocTuoi) {
+    const milestone = await prisma.mocTuoiMungTho.findUnique({
+      where: { maMocTuoi: input.maMocTuoi },
+    });
+    if (!milestone) {
+      throw new AppError(`Mốc tuổi mừng thọ "${input.maMocTuoi}" không tồn tại.`, 400);
+    }
+  }
+
+  if (input.maKetThuc) {
+    const death = await prisma.ketThuc.findUnique({
+      where: { maKetThuc: input.maKetThuc },
+    });
+    if (!death) {
+      throw new AppError(`Hồ sơ kết thúc "${input.maKetThuc}" không tồn tại.`, 400);
+    }
+  }
+
+  const lunar = solarIsoToLunar(input.ngayDienRa);
+  const existingIds = (await prisma.suKien.findMany({ select: { maSuKien: true } })).map(
+    (s) => s.maSuKien
+  );
+  const maSuKien = nextCode('SK', existingIds);
+
+  const created = await prisma.suKien.create({
+    data: {
+      maSuKien,
+      maCayGiaPha: treeId,
+      maNhanVatChinh: input.maNhanVatChinh,
+      maNguoiChuTri: input.maNguoiChuTri,
+      maKetThuc: input.maKetThuc ?? null,
+      maMocTuoi: input.maMocTuoi ?? null,
+      tenSuKien: input.tenSuKien.trim(),
+      loaiSuKien: input.loaiSuKien,
+      ngayDienRa: input.ngayDienRa,
+      ngayAmLich: input.ngayAmLich ?? lunar?.day ?? null,
+      thangAmLich: input.thangAmLich ?? lunar?.month ?? null,
+      diaDiem: input.diaDiem.trim(),
+      ghiChu: input.ghiChu.trim(),
+    },
+    include: eventInclude,
+  });
+
+  const refDate = parseIsoToLocalDate(getVietnamTodayIso());
+  const reminderDays = await getReminderWindowDays();
+  return enrichEvent(created, refDate.getFullYear(), refDate, reminderDays);
+}
+
+export async function updateEvent(
+  treeId: string,
+  eventId: string,
+  input: {
+    tenSuKien?: string;
+    loaiSuKien?: 'Giỗ' | 'Mừng thọ' | 'Sự kiện vui';
+    maNhanVatChinh?: string;
+    maNguoiChuTri?: string;
+    maMocTuoi?: string | null;
+    ngayDienRa?: string;
+    ngayAmLich?: number | null;
+    thangAmLich?: number | null;
+    diaDiem?: string;
+    ghiChu?: string;
+  }
+) {
+  await ensureTreeExists(treeId);
+
+  const existing = await prisma.suKien.findUnique({ where: { maSuKien: eventId } });
+  if (!existing || existing.maCayGiaPha !== treeId) {
+    throw new AppError(`Không tìm thấy sự kiện "${eventId}" trong cây gia phả "${treeId}".`, 404);
+  }
+
+  if (input.maNhanVatChinh) {
+    const mainMember = await prisma.thanhVien.findUnique({
+      where: { maThanhVien: input.maNhanVatChinh },
+    });
+    if (!mainMember || mainMember.maCayGiaPha !== treeId) {
+      throw new AppError('Nhân vật chính phải thuộc cùng cây gia phả.', 400);
+    }
+  }
+
+  if (input.maNguoiChuTri) {
+    const hostMember = await prisma.thanhVien.findUnique({
+      where: { maThanhVien: input.maNguoiChuTri },
+    });
+    if (!hostMember || hostMember.maCayGiaPha !== treeId) {
+      throw new AppError('Người chủ trì phải thuộc cùng cây gia phả.', 400);
+    }
+  }
+
+  if (input.maMocTuoi !== undefined && input.maMocTuoi !== null) {
+    const milestone = await prisma.mocTuoiMungTho.findUnique({
+      where: { maMocTuoi: input.maMocTuoi },
+    });
+    if (!milestone) {
+      throw new AppError(`Mốc tuổi mừng thọ "${input.maMocTuoi}" không tồn tại.`, 400);
+    }
+  }
+
+  const nextLunar: { ngayAmLich?: number | null; thangAmLich?: number | null } = {};
+  if (input.ngayAmLich !== undefined) nextLunar.ngayAmLich = input.ngayAmLich;
+  if (input.thangAmLich !== undefined) nextLunar.thangAmLich = input.thangAmLich;
+
+  if (
+    input.ngayDienRa &&
+    input.ngayAmLich === undefined &&
+    input.thangAmLich === undefined &&
+    !existing.maKetThuc
+  ) {
+    const converted = solarIsoToLunar(input.ngayDienRa);
+    if (converted) {
+      nextLunar.ngayAmLich = converted.day;
+      nextLunar.thangAmLich = converted.month;
+    }
+  }
+
+  const updated = await prisma.suKien.update({
+    where: { maSuKien: eventId },
+    data: {
+      ...(input.tenSuKien !== undefined ? { tenSuKien: input.tenSuKien.trim() } : {}),
+      ...(input.loaiSuKien !== undefined ? { loaiSuKien: input.loaiSuKien } : {}),
+      ...(input.maNhanVatChinh !== undefined ? { maNhanVatChinh: input.maNhanVatChinh } : {}),
+      ...(input.maNguoiChuTri !== undefined ? { maNguoiChuTri: input.maNguoiChuTri } : {}),
+      ...(input.maMocTuoi !== undefined ? { maMocTuoi: input.maMocTuoi } : {}),
+      ...(input.ngayDienRa !== undefined ? { ngayDienRa: input.ngayDienRa } : {}),
+      ...nextLunar,
+      ...(input.diaDiem !== undefined ? { diaDiem: input.diaDiem.trim() } : {}),
+      ...(input.ghiChu !== undefined ? { ghiChu: input.ghiChu.trim() } : {}),
+    },
+    include: eventInclude,
+  });
+
+  const refDate = parseIsoToLocalDate(getVietnamTodayIso());
+  const reminderDays = await getReminderWindowDays();
+  return enrichEvent(updated, refDate.getFullYear(), refDate, reminderDays);
+}
+
+export async function deleteEvent(treeId: string, eventId: string) {
+  await ensureTreeExists(treeId);
+
+  const existing = await prisma.suKien.findUnique({ where: { maSuKien: eventId } });
+  if (!existing || existing.maCayGiaPha !== treeId) {
+    throw new AppError(`Không tìm thấy sự kiện "${eventId}" trong cây gia phả "${treeId}".`, 404);
+  }
+
+  if (existing.maKetThuc !== null) {
+    throw new AppError(
+      'Sự kiện Giỗ gắn liền với hồ sơ kết thúc không thể xóa trực tiếp; bạn chỉ có thể cập nhật người chủ trì.',
+      409
+    );
+  }
+
+  await prisma.suKien.delete({ where: { maSuKien: eventId } });
+  return { maSuKien: eventId };
+}
