@@ -1,3 +1,4 @@
+import { apiClient } from './apiClient';
 import type { ActionResult, GioiTinh, ThanhVien } from '../types/models';
 
 export interface ApiErrorData {
@@ -52,29 +53,13 @@ const FIELD_LABELS: Record<string, string> = {
   maMe: 'Mẹ',
 };
 
-function getApiBaseUrl(): string {
-  const configured = (
-    import.meta as unknown as { env?: { VITE_API_BASE_URL?: string } }
-  ).env?.VITE_API_BASE_URL;
-  return (configured ? configured.replace(/\/+$/, '') : '') || '/api';
-}
-
 function parseErrorPayload(
   status: number,
-  payload: unknown
+  message: string,
+  data: unknown
 ): { message: string; fieldErrors?: Record<string, string>; details?: string[] } {
-  const body =
-    payload && typeof payload === 'object'
-      ? (payload as { message?: unknown; data?: unknown })
-      : null;
-
-  const baseMessage =
-    body && typeof body.message === 'string' && body.message.trim()
-      ? body.message.trim()
-      : `Yêu cầu API thất bại (HTTP ${status}).`;
-
-  const errorData =
-    body?.data && typeof body.data === 'object' ? (body.data as ApiErrorData) : null;
+  const baseMessage = message.trim() || `Yêu cầu API thất bại (HTTP ${status}).`;
+  const errorData = data && typeof data === 'object' ? (data as ApiErrorData) : null;
 
   const fieldErrors: Record<string, string> = {};
   const details: string[] = [];
@@ -121,53 +106,29 @@ export async function requestJson<T>(
   path: string,
   init?: RequestInit
 ): Promise<ApiActionResult<T>> {
-  const url = `${getApiBaseUrl()}${path}`;
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(sessionStorage.getItem('qlcgp_api_token') ? { Authorization: `Bearer ${sessionStorage.getItem('qlcgp_api_token')}` } : {}),
-        ...(init?.headers ?? {}),
-      },
-    });
-  } catch (err) {
-    if (
-      init?.signal?.aborted ||
-      (err instanceof Error && err.name === 'AbortError')
-    ) {
-      return {
-        ok: false,
-        aborted: true,
-        message: 'Yêu cầu API đã được hủy.',
-      };
-    }
+  const res = await apiClient.request<T>(path, { ...init, silent: true });
+
+  if (res.aborted) {
     return {
       ok: false,
-      networkError: true,
-      message:
-        'Không thể kết nối máy chủ API. Vui lòng kiểm tra backend đang chạy tại http://localhost:4000.',
+      aborted: true,
+      message: res.message,
     };
   }
 
-  let payload: unknown = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
-
-  const envelope =
-    payload && typeof payload === 'object'
-      ? (payload as Partial<ActionResult<T>>)
-      : null;
-
-  if (!response.ok || envelope?.ok === false) {
-    const parsed = parseErrorPayload(response.status, payload);
+  if (!res.ok) {
+    if (res.status === 0) {
+      return {
+        ok: false,
+        status: 0,
+        networkError: true,
+        message: res.message,
+      };
+    }
+    const parsed = parseErrorPayload(res.status, res.message, res.data);
     return {
       ok: false,
-      status: response.status,
+      status: res.status,
       message: parsed.message,
       fieldErrors: parsed.fieldErrors,
       details: parsed.details,
@@ -176,9 +137,9 @@ export async function requestJson<T>(
 
   return {
     ok: true,
-    status: response.status,
-    message: envelope?.message ?? 'Thao tác thành công.',
-    data: envelope?.data,
+    status: res.status,
+    message: res.message,
+    data: res.data,
   };
 }
 
@@ -186,7 +147,7 @@ export function fetchTreeMembersApi(
   treeId: string,
   options?: { signal?: AbortSignal }
 ): Promise<ApiActionResult<ThanhVien[]>> {
-  return requestJson<ThanhVien[]>(`/trees/${encodeURIComponent(treeId)}/members`, {
+  return requestJson<ThanhVien[]>(`/trees/${encodeURIComponent(treeId)}/members/all`, {
     method: 'GET',
     signal: options?.signal,
   });

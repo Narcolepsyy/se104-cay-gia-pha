@@ -1,41 +1,96 @@
 import assert from 'node:assert/strict';
-import type { AddressInfo } from 'node:net';
 import test, { after, before } from 'node:test';
-import { createApp } from '../src/app.js';
-import { prisma } from '../src/db/prisma.js';
-import { assertDisposableTestDatabase } from './helpers/disposableDb.js';
+import {
+  createIsolatedTestServer,
+  loginForToken,
+  type TestServerContext,
+} from './helpers/testDb.js';
 
+let ctx: TestServerContext;
 let baseUrl = '';
-let server: ReturnType<ReturnType<typeof createApp>['listen']> | undefined;
+let defaultAdminToken = '';
+
 before(async () => {
-  assertDisposableTestDatabase();
-  server = createApp().listen(0, '127.0.0.1');
-  await new Promise<void>(resolve => server!.once('listening', () => resolve()));
-  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
+  ctx = await createIsolatedTestServer('extended-api');
+  baseUrl = `${ctx.baseUrl}/api`;
+  defaultAdminToken = (await loginForToken(ctx.baseUrl, 'admin', '123456')).token;
+  assert.ok(defaultAdminToken, 'Expected admin token');
 });
+
 after(async () => {
-  if (server) await new Promise<void>(resolve => server!.close(() => resolve()));
-  await prisma.$disconnect();
+  await ctx.close();
 });
 
 const json = async (path: string, method = 'GET', body?: object, token?: string) => {
-  const response = await fetch(baseUrl + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
-  return { status: response.status, body: await response.json() as { ok: boolean; data: any; message: string } };
+  const response = await fetch(baseUrl + path, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return {
+    status: response.status,
+    body: (await response.json()) as { ok: boolean; data: any; message: string },
+  };
 };
 
-test('annual reports match source records and reject invalid years', async () => {
-  const demographics = await json('/trees/CGP01/reports/demographics?fromYear=2024&toYear=2024');
+test('annual reports match source records, require auth, and reject invalid years', async () => {
+  assert.equal((await json('/trees/CGP01/reports/demographics?fromYear=2024&toYear=2024')).status, 401);
+  assert.equal((await json('/trees/CGP01/reports/achievements?fromYear=2024&toYear=2024')).status, 401);
+
+  const demographics = await json(
+    '/trees/CGP01/reports/demographics?fromYear=2024&toYear=2024',
+    'GET',
+    undefined,
+    defaultAdminToken
+  );
   assert.equal(demographics.status, 200);
-  const expectedBirths = await prisma.thanhVien.count({ where: { maCayGiaPha: 'CGP01', ngayGioSinh: { startsWith: '2024' } } });
+  const expectedBirths = await ctx.prisma.thanhVien.count({
+    where: { maCayGiaPha: 'CGP01', ngayGioSinh: { startsWith: '2024' } },
+  });
   assert.equal(demographics.body.data[0].soLuongSinh, expectedBirths);
-  const stored = await prisma.baoCaoTangGiam.findUnique({ where: { maCayGiaPha_nam: { maCayGiaPha: 'CGP01', nam: 2024 } } });
+  const stored = await ctx.prisma.baoCaoTangGiam.findUnique({
+    where: { maCayGiaPha_nam: { maCayGiaPha: 'CGP01', nam: 2024 } },
+  });
   assert.equal(stored?.soLuongSinh, expectedBirths);
-  const achievements = await json('/trees/CGP01/reports/achievements?fromYear=2024&toYear=2024');
+  const achievements = await json(
+    '/trees/CGP01/reports/achievements?fromYear=2024&toYear=2024',
+    'GET',
+    undefined,
+    defaultAdminToken
+  );
   assert.equal(achievements.status, 200);
-  const expectedAchievements = await prisma.ghiNhanThanhTich.count({ where: { ngayPhatSinh: { startsWith: '2024' }, thanhVien: { maCayGiaPha: 'CGP01' } } });
-  assert.equal(achievements.body.data.reduce((n: number, row: { soLuong: number }) => n + row.soLuong, 0), expectedAchievements);
-  assert.equal((await json('/trees/CGP01/reports/demographics?fromYear=2025&toYear=2024')).status, 400);
-  assert.equal((await json('/trees/MISSING/reports/demographics?fromYear=2024&toYear=2024')).status, 404);
+  const expectedAchievements = await ctx.prisma.ghiNhanThanhTich.count({
+    where: { ngayPhatSinh: { startsWith: '2024' }, thanhVien: { maCayGiaPha: 'CGP01' } },
+  });
+  assert.equal(
+    achievements.body.data.reduce((n: number, row: { soLuong: number }) => n + row.soLuong, 0),
+    expectedAchievements
+  );
+  assert.equal(
+    (
+      await json(
+        '/trees/CGP01/reports/demographics?fromYear=2025&toYear=2024',
+        'GET',
+        undefined,
+        defaultAdminToken
+      )
+    ).status,
+    400
+  );
+  assert.equal(
+    (
+      await json(
+        '/trees/MISSING/reports/demographics?fromYear=2024&toYear=2024',
+        'GET',
+        undefined,
+        defaultAdminToken
+      )
+    ).status,
+    404
+  );
 });
 
 test('settings and fund writes require role, preserve references, and track the signed-in treasurer', async () => {
@@ -57,12 +112,12 @@ test('settings and fund writes require role, preserve references, and track the 
   try {
     const renamed = await json(`${settingsPath}/${catalogId}`, 'PUT', { tenQueQuan: `Renamed ${Date.now()}` }, adminToken);
     assert.equal(renamed.status, 200);
-    const params = await prisma.thamSo.findMany();
+    const params = await ctx.prisma.thamSo.findMany();
     const days = params.find(row => row.tenThamSo === 'SoNgayNhacGioTruoc')!.giaTri;
     const amount = params.find(row => row.tenThamSo === 'DinhMucPhungVieng')!.giaTri;
     assert.equal((await json('/settings/params', 'PUT', { SoNgayNhacGioTruoc: days, DinhMucPhungVieng: amount }, adminToken)).status, 200);
     assert.equal((await json('/settings/params', 'PUT', { SoNgayNhacGioTruoc: -1, DinhMucPhungVieng: amount }, adminToken)).status, 400);
-    const reasons = await prisma.loaiThuChi.findMany();
+    const reasons = await ctx.prisma.loaiThuChi.findMany();
     const receiptReason = reasons.find(r => r.phanLoai === 'Thu')!;
     const expenseReason = reasons.find(r => r.phanLoai === 'Chi')!;
     const today = new Date().toISOString().slice(0, 10);

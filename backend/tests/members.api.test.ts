@@ -1,39 +1,43 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import type { AddressInfo } from 'node:net';
 import test, { after, before } from 'node:test';
-import { createApp } from '../src/app.js';
-import { prisma } from '../src/db/prisma.js';
-import { assertDisposableTestDatabase } from './helpers/disposableDb.js';
+import {
+  createIsolatedTestServer,
+  loginForToken,
+  type TestServerContext,
+} from './helpers/testDb.js';
 
+let ctx: TestServerContext;
+let prisma: TestServerContext['prisma'];
 let baseUrl = '';
-let server: ReturnType<ReturnType<typeof createApp>['listen']> | undefined;
+let adminToken = '';
+let memberToken = '';
 const createdIds: string[] = [];
 
+function apiFetch(url: string, init?: RequestInit, token: string | null = adminToken) {
+  const headers: Record<string, string> = {
+    ...((init?.headers as Record<string, string> | undefined) ?? {}),
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return fetch(url, { ...init, headers });
+}
+
 before(async () => {
-  assertDisposableTestDatabase();
-  const app = createApp();
-  await new Promise<void>((resolve) => {
-    server = app.listen(0, '127.0.0.1', () => {
-      const addr = server!.address() as AddressInfo;
-      baseUrl = `http://127.0.0.1:${addr.port}`;
-      resolve();
-    });
-  });
+  ctx = await createIsolatedTestServer('members-api');
+  prisma = ctx.prisma;
+  baseUrl = ctx.baseUrl;
+  adminToken = (await loginForToken(ctx.baseUrl, 'admin', '123456')).token;
+  memberToken = (await loginForToken(ctx.baseUrl, 'thanhvien_hung', '123456')).token;
+  assert.ok(adminToken, 'Expected admin token');
+  assert.ok(memberToken, 'Expected member token');
 });
 
 after(async () => {
-  if (createdIds.length > 0) {
-    await prisma.thanhVien.deleteMany({ where: { maThanhVien: { in: createdIds } } });
-  }
-  if (server) {
-    await new Promise<void>((resolve) => server!.close(() => resolve()));
-  }
-  await prisma.$disconnect();
+  await ctx.close();
 });
 
 test('POST /api/trees/CGP01/members creates child with QĐ1 doi and inferred mother', async () => {
-  const res = await fetch(`${baseUrl}/api/trees/CGP01/members`, {
+  const res = await apiFetch(`${baseUrl}/api/trees/CGP01/members`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -62,7 +66,7 @@ test('POST /api/trees/CGP01/members creates child with QĐ1 doi and inferred mot
 });
 
 test('POST /api/trees/CGP01/members returns 400 on invalid catalog and future birth date', async () => {
-  const badCatalogRes = await fetch(`${baseUrl}/api/trees/CGP01/members`, {
+  const badCatalogRes = await apiFetch(`${baseUrl}/api/trees/CGP01/members`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -80,7 +84,7 @@ test('POST /api/trees/CGP01/members returns 400 on invalid catalog and future bi
   const badCatalogBody = (await badCatalogRes.json()) as { ok: boolean };
   assert.equal(badCatalogBody.ok, false);
 
-  const futureRes = await fetch(`${baseUrl}/api/trees/CGP01/members`, {
+  const futureRes = await apiFetch(`${baseUrl}/api/trees/CGP01/members`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -98,7 +102,7 @@ test('POST /api/trees/CGP01/members returns 400 on invalid catalog and future bi
 });
 
 test('POST /api/trees/NO_TREE/members returns 404', async () => {
-  const res = await fetch(`${baseUrl}/api/trees/NO_TREE/members`, {
+  const res = await apiFetch(`${baseUrl}/api/trees/NO_TREE/members`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -115,7 +119,7 @@ test('POST /api/trees/NO_TREE/members returns 404', async () => {
 
 test('PUT and DELETE /api/members/:id update, guard references, and delete leaf member', async () => {
   // Create a temporary leaf member
-  const createRes = await fetch(`${baseUrl}/api/trees/CGP01/members`, {
+  const createRes = await apiFetch(`${baseUrl}/api/trees/CGP01/members`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -135,7 +139,7 @@ test('PUT and DELETE /api/members/:id update, guard references, and delete leaf 
   createdIds.push(memberId);
 
   // Update leaf member
-  const putRes = await fetch(`${baseUrl}/api/members/${memberId}`, {
+  const putRes = await apiFetch(`${baseUrl}/api/members/${memberId}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -154,22 +158,22 @@ test('PUT and DELETE /api/members/:id update, guard references, and delete leaf 
   assert.equal(updated.data.doi, 4);
 
   // Deleting TV001 (has children & events) must return 409
-  const conflictRes = await fetch(`${baseUrl}/api/members/TV001`, { method: 'DELETE' });
+  const conflictRes = await apiFetch(`${baseUrl}/api/members/TV001`, { method: 'DELETE' });
   assert.equal(conflictRes.status, 409);
 
   // Deleting leaf member succeeds
-  const delRes = await fetch(`${baseUrl}/api/members/${memberId}`, { method: 'DELETE' });
+  const delRes = await apiFetch(`${baseUrl}/api/members/${memberId}`, { method: 'DELETE' });
   assert.equal(delRes.status, 200);
   const idx = createdIds.indexOf(memberId);
   if (idx >= 0) createdIds.splice(idx, 1);
 
   // Deleting again returns 404
-  const notFoundRes = await fetch(`${baseUrl}/api/members/${memberId}`, { method: 'DELETE' });
+  const notFoundRes = await apiFetch(`${baseUrl}/api/members/${memberId}`, { method: 'DELETE' });
   assert.equal(notFoundRes.status, 404);
 });
 
 test('GET graph is tree-scoped and exposes valid links and stats', async () => {
-  const res = await fetch(`${baseUrl}/api/trees/CGP01/graph`);
+  const res = await apiFetch(`${baseUrl}/api/trees/CGP01/graph`);
   assert.equal(res.status, 200);
   const body = await res.json() as { ok: boolean; data: { members: { maThanhVien: string; maCayGiaPha: string }[]; links: { source: string; target: string; type: string }[]; stats: { total: number } } };
   assert.equal(body.ok, true);
@@ -183,13 +187,13 @@ test('GET graph is tree-scoped and exposes valid links and stats', async () => {
 });
 
 test('GET graph rejects an unknown tree', async () => {
-  const res = await fetch(`${baseUrl}/api/trees/NO_TREE/graph`);
+  const res = await apiFetch(`${baseUrl}/api/trees/NO_TREE/graph`);
   assert.equal(res.status, 404);
 });
 
 test('GET graph stays isolated across trees and reflects POST/PUT/DELETE mutations', async () => {
   // Confirm CGP02 does not include CGP01 members
-  const cgp02Res = await fetch(`${baseUrl}/api/trees/CGP02/graph`);
+  const cgp02Res = await apiFetch(`${baseUrl}/api/trees/CGP02/graph`);
   assert.equal(cgp02Res.status, 200);
   const cgp02Body = (await cgp02Res.json()) as {
     ok: boolean;
@@ -199,7 +203,7 @@ test('GET graph stays isolated across trees and reflects POST/PUT/DELETE mutatio
   assert.ok(!cgp02Body.data.members.some((m) => m.maThanhVien === 'TV001'));
 
   // Create -> verify in graph -> update -> verify -> delete -> verify removed
-  const createRes = await fetch(`${baseUrl}/api/trees/CGP02/members`, {
+  const createRes = await apiFetch(`${baseUrl}/api/trees/CGP02/members`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -218,7 +222,7 @@ test('GET graph stays isolated across trees and reflects POST/PUT/DELETE mutatio
   const memberId = created.data.maThanhVien;
   createdIds.push(memberId);
 
-  const afterCreateRes = await fetch(`${baseUrl}/api/trees/CGP02/graph`);
+  const afterCreateRes = await apiFetch(`${baseUrl}/api/trees/CGP02/graph`);
   const afterCreate = (await afterCreateRes.json()) as {
     data: {
       members: { maThanhVien: string; hoTen: string }[];
@@ -235,14 +239,14 @@ test('GET graph stays isolated across trees and reflects POST/PUT/DELETE mutatio
   );
 
   // Update member name and verify reflected in graph
-  const putRes = await fetch(`${baseUrl}/api/members/${memberId}`, {
+  const putRes = await apiFetch(`${baseUrl}/api/members/${memberId}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ hoTen: 'Trần Graph Updated' }),
   });
   assert.equal(putRes.status, 200);
 
-  const afterPutRes = await fetch(`${baseUrl}/api/trees/CGP02/graph`);
+  const afterPutRes = await apiFetch(`${baseUrl}/api/trees/CGP02/graph`);
   const afterPut = (await afterPutRes.json()) as {
     data: { members: { maThanhVien: string; hoTen: string }[] };
   };
@@ -252,12 +256,12 @@ test('GET graph stays isolated across trees and reflects POST/PUT/DELETE mutatio
   );
 
   // Delete member and verify removed from graph & links
-  const delRes = await fetch(`${baseUrl}/api/members/${memberId}`, { method: 'DELETE' });
+  const delRes = await apiFetch(`${baseUrl}/api/members/${memberId}`, { method: 'DELETE' });
   assert.equal(delRes.status, 200);
   const idx = createdIds.indexOf(memberId);
   if (idx >= 0) createdIds.splice(idx, 1);
 
-  const afterDelRes = await fetch(`${baseUrl}/api/trees/CGP02/graph`);
+  const afterDelRes = await apiFetch(`${baseUrl}/api/trees/CGP02/graph`);
   const afterDel = (await afterDelRes.json()) as {
     data: {
       members: { maThanhVien: string }[];
@@ -368,7 +372,7 @@ test('GET /api/trees/:treeId/graph loads >200 nodes end-to-end from SQLite under
 
   await withDisposablePerfTree({ treeId, totalNodes, idPrefix }, async () => {
     const start = performance.now();
-    const res = await fetch(`${baseUrl}/api/trees/${treeId}/graph`);
+    const res = await apiFetch(`${baseUrl}/api/trees/${treeId}/graph`);
     const body = (await res.json()) as {
       ok: boolean;
       data: {
@@ -471,7 +475,7 @@ test('death route validates and atomically records an anniversary', async (t) =>
   await prisma.thanhVien.create({ data: { maThanhVien: id, maCayGiaPha: 'CGP01', hoTen: 'Death Test', gioiTinh: 'Nam', ngayGioSinh: '1980-01-01T00:00', ngayPhatSinh: '1980-01-01', maQueQuan: 'QQ01', maNgheNghiep: 'NN01', diaChi: '', doi: 1, trangThai: 'Còn sống' } });
   t.after(async () => { await prisma.suKien.deleteMany({ where: { maNhanVatChinh: id } }); await prisma.ketThuc.deleteMany({ where: { maThanhVien: id } }); await prisma.thanhVien.delete({ where: { maThanhVien: id } }); });
   const payload = { maThanhVien: id, ngayGioMat: '2024-02-10T08:00', maNguyenNhan: 'NNM01', maDiaDiem: 'DD01', maNguoiChuTri: 'TV001', diaDiemCung: 'Nhà thờ' };
-  const post = (tree: string, data: object) => fetch(`${baseUrl}/api/trees/${tree}/deaths`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  const post = (tree: string, data: object) => apiFetch(`${baseUrl}/api/trees/${tree}/deaths`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
   assert.equal((await post('CGP02', payload)).status, 404);
   assert.equal((await post('CGP01', { ...payload, ngayGioMat: '1970-01-01T00:00' })).status, 400);
   assert.equal((await post('CGP01', { ...payload, ngayGioMat: '2999-01-01T00:00' })).status, 400);
@@ -495,13 +499,13 @@ test('death route validates and atomically records an anniversary', async (t) =>
   assert.equal(events[0].loaiSuKien, 'Giỗ');
   assert.equal(events[0].ngayAmLich, 1);
   assert.equal(events[0].thangAmLich, 1);
-  const list = await fetch(`${baseUrl}/api/trees/CGP01/deaths`).then((res) => res.json());
+  const list = await apiFetch(`${baseUrl}/api/trees/CGP01/deaths`).then((res) => res.json());
   assert.ok(list.data.some((row: { maThanhVien: string; suKien: unknown[] }) => row.maThanhVien === id && row.suKien.length === 1));
-  const other = await fetch(`${baseUrl}/api/trees/CGP02/deaths`).then((res) => res.json());
+  const other = await apiFetch(`${baseUrl}/api/trees/CGP02/deaths`).then((res) => res.json());
   assert.equal(other.data.some((row: { maThanhVien: string }) => row.maThanhVien === id), false);
-  assert.equal((await fetch(`${baseUrl}/api/trees/NOT_FOUND/deaths`)).status, 404);
+  assert.equal((await apiFetch(`${baseUrl}/api/trees/NOT_FOUND/deaths`)).status, 404);
   assert.equal((await post('CGP01', payload)).status, 409);
-  const catalogsResponse = await fetch(`${baseUrl}/api/settings/death-catalogs`);
+  const catalogsResponse = await apiFetch(`${baseUrl}/api/settings/death-catalogs`);
   assert.equal(catalogsResponse.status, 200);
   const catalogs = await catalogsResponse.json();
   assert.deepEqual(catalogs.data.nguyenNhanMat, await prisma.nguyenNhanMat.findMany({ orderBy: { tenNguyenNhan: 'asc' } }));
@@ -517,7 +521,7 @@ test('achievement CRUD enforces tree, type and birth date', async (t) => {
   assert.ok(types.length > 0);
   const payload = { maThanhVien: id, maLoaiThanhTich: types[0].maLoaiThanhTich, ngayPhatSinh: '2000-01-01', noiDungThanhTich: 'Test' };
   const endpoint = (treeKey: string, suffix = '') => baseUrl + '/api/trees/' + treeKey + '/achievements' + suffix;
-  const send = (treeKey: string, verb: string, bodyData: object, suffix = '') => fetch(endpoint(treeKey, suffix), { method: verb, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bodyData) });
+  const send = (treeKey: string, verb: string, bodyData: object, suffix = '') => apiFetch(endpoint(treeKey, suffix), { method: verb, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bodyData) });
   assert.equal((await send('CGP02', 'POST', payload)).status, 404);
   assert.equal((await send('CGP01', 'POST', { ...payload, maLoaiThanhTich: 'missing' })).status, 400);
   assert.equal((await send('CGP01', 'POST', { ...payload, ngayPhatSinh: '1979-12-31' })).status, 400);
@@ -528,21 +532,67 @@ test('achievement CRUD enforces tree, type and birth date', async (t) => {
   const created = await createdResponse.json();
   assert.equal(created.data.loaiThanhTich.dinhMucKhenThuong, types[0].dinhMucKhenThuong);
   const recordId = created.data.maGhiNhan;
-  const list = await fetch(endpoint('CGP01')).then((response) => response.json());
+  const list = await apiFetch(endpoint('CGP01')).then((response) => response.json());
   assert.ok(list.data.some((row: { maGhiNhan: string }) => row.maGhiNhan === recordId));
-  const other = await fetch(endpoint('CGP02')).then((response) => response.json());
+  const other = await apiFetch(endpoint('CGP02')).then((response) => response.json());
   assert.equal(other.data.some((row: { maGhiNhan: string }) => row.maGhiNhan === recordId), false);
-  assert.equal((await fetch(endpoint('NOT_FOUND'))).status, 404);
+  assert.equal((await apiFetch(endpoint('NOT_FOUND'))).status, 404);
   assert.equal((await send('CGP02', 'PUT', payload, '/' + recordId)).status, 404);
   assert.equal((await send('CGP01', 'PUT', { ...payload, ngayPhatSinh: '1979-12-31' }, '/' + recordId)).status, 400);
   const updatedResponse = await send('CGP01', 'PUT', { ...payload, noiDungThanhTich: 'Updated' }, '/' + recordId);
   assert.equal(updatedResponse.status, 200);
   assert.equal((await updatedResponse.json()).data.noiDungThanhTich, 'Updated');
-  assert.equal((await fetch(endpoint('CGP02', '/' + recordId), { method: 'DELETE' })).status, 404);
-  assert.equal((await fetch(endpoint('CGP01', '/' + recordId), { method: 'DELETE' })).status, 200);
-  assert.equal((await fetch(endpoint('CGP01', '/' + recordId), { method: 'DELETE' })).status, 404);
+  assert.equal((await apiFetch(endpoint('CGP02', '/' + recordId), { method: 'DELETE' })).status, 404);
+  assert.equal((await apiFetch(endpoint('CGP01', '/' + recordId), { method: 'DELETE' })).status, 200);
+  assert.equal((await apiFetch(endpoint('CGP01', '/' + recordId), { method: 'DELETE' })).status, 404);
   assert.equal(await prisma.ghiNhanThanhTich.count({ where: { maThanhVien: id } }), 0);
-  const catalog = await fetch(baseUrl + '/api/settings/achievement-types').then((response) => response.json());
+  const catalog = await apiFetch(baseUrl + '/api/settings/achievement-types').then((response) => response.json());
   assert.deepEqual(catalog.data, await prisma.loaiThanhTich.findMany({ orderBy: { tenLoaiThanhTich: 'asc' } }));
 
+});
+
+test('GET /api/trees/CGP01/members/all returns raw list and write routes enforce RBAC', async () => {
+  assert.equal((await apiFetch(`${baseUrl}/api/trees/CGP01/members/all`, undefined, null)).status, 401);
+  const rawRes = await apiFetch(`${baseUrl}/api/trees/CGP01/members/all`);
+  assert.equal(rawRes.status, 200);
+  const rawBody = (await rawRes.json()) as { ok: boolean; data: { maThanhVien: string }[] };
+  assert.equal(rawBody.ok, true);
+  assert.ok(Array.isArray(rawBody.data));
+  assert.equal(rawBody.data.length, await prisma.thanhVien.count({ where: { maCayGiaPha: 'CGP01' } }));
+
+  const memberPostRes = await apiFetch(
+    `${baseUrl}/api/trees/CGP01/members`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        hoTen: 'Bị Chặn',
+        gioiTinh: 'Nam',
+        ngayGioSinh: '2015-05-10T08:30',
+        ngayPhatSinh: '2015-05-10',
+        maQueQuan: 'QQ01',
+        maNgheNghiep: 'NN13',
+      }),
+    },
+    memberToken
+  );
+  assert.equal(memberPostRes.status, 403);
+
+  const deathPostRes = await apiFetch(
+    `${baseUrl}/api/trees/CGP01/deaths`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        maThanhVien: 'TV015',
+        ngayGioMat: '2024-02-10T08:00',
+        maNguyenNhan: 'NNM01',
+        maDiaDiem: 'DD01',
+        maNguoiChuTri: 'TV001',
+        diaDiemCung: 'Nhà thờ',
+      }),
+    },
+    memberToken
+  );
+  assert.equal(deathPostRes.status, 403);
 });

@@ -1,8 +1,4 @@
-/**
- * API client tạm cho tra cứu thành viên (MH05).
- * TODO (issue #4): chuyển sang API client chung của dự án khi có.
- */
-const API_BASE = '/api';
+import { apiClient } from '../services/apiClient';
 
 export type SortField = 'doi' | 'ngaySinh' | 'hoTen' | 'maThanhVien';
 
@@ -45,12 +41,6 @@ export interface MemberSearchData {
   totalInTree: number;
 }
 
-interface ActionResult<T> {
-  ok: boolean;
-  message: string;
-  data?: T;
-}
-
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -69,26 +59,19 @@ export async function searchMembers(
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== '') qs.set(key, String(value));
   }
-  const url = `${API_BASE}/trees/${encodeURIComponent(treeId)}/members?${qs.toString()}`;
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const res = await apiClient.get<MemberSearchData>(
+    `/trees/${encodeURIComponent(treeId)}/members${suffix}`,
+    { signal, silent: true }
+  );
 
-  let res: Response;
-  try {
-    res = await fetch(url, { signal });
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') throw err;
-    throw new ApiError('Không kết nối được máy chủ API. Hãy kiểm tra backend (cổng 4000) đã chạy chưa.', 0);
+  if (res.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
   }
-
-  let body: ActionResult<MemberSearchData> | null = null;
-  try {
-    body = (await res.json()) as ActionResult<MemberSearchData>;
-  } catch {
-    body = null;
+  if (!res.ok || !res.data) {
+    throw new ApiError(res.message || `Lỗi máy chủ (${res.status})`, res.status);
   }
-  if (!res.ok || !body?.ok || !body.data) {
-    throw new ApiError(body?.message ?? `Lỗi máy chủ (${res.status})`, res.status);
-  }
-  return body.data;
+  return res.data;
 }
 
 /** Lấy toàn bộ kết quả theo bộ lọc (dùng cho In và Xuất CSV, không phân trang). */

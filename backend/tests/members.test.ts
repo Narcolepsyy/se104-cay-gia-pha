@@ -1,29 +1,25 @@
 import assert from 'node:assert/strict';
-import type { AddressInfo } from 'node:net';
 import test, { after, before } from 'node:test';
-import { createApp } from '../src/app.js';
-import { prisma } from '../src/db/prisma.js';
+import {
+  createIsolatedTestServer,
+  loginForToken,
+  type TestServerContext,
+} from './helpers/testDb.js';
 
 // Các số liệu dưới đây dựa trên dữ liệu seed hiện tại (CGP01: 18 thành viên, CGP02: 5).
 // Nếu sửa prisma/seed.ts thì cập nhật lại cho khớp.
 
-let baseUrl = '';
-let server: ReturnType<ReturnType<typeof createApp>['listen']>;
+let ctx: TestServerContext;
+let adminToken = '';
 
 before(async () => {
-  const app = createApp();
-  await new Promise<void>((resolve) => {
-    server = app.listen(0, () => {
-      const addr = server.address() as AddressInfo;
-      baseUrl = `http://127.0.0.1:${addr.port}`;
-      resolve();
-    });
-  });
+  ctx = await createIsolatedTestServer('member-search');
+  adminToken = (await loginForToken(ctx.baseUrl, 'admin', '123456')).token;
+  assert.ok(adminToken, 'Expected admin token');
 });
 
 after(async () => {
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  await prisma.$disconnect();
+  await ctx.close();
 });
 
 interface Item {
@@ -49,10 +45,18 @@ interface Body {
   };
 }
 
-async function get(path: string): Promise<{ status: number; body: Body }> {
-  const res = await fetch(`${baseUrl}/api${path}`);
+async function get(path: string, token: string | null = adminToken): Promise<{ status: number; body: Body }> {
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${ctx.baseUrl}/api${path}`, { headers });
   return { status: res.status, body: (await res.json()) as Body };
 }
+
+test('không có token trả 401', async () => {
+  const res = await get('/trees/CGP01/members', null);
+  assert.equal(res.status, 401);
+  assert.equal(res.body.ok, false);
+});
 
 const ids = (items: Item[]) => items.map((i) => i.maThanhVien);
 

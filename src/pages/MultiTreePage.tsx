@@ -16,9 +16,15 @@ import {
 } from '../components/ui/Primitives';
 import { AncestralHallIcon } from '../components/ui/ArchivalIcons';
 import { BrassCorner } from '../components/ui/HeritageArt';
+import {
+  createTreeApi,
+  deleteTreeApi,
+  exportTreeApi,
+  updateTreeApi,
+} from '../services/treeApi';
 
 export const MultiTreePage: React.FC = () => {
-  const { db, activeTreeId, setActiveTreeId, navigate, isAdmin, saveTree, deleteTree, exportTreeJson, theme } = useGenealogy();
+  const { db, activeTreeId, setActiveTreeId, navigate, isAdmin, refreshDatabase, theme } = useGenealogy();
   const isLight = theme === 'light';
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -27,6 +33,7 @@ export const MultiTreePage: React.FC = () => {
   const [loaiCay, setLoaiCay] = useState<LoaiCayType>('Họ Nội');
   const [loiBat, setLoiBat] = useState('');
   const [modalError, setModalError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
@@ -49,13 +56,33 @@ export const MultiTreePage: React.FC = () => {
     setModalOpen(true);
   };
 
-  const handleDelete = (tree: CayGiaPha) => {
-    const res = deleteTree(tree.maCayGiaPha);
-    setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
+  const handleDelete = async (tree: CayGiaPha) => {
+    let res = await deleteTreeApi(tree.maCayGiaPha, false, { silent: true });
+    if (
+      !res.ok &&
+      res.status === 409 &&
+      (res.message.includes('?force=true') || res.message.includes('thành viên')) &&
+      !res.message.includes('duy nhất')
+    ) {
+      res = await deleteTreeApi(tree.maCayGiaPha, true);
+    }
+    if (!res.ok) {
+      setFeedback({ type: 'error', message: res.message });
+      return;
+    }
+    setFeedback({ type: 'success', message: res.message });
+    await refreshDatabase();
   };
 
-  const handleExport = (tree: CayGiaPha) => {
-    const blob = new Blob([exportTreeJson(tree.maCayGiaPha)], { type: 'application/json;charset=utf-8' });
+  const handleExport = async (tree: CayGiaPha) => {
+    const res = await exportTreeApi(tree.maCayGiaPha);
+    if (!res.ok || !res.data) {
+      setFeedback({ type: 'error', message: res.message });
+      return;
+    }
+    const blob = new Blob([JSON.stringify(res.data, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -65,20 +92,30 @@ export const MultiTreePage: React.FC = () => {
     setFeedback({ type: 'success', message: `Đã xuất tệp sao lưu của "${tree.tenCayGiaPha}".` });
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = saveTree({
-      maCayGiaPha: editId,
-      tenCayGiaPha: tenCay,
-      loaiCay,
-      moTaLoiBat: loiBat,
-    });
-    if (!res.ok) {
-      setModalError(res.message);
-      return;
+    if (submitting) return;
+    setSubmitting(true);
+    setModalError(null);
+    try {
+      const payload = {
+        tenCayGiaPha: tenCay,
+        loaiCay,
+        moTaLoiBat: loiBat,
+      };
+      const res = editId
+        ? await updateTreeApi(editId, payload)
+        : await createTreeApi(payload);
+      if (!res.ok) {
+        setModalError(res.message);
+        return;
+      }
+      setModalOpen(false);
+      setFeedback({ type: 'success', message: res.message });
+      await refreshDatabase();
+    } finally {
+      setSubmitting(false);
     }
-    setModalOpen(false);
-    setFeedback({ type: 'success', message: res.message });
   };
 
   return (
@@ -328,11 +365,15 @@ export const MultiTreePage: React.FC = () => {
           </div>
 
           <div className="flex justify-end gap-2 border-t border-[#C9A45C]/20 pt-4">
-            <SecondaryButton type="button" onClick={() => setModalOpen(false)}>
+            <SecondaryButton type="button" disabled={submitting} onClick={() => setModalOpen(false)}>
               Hủy
             </SecondaryButton>
-            <PrimaryButton type="submit" icon={<Save className="h-4 w-4" />}>
-              {editId ? 'Lưu thay đổi' : 'Khởi tạo cây gia phả'}
+            <PrimaryButton type="submit" disabled={submitting} icon={<Save className="h-4 w-4" />}>
+              {submitting
+                ? 'Đang lưu...'
+                : editId
+                  ? 'Lưu thay đổi'
+                  : 'Khởi tạo cây gia phả'}
             </PrimaryButton>
           </div>
         </form>
