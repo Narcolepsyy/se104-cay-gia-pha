@@ -9,6 +9,7 @@ import { bootstrapRouter } from './routes/bootstrap.routes.js';
 import { eventsRouter } from './routes/events.routes.js';
 import { healthRouter } from './routes/health.routes.js';
 import { kinshipRouter } from './routes/kinship.routes.js';
+import { membersRouter } from './routes/members.routes.js';
 import { sendOk } from './utils/response.js';
 
 export function createApp() {
@@ -39,6 +40,7 @@ export function createApp() {
         auth: 'POST /api/auth/login | POST /api/auth/guest | GET /api/auth/me | POST /api/auth/refresh | PUT /api/auth/change-password',
         accounts: 'GET|POST /api/accounts | GET|PUT|DELETE /api/accounts/:username | PATCH /api/accounts/:username/status',
         roles: 'GET|POST /api/roles | GET|PUT /api/roles/:id/permissions',
+        members: 'GET /api/trees/:treeId/members',
         events: 'GET|POST /api/trees/:treeId/events | PUT|DELETE /api/trees/:treeId/events/:eventId',
         eventsUpcoming: 'GET /api/trees/:treeId/events/upcoming | POST /api/trees/:treeId/events/scan-longevity',
         kinshipResolve: 'POST /api/trees/:treeId/kinship/resolve | GET /api/kinship/rules',
@@ -53,6 +55,7 @@ export function createApp() {
   app.use('/api', healthRouter);
   app.use('/api', authRouter);
   app.use('/api', bootstrapRouter);
+  app.use('/api', membersRouter);
   app.use('/api', eventsRouter);
   app.use('/api', kinshipRouter);
 
