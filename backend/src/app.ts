@@ -11,6 +11,7 @@ import { healthRouter } from './routes/health.routes.js';
 import { kinshipRouter } from './routes/kinship.routes.js';
 import { membersRouter } from './routes/members.routes.js';
 import { sendOk } from './utils/response.js';
+import { treesRouter } from './routes/trees.routes.js';
 
 export function createApp() {
   const app = express();
@@ -55,6 +56,7 @@ export function createApp() {
   app.use('/api', healthRouter);
   app.use('/api', authRouter);
   app.use('/api', bootstrapRouter);
+  app.use('/api/trees', treesRouter);
   app.use('/api', membersRouter);
   app.use('/api', eventsRouter);
   app.use('/api', kinshipRouter);
