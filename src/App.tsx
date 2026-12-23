@@ -14,10 +14,34 @@ import { ClanFundPage } from './pages/ClanFundPage';
 import { KinshipLookupPage } from './pages/KinshipLookupPage';
 import { MultiTreePage } from './pages/MultiTreePage';
 import { AccountsRbacPage } from './pages/AccountsRbacPage';
-import { FeedbackBanner } from './components/ui/Primitives';
+import { FeedbackBanner, HeritageSeal } from './components/ui/Primitives';
+import { ToastContainer } from './components/ui/ToastContainer';
 
 const AppWorkspace: React.FC = () => {
-  const { currentUser, activeScreen, canAccess } = useGenealogy();
+  const { currentUser, authLoading, activeScreen, canAccess, theme } = useGenealogy();
+
+  if (authLoading && !currentUser) {
+    const isLight = theme === 'light';
+    return (
+      <div
+        className={`flex min-h-screen flex-col items-center justify-center gap-4 px-4 ${
+          isLight ? 'bg-[#F4EEE1] text-[#1B1714]' : 'bg-[#121415] text-[#F5EFE2]'
+        }`}
+      >
+        <HeritageSeal labelTop="GIA" labelBottom="PHẢ" size="md" solid />
+        <div className="font-heritage text-base font-bold tracking-wide">
+          Đang khôi phục phiên làm việc...
+        </div>
+        <div
+          className={`font-mono text-[11px] uppercase tracking-[0.14em] ${
+            isLight ? 'text-[#7A6C5C]' : 'text-[#A89B87]'
+          }`}
+        >
+          Đồng bộ dữ liệu từ máy chủ CSDL
+        </div>
+      </div>
+    );
+  }
 
   if (!currentUser) {
     return <LoginPage />;
@@ -69,6 +93,7 @@ const AppWorkspace: React.FC = () => {
 export const App: React.FC = () => (
   <GenealogyProvider>
     <AppWorkspace />
+    <ToastContainer />
   </GenealogyProvider>
 );
 

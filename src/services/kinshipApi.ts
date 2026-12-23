@@ -1,5 +1,5 @@
 import type { KinshipResult } from '../utils/kinship';
-import { apiRequest } from './http';
+import { apiRequest } from './apiClient';
 
 export function resolveKinshipApi(
   treeId: string,

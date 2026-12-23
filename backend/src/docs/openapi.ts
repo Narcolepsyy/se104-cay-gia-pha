@@ -64,6 +64,38 @@ export const openApiSpec = {
         },
       },
     },
+    '/auth/refresh': {
+      post: {
+        summary: 'Làm mới JWT phiên đăng nhập và đồng bộ quyền động',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Cấp lại JWT mới kèm thông tin tài khoản & quyền' },
+          '401': { description: 'Token hết hạn hoặc không hợp lệ' },
+          '403': { description: 'Tài khoản bị khóa' },
+        },
+      },
+    },
+    '/bootstrap': {
+      get: {
+        summary: 'Tải toàn bộ dữ liệu 23 bảng đã ẩn matKhauHash để khởi tạo trạng thái Frontend',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Snapshot CSDL 23 bảng dạng GenealogyDatabase' },
+          '401': { description: 'Chưa xác thực' },
+        },
+      },
+    },
+    '/backup/export': {
+      get: {
+        summary: 'Xuất bản sao lưu JSON toàn vẹn 23 bảng từ CSDL (RBAC: tai-khoan)',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Dữ liệu sao lưu gồm exportedAt, schemaVersion, database' },
+          '401': { description: 'Chưa xác thực' },
+          '403': { description: 'Không đủ quyền' },
+        },
+      },
+    },
     '/auth/change-password': {
       put: {
         summary: 'Đổi mật khẩu tài khoản đang đăng nhập',

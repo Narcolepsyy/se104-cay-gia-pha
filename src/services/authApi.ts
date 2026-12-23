@@ -6,7 +6,7 @@ import type {
   TaiKhoan,
   TrangThaiTaiKhoan,
 } from '../types/models';
-import { apiRequest } from './http';
+import { apiClient, apiRequest } from './apiClient';
 
 export interface ApiAccount extends Omit<TaiKhoan, 'matKhauHash'> {
   matKhauHash?: string;
@@ -46,20 +46,29 @@ export interface RolesMatrixPayload {
 }
 
 export function loginApi(tenDangNhap: string, matKhau: string) {
-  return apiRequest<AuthSessionPayload>('/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ tenDangNhap, matKhau }),
-  });
+  return apiClient.post<AuthSessionPayload>(
+    '/auth/login',
+    { tenDangNhap, matKhau },
+    { silent: true, skipAuthRefresh: true }
+  );
 }
 
 export function loginGuestApi() {
-  return apiRequest<AuthSessionPayload>('/auth/guest', {
-    method: 'POST',
+  return apiClient.post<AuthSessionPayload>('/auth/guest', undefined, {
+    silent: true,
+    skipAuthRefresh: true,
   });
 }
 
 export function getMeApi() {
-  return apiRequest<MePayload>('/auth/me');
+  return apiClient.get<MePayload>('/auth/me', { silent: true });
+}
+
+export function refreshTokenApi() {
+  return apiClient.post<AuthSessionPayload>('/auth/refresh', undefined, {
+    silent: true,
+    skipAuthRefresh: true,
+  });
 }
 
 export function changePasswordApi(matKhauCu: string, matKhauMoi: string) {

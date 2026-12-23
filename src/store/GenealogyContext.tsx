@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { createSeedDatabase } from '../data/seedData';
 import type {
   ActionResult,
@@ -37,7 +37,8 @@ import {
   getAuthToken,
   registerUnauthorizedHandler,
   setAuthToken,
-} from '../services/http';
+} from '../services/apiClient';
+import { fetchBootstrapApi } from '../services/bootstrapApi';
 
 const STORAGE_KEY = 'giaphaviet_db_v2';
 const THEME_STORAGE_KEY = 'giaphaviet_theme_v2';
@@ -57,6 +58,9 @@ export type CatalogKey =
 
 interface GenealogyContextValue {
   db: GenealogyDatabase;
+  dbLoading: boolean;
+  dbError: string | null;
+  refreshDatabase: () => Promise<void>;
   currentUser: TaiKhoan | null;
   authLoading: boolean;
   authPermissions: ScreenId[] | null;
@@ -235,6 +239,8 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
     return null;
   });
+  const [dbLoading, setDbLoading] = useState<boolean>(false);
+  const [dbError, setDbError] = useState<string | null>(null);
   const [activeTreeId, setActiveTreeId] = useState<string>('CGP01');
   const [activeScreen, setActiveScreen] = useState<ScreenId>('dashboard');
   const [prefill, setPrefill] = useState<QuickLinkPrefill | null>(null);
@@ -260,7 +266,11 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      const sanitized: GenealogyDatabase = {
+        ...db,
+        taiKhoan: db.taiKhoan.map((t) => ({ ...t, matKhauHash: '' })),
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitized));
     } catch {
       // ignore quota errors
     }
@@ -314,11 +324,37 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const resolvedTreeId = activeTree?.maCayGiaPha ?? activeTreeId;
 
+  const refreshDatabase = useCallback(async () => {
+    if (!getAuthToken()) return;
+    setDbLoading(true);
+    setDbError(null);
+    const res = await fetchBootstrapApi();
+    if (res.aborted) {
+      setDbLoading(false);
+      return;
+    }
+    if (res.ok && res.data?.database) {
+      const nextDb = res.data.database;
+      setDb(nextDb);
+      setActiveTreeId((prev) =>
+        nextDb.cayGiaPha.some((c) => c.maCayGiaPha === prev)
+          ? prev
+          : (nextDb.cayGiaPha[0]?.maCayGiaPha ?? prev)
+      );
+      setDbError(null);
+    } else {
+      setDbError(res.message);
+    }
+    setDbLoading(false);
+  }, []);
+
   const logout = () => {
     clearAuthToken();
     setCurrentUser(null);
     setAuthPermissions(null);
     setAuthLoading(false);
+    setDbLoading(false);
+    setDbError(null);
     try {
       sessionStorage.removeItem('qlcgp_session_user');
       sessionStorage.removeItem('qlcgp_session_perms');
@@ -384,6 +420,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             })),
           ],
         }));
+        void refreshDatabase();
       } else if (res.status === 401 || res.status === 403) {
         logout();
       }
@@ -392,7 +429,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshDatabase]);
 
   const canAccess = (screen: ScreenId): boolean => {
     if (!currentUser) return false;
@@ -443,6 +480,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ],
     }));
     setActiveScreen(permissions.includes('dashboard') ? 'dashboard' : (permissions[0] ?? 'dashboard'));
+    void refreshDatabase();
     return safeUser;
   };
 
@@ -1192,6 +1230,9 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const value: GenealogyContextValue = {
     db,
+    dbLoading,
+    dbError,
+    refreshDatabase,
     currentUser,
     authLoading,
     authPermissions,
