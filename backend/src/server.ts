@@ -4,8 +4,8 @@ import { prisma } from './db/prisma.js';
 
 const app = createApp();
 
-const server = app.listen(env.port, () => {
-  console.log(`Gia Phả Việt Backend running at http://localhost:${env.port}/api`);
+const server = app.listen(env.port, '0.0.0.0', () => {
+  console.log(`Gia Phả Việt Backend running at http://0.0.0.0:${env.port}/api`);
 });
 
 async function shutdown(signal: string) {

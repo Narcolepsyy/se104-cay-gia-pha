@@ -72,6 +72,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     canAccess,
     logout,
     changePassword,
+    dbLoading,
+    dbError,
+    refreshDatabase,
     largeText,
     setLargeText,
     theme,
@@ -495,6 +498,44 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </div>
           </div>
         </header>
+
+        {/* Live DB Sync Indicator & Error Banner */}
+        {dbLoading && (
+          <div
+            role="status"
+            className={`no-print flex items-center justify-center gap-2 border-b px-4 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] ${
+              isLight
+                ? 'border-[#C9B38B] bg-[#FFF8E8] text-[#7A5616]'
+                : 'border-[#C9A45C]/30 bg-[#1B160F] text-[#E8CF96]'
+            }`}
+          >
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#E5A93C]" />
+            <span>Đang đồng bộ dữ liệu gia phả từ CSDL...</span>
+          </div>
+        )}
+        {!dbLoading && dbError && (
+          <div
+            role="alert"
+            className={`no-print flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs sm:px-6 ${
+              isLight
+                ? 'border-[#DFB5B8] bg-[#FDF1F1] text-[#7D171C]'
+                : 'border-[#E05259]/45 bg-[#3D1416]/90 text-[#FFE8E9]'
+            }`}
+          >
+            <span className="min-w-0 flex-1">{dbError}</span>
+            <button
+              type="button"
+              onClick={() => void refreshDatabase()}
+              className={`shrink-0 rounded-[2px] border px-2.5 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] transition ${
+                isLight
+                  ? 'border-[#9B1F24] bg-[#FFFDF8] text-[#9B1F24] hover:bg-[#9B1F24] hover:text-white'
+                  : 'border-[#E5C682]/60 bg-[#1B1713] text-[#F5DC9F] hover:bg-[#9B1F24] hover:text-white'
+              }`}
+            >
+              Tải lại từ CSDL
+            </button>
+          </div>
+        )}
 
         {/* Main Workspace */}
         {isTreeScreen ? (

@@ -44,6 +44,15 @@ authRouter.get(
   })
 );
 
+authRouter.post(
+  '/auth/refresh',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const result = await authService.refreshSession(req.auth!.tenDangNhap);
+    sendOk(res, 'Làm mới phiên đăng nhập thành công.', result);
+  })
+);
+
 const handleChangePassword = asyncHandler(async (req, res) => {
   const body = changePasswordSchema.parse(req.body);
   const result = await authService.changePassword(

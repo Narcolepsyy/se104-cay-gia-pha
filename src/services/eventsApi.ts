@@ -1,5 +1,5 @@
 import type { LoaiSuKienType, MocTuoiMungTho, SuKien } from '../types/models';
-import { apiRequest } from './http';
+import { apiRequest } from './apiClient';
 
 export interface EventMemberBrief {
   maThanhVien: string;

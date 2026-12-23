@@ -5,6 +5,7 @@ import { env } from './config/env.js';
 import { openApiSpec } from './docs/openapi.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { authRouter } from './routes/auth.routes.js';
+import { bootstrapRouter } from './routes/bootstrap.routes.js';
 import { eventsRouter } from './routes/events.routes.js';
 import { healthRouter } from './routes/health.routes.js';
 import { kinshipRouter } from './routes/kinship.routes.js';
@@ -13,8 +14,18 @@ import { sendOk } from './utils/response.js';
 export function createApp() {
   const app = express();
 
+  const allowedOrigins = env.corsOrigin
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   app.use(helmet());
-  app.use(cors({ origin: env.corsOrigin, credentials: true }));
+  app.use(
+    cors({
+      origin: allowedOrigins.length <= 1 ? (allowedOrigins[0] ?? true) : allowedOrigins,
+      credentials: true,
+    })
+  );
   app.use(express.json({ limit: '2mb' }));
 
   app.get('/api', (_req, res) => {
@@ -23,7 +34,9 @@ export function createApp() {
       endpoints: {
         health: 'GET /api/health',
         openapi: 'GET /api/openapi.json',
-        auth: 'POST /api/auth/login | POST /api/auth/guest | GET /api/auth/me | PUT /api/auth/change-password',
+        bootstrap: 'GET /api/bootstrap',
+        backup: 'GET /api/backup/export',
+        auth: 'POST /api/auth/login | POST /api/auth/guest | GET /api/auth/me | POST /api/auth/refresh | PUT /api/auth/change-password',
         accounts: 'GET|POST /api/accounts | GET|PUT|DELETE /api/accounts/:username | PATCH /api/accounts/:username/status',
         roles: 'GET|POST /api/roles | GET|PUT /api/roles/:id/permissions',
         events: 'GET|POST /api/trees/:treeId/events | PUT|DELETE /api/trees/:treeId/events/:eventId',
@@ -39,6 +52,7 @@ export function createApp() {
 
   app.use('/api', healthRouter);
   app.use('/api', authRouter);
+  app.use('/api', bootstrapRouter);
   app.use('/api', eventsRouter);
   app.use('/api', kinshipRouter);
 

@@ -35,8 +35,13 @@ import {
 import { LongevityMedallionIcon, MemorialLotusIcon } from '../components/ui/ArchivalIcons';
 
 export const EventsAnniversaryPage: React.FC = () => {
-  const { activeTreeId, treeMembers, soNgayNhacGio: fallbackReminderDays, isAdmin } =
-    useGenealogy();
+  const {
+    activeTreeId,
+    treeMembers,
+    soNgayNhacGio: fallbackReminderDays,
+    isAdmin,
+    refreshDatabase,
+  } = useGenealogy();
 
   const currentYear = new Date().getFullYear();
   const [filterYear, setFilterYear] = useState(currentYear);
@@ -135,7 +140,10 @@ export const EventsAnniversaryPage: React.FC = () => {
     try {
       const res = await scanLongevityEventsApi(activeTreeId, filterYear);
       setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-      if (res.ok) await fetchEventsData();
+      if (res.ok) {
+        await fetchEventsData();
+        void refreshDatabase();
+      }
     } finally {
       setSubmitting(false);
     }
@@ -161,6 +169,7 @@ export const EventsAnniversaryPage: React.FC = () => {
         setGhiChu('');
         setShowAddModal(false);
         await fetchEventsData();
+        void refreshDatabase();
       }
     } finally {
       setSubmitting(false);
@@ -181,6 +190,7 @@ export const EventsAnniversaryPage: React.FC = () => {
       if (res.ok) {
         setEditingEvent(null);
         await fetchEventsData();
+        void refreshDatabase();
       }
     } finally {
       setSubmitting(false);
@@ -190,7 +200,10 @@ export const EventsAnniversaryPage: React.FC = () => {
   const handleDeleteEvent = async (ev: ApiEventItem) => {
     const res = await deleteEventApi(activeTreeId, ev.maSuKien);
     setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-    if (res.ok) await fetchEventsData();
+    if (res.ok) {
+      await fetchEventsData();
+      void refreshDatabase();
+    }
   };
 
   const upcomingCount = upcomingData?.upcomingAnniversaries.length ?? 0;

@@ -24,6 +24,7 @@ import {
   type ApiAccount,
   type RoleWithPermissions,
 } from '../services/authApi';
+import { exportBackupApi } from '../services/bootstrapApi';
 import {
   FeedbackBanner,
   HeritageCard,
@@ -39,6 +40,7 @@ export const AccountsRbacPage: React.FC = () => {
   const {
     db,
     theme,
+    refreshDatabase,
     syncRolePermissions,
     exportBackupJson,
     importBackupJson,
@@ -147,6 +149,7 @@ export const AccountsRbacPage: React.FC = () => {
       setModalOpen(false);
       setFeedback({ type: 'success', message: res.message });
       await loadData();
+      void refreshDatabase();
     } finally {
       setSavingAccount(false);
     }
@@ -166,6 +169,7 @@ export const AccountsRbacPage: React.FC = () => {
       setAccounts((prev) =>
         prev.map((row) => (row.tenDangNhap === tk.tenDangNhap ? (res.data ?? { ...row, trangThai: nextStatus }) : row))
       );
+      void refreshDatabase();
     } finally {
       setUpdatingStatusUser(null);
     }
@@ -206,14 +210,17 @@ export const AccountsRbacPage: React.FC = () => {
         )
       );
       syncRolePermissions(role.maNhomQuyen, savedPermissions);
+      void refreshDatabase();
       setFeedback({ type: 'success', message: res.message });
     } finally {
       setUpdatingPermKey(null);
     }
   };
 
-  const handleDownloadBackup = () => {
-    const json = exportBackupJson();
+  const handleDownloadBackup = async () => {
+    const res = await exportBackupApi();
+    const json =
+      res.ok && res.data ? JSON.stringify(res.data, null, 2) : exportBackupJson();
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -223,7 +230,9 @@ export const AccountsRbacPage: React.FC = () => {
     URL.revokeObjectURL(url);
     setFeedback({
       type: 'success',
-      message: 'Đã xuất tệp sao lưu toàn vẹn dữ liệu gia phả về thiết bị.',
+      message: res.ok
+        ? 'Đã xuất tệp sao lưu toàn vẹn 23 bảng từ CSDL về thiết bị.'
+        : 'Không tải được bản sao lưu từ máy chủ; đã xuất bản sao lưu tạm trên trình duyệt.',
     });
   };
 

@@ -173,6 +173,32 @@ export async function getMe(tenDangNhap: string) {
   };
 }
 
+export async function refreshSession(tenDangNhap: string) {
+  const account = await fetchAccountWithPermissions(tenDangNhap);
+  if (!account) {
+    throw new AppError('Tài khoản không tồn tại.', 404);
+  }
+  if (account.trangThai !== 'Kích hoạt') {
+    throw new AppError('Tài khoản đang bị khóa hoặc không còn hoạt động.', 403);
+  }
+
+  const token = signAuthToken(account.tenDangNhap, account.maNhomQuyen);
+  const permissions = account.nhomNguoiDung.phanQuyen.map((p) => p.maChucNang);
+  const role = {
+    maNhomQuyen: account.nhomNguoiDung.maNhomQuyen,
+    tenNhomQuyen: account.nhomNguoiDung.tenNhomQuyen,
+    moTa: account.nhomNguoiDung.moTa,
+  };
+  const { phanQuyen: _pq, ...roleSummary } = account.nhomNguoiDung;
+
+  return {
+    token,
+    account: sanitizeAccount({ ...account, nhomNguoiDung: roleSummary }),
+    role,
+    permissions,
+  };
+}
+
 export async function changePassword(
   tenDangNhap: string,
   matKhauCu: string,
