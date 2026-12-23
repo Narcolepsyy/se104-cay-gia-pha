@@ -33,6 +33,113 @@ export const openApiSpec = {
         },
       },
     },
+    '/trees': {
+      get: {
+        tags: ['Trees (MH12)'],
+        summary: 'Danh sách cây gia phả kèm số thành viên, số đời',
+        responses: {
+          '200': { description: 'ActionResult chứa mảng cây gia phả' },
+        },
+      },
+      post: {
+        tags: ['Trees (MH12)'],
+        summary: 'Khởi tạo cây gia phả mới (BM10, QĐ10)',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/TreeInput' },
+            },
+          },
+        },
+        responses: {
+          '201': { description: 'Đã tạo cây' },
+          '400': { description: 'Dữ liệu không hợp lệ' },
+        },
+      },
+    },
+    '/trees/{treeId}': {
+      parameters: [
+        {
+          name: 'treeId',
+          in: 'path',
+          required: true,
+          schema: { type: 'string' },
+          description: 'ID của cây gia phả',
+        },
+      ],
+      get: {
+        tags: ['Trees (MH12)'],
+        summary: 'Xem chi tiết một cây gia phả',
+        responses: {
+          '200': { description: 'ActionResult chứa thông tin cây gia phả' },
+          '404': { description: 'Không tìm thấy cây gia phả' },
+        },
+      },
+      put: {
+        tags: ['Trees (MH12)'],
+        summary: 'Cập nhật thông tin cây gia phả',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/TreeInput' },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Đã cập nhật cây gia phả' },
+          '400': { description: 'Dữ liệu không hợp lệ' },
+          '404': { description: 'Không tìm thấy cây gia phả' },
+        },
+      },
+      delete: {
+        tags: ['Trees (MH12)'],
+        summary: 'Xóa cây gia phả',
+        responses: {
+          '200': { description: 'Đã xóa cây gia phả' },
+          '404': { description: 'Không tìm thấy cây gia phả' },
+        },
+      },
+    },
+    '/trees/{treeId}/summary': {
+      parameters: [
+        {
+          name: 'treeId',
+          in: 'path',
+          required: true,
+          schema: { type: 'string' },
+          description: 'ID của cây gia phả',
+        },
+      ],
+      get: {
+        tags: ['Trees (MH12)'],
+        summary: 'Thống kê tóm tắt của cây gia phả',
+        responses: {
+          '200': { description: 'ActionResult chứa dữ liệu thống kê tóm tắt' },
+          '404': { description: 'Không tìm thấy cây gia phả' },
+        },
+      },
+    },
+    '/trees/{treeId}/export': {
+      parameters: [
+        {
+          name: 'treeId',
+          in: 'path',
+          required: true,
+          schema: { type: 'string' },
+          description: 'ID của cây gia phả',
+        },
+      ],
+      get: {
+        tags: ['Trees (MH12)'],
+        summary: 'Xuất dữ liệu cây gia phả',
+        responses: {
+          '200': { description: 'Dữ liệu cây gia phả đã xuất' },
+          '404': { description: 'Không tìm thấy cây gia phả' },
+        },
+      },
+    },
   },
   components: {
     schemas: {
@@ -43,6 +150,15 @@ export const openApiSpec = {
           ok: { type: 'boolean' },
           message: { type: 'string' },
           data: {},
+        },
+      },
+      TreeInput: {
+        type: 'object',
+        required: ['tenCayGiaPha', 'loaiCay'],
+        properties: {
+          tenCayGiaPha: { type: 'string', maxLength: 120 },
+          loaiCay: { type: 'string', enum: ['Họ Nội', 'Họ Ngoại', 'Vợ/Chồng', 'Chi nhánh'] },
+          moTaLoiBat: { type: 'string', maxLength: 2000 },
         },
       },
     },
