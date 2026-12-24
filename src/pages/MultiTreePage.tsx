@@ -53,6 +53,7 @@ export const MultiTreePage: React.FC = () => {
     setLoiBat('');
     setModalError(null);
     setErrors({});
+    setFeedback(null);
     setModalOpen(true);
   };
 
@@ -63,16 +64,19 @@ export const MultiTreePage: React.FC = () => {
     setLoiBat(tree.moTaLoiBat);
     setModalError(null);
     setErrors({});
+    setFeedback(null);
     setModalOpen(true);
   };
 
   const handleDelete = async (tree: CayGiaPha) => {
+    setFeedback(null);
     const res = await deleteTreeApi(tree.maCayGiaPha);
     setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
     if (res.ok) await refreshDatabase();
   };
 
   const handleExport = async (tree: CayGiaPha) => {
+    setFeedback(null);
     const res = await exportTreeApi(tree.maCayGiaPha);
     if (!res.ok || !res.data) {
       setFeedback({ type: 'error', message: res.message });

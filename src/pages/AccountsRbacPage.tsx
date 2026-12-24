@@ -15,6 +15,7 @@ import {
   createAccountApi,
   getRolesMatrixApi,
   listAccountsApi,
+  deleteAccountApi,
   updateAccountApi,
   updateAccountStatusApi,
   updateRolePermissionsApi,
@@ -26,6 +27,7 @@ import {
   FeedbackBanner,
   HeritageCard,
   IconButton,
+  InlineDeleteConfirm,
   ModalDialog,
   PageHeader,
   PrimaryButton,
@@ -42,7 +44,7 @@ const GUEST_BLOCKED = new Set<ScreenId>([
 ]);
 
 export const AccountsRbacPage: React.FC = () => {
-  const { db, refreshDatabase, syncRolePermissions } = useGenealogy();
+  const { db, currentUser, refreshDatabase, syncRolePermissions } = useGenealogy();
 
   const [accounts, setAccounts] = useState<ApiAccount[]>([]);
   const [roles, setRoles] = useState<RoleWithPermissions[]>([]);
@@ -105,6 +107,7 @@ export const AccountsRbacPage: React.FC = () => {
     setTrangThai('Kích hoạt');
     setModalError(null);
     setErrors({});
+    setFeedback(null);
     setModalOpen(true);
   };
 
@@ -118,6 +121,7 @@ export const AccountsRbacPage: React.FC = () => {
     setTrangThai(tk.trangThai);
     setModalError(null);
     setErrors({});
+    setFeedback(null);
     setModalOpen(true);
   };
 
@@ -169,6 +173,7 @@ export const AccountsRbacPage: React.FC = () => {
     if (updatingStatusUser) return;
     const nextStatus: TrangThaiTaiKhoan = tk.trangThai === 'Kích hoạt' ? 'Khóa' : 'Kích hoạt';
     setUpdatingStatusUser(tk.tenDangNhap);
+    setFeedback(null);
     try {
       const res = await updateAccountStatusApi(tk.tenDangNhap, nextStatus);
       if (!res.ok) {
@@ -187,6 +192,15 @@ export const AccountsRbacPage: React.FC = () => {
     }
   };
 
+  const handleDelete = async (tk: ApiAccount) => {
+    setFeedback(null);
+    const res = await deleteAccountApi(tk.tenDangNhap);
+    setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
+    if (!res.ok) return;
+    await loadData();
+    void refreshDatabase();
+  };
+
   const handleTogglePermission = async (role: RoleWithPermissions, maChucNang: ScreenId) => {
     const key = `${role.maNhomQuyen}:${maChucNang}`;
     if (updatingPermKey === key) return;
@@ -198,6 +212,7 @@ export const AccountsRbacPage: React.FC = () => {
       : [...prevPermissions, maChucNang];
 
     setUpdatingPermKey(key);
+    setFeedback(null);
     setRoles((prev) =>
       prev.map((r) =>
         r.maNhomQuyen === role.maNhomQuyen ? { ...r, permissions: nextPermissions } : r
@@ -383,6 +398,13 @@ export const AccountsRbacPage: React.FC = () => {
                               )}
                             </IconButton>
                           )}
+                          {tk.tenDangNhap !== 'admin' &&
+                            tk.tenDangNhap !== currentUser?.tenDangNhap && (
+                              <InlineDeleteConfirm
+                                title={`Xóa tài khoản ${tk.tenDangNhap}`}
+                                onConfirm={() => void handleDelete(tk)}
+                              />
+                            )}
                         </div>
                       </td>
                     </tr>

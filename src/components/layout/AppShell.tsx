@@ -170,7 +170,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         isLight ? 'bg-[#FAF6EC] text-[#1B1714]' : 'bg-[#13100E] text-[#F5EFE2]'
       }`}
     >
-      <div className="flex-1 overflow-y-auto px-3 py-4">
+      <div className="flex-1 overflow-y-auto px-3 py-3">
         <div
           className={`flex items-center gap-3 border-b pb-3 ${
             isLight ? 'border-[#D9CBB0]' : 'border-[#C9A45C]/22'
@@ -195,7 +195,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         </div>
 
-        <nav className="mt-3 space-y-3">
+        <nav className="mt-2 space-y-1.5">
           {MENU_GROUPS.map((group) => {
             const items = db.chucNang.filter(
               (cn) => cn.nhomMenu === group.key && canAccess(cn.maChucNang)
@@ -225,7 +225,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                             navigate(item.maChucNang);
                             setMobileOpen(false);
                           }}
-                          className={`group brush-link flex w-full items-center gap-2.5 rounded-[2px] py-[0.4rem] pl-2 pr-1 text-left text-[0.8rem] transition ${
+                          className={`group brush-link flex w-full items-center gap-2.5 rounded-[2px] py-[0.3rem] pl-2 pr-1 text-left text-[0.8rem] transition ${
                             isLight
                               ? isActive
                                 ? 'border-l-2 border-[#9B1F24] bg-gradient-to-r from-[#9B1F24]/12 via-[#C9A45C]/10 to-transparent font-heritage font-bold text-[#9B1F24]'

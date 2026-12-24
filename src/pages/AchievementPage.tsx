@@ -116,6 +116,7 @@ export const AchievementPage: React.FC = () => {
         (ngayPhatSinh > todayIso() ? 'Ngày phát sinh không được ở tương lai.' : undefined),
     });
     setErrors(problems);
+    setFeedback(null);
     if (Object.keys(problems).length > 0) return;
 
     setSaving(true);
@@ -135,6 +136,7 @@ export const AchievementPage: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
+    setFeedback(null);
     const res = await deleteAchievementApi(activeTreeId, id);
     if (res.ok) {
       removeAchievementLocal(id);

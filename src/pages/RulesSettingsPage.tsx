@@ -191,9 +191,10 @@ const formatParam = (param: ThamSo, value: number) =>
 /** Một tham số: giá trị đang áp dụng, ngày áp dụng và ô nhập giá trị mới tách riêng. */
 const ParamRow: React.FC<{
   param: ThamSo;
+  onSubmit: () => void;
   onSaved: (params: ThamSo[], message: string) => void;
   onFailed: (message: string) => void;
-}> = ({ param, onSaved, onFailed }) => {
+}> = ({ param, onSubmit, onSaved, onFailed }) => {
   const [value, setValue] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
@@ -201,6 +202,7 @@ const ParamRow: React.FC<{
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving) return;
+    onSubmit();
     const problem =
       checkInteger(value, 'giá trị mới', {
         min: param.toiThieu,
@@ -330,6 +332,7 @@ export const RulesSettingsPage: React.FC = () => {
 
   /** Lưu một dòng mới (không có mã) hoặc sửa dòng có sẵn; trả về lỗi theo ô nếu máy chủ từ chối. */
   const saveRow = async (draft: RowDraft, id?: string): Promise<FieldErrors | null> => {
+    setFeedback(null);
     const problems = checkDraft(catalog, draft);
     if (Object.keys(problems).length > 0) return problems;
     setSaving(id ? 'edit' : 'new');
@@ -379,6 +382,7 @@ export const RulesSettingsPage: React.FC = () => {
   };
 
   const handleDelete = async (id: string) => {
+    setFeedback(null);
     const res = await deleteCatalogApi(activeKey, id);
     if (res.ok) await refreshSettings();
     setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
@@ -388,6 +392,7 @@ export const RulesSettingsPage: React.FC = () => {
     <div>
       <section className="print-sheet hidden print:block">
         <h1 className="print-title">DANH MỤC {catalog.label.toUpperCase()}</h1>
+        <p className="print-subtitle">Dùng chung cho mọi cây gia phả</p>
         <table className="print-table">
           <thead>
             <tr>
@@ -440,6 +445,7 @@ export const RulesSettingsPage: React.FC = () => {
                 <ParamRow
                   key={param.tenThamSo}
                   param={param}
+                  onSubmit={() => setFeedback(null)}
                   onSaved={(thamSo, message) => {
                     replaceSettingsLocal({ thamSo });
                     setFeedback({ type: 'success', message });

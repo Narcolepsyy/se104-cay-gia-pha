@@ -88,6 +88,7 @@ export const BackupPanel: React.FC<{ onRestored: () => void }> = ({ onRestored }
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setFeedback(null);
     try {
       setPending({ source: 'file', label: file.name, content: JSON.parse(await file.text()) });
     } catch {
