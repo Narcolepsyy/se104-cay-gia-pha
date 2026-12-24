@@ -461,7 +461,7 @@ export const MemberSearchPage: React.FC = () => {
         subtitle="Bấm vào một dòng để xem hồ sơ và quá trình hoạt động."
         bodyClassName="p-0"
       >
-        <div className={`overflow-x-auto transition-opacity ${loading ? 'opacity-60' : ''}`}>
+        <div className={`table-scroll transition-opacity ${loading ? 'opacity-60' : ''}`}>
           <table className="archival-table">
             <thead>
               <tr>

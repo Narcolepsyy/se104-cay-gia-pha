@@ -344,10 +344,39 @@
     z-index: 25;
   }
   main {
-    --feedback-top: 3.9rem;
+    --feedback-top: 3.15rem;
   }
   [role='dialog'] {
     --feedback-top: 0px;
+  }
+
+  /*
+   * Tên cột luôn đứng yên khi cuộn. Màn hình rộng thì bảng vừa khung nên tên cột dính dưới thanh trên cùng
+   * (dưới dải thông báo nếu đang có); màn hình hẹp thì bảng cuộn cả hai chiều trong khung của nó.
+   */
+  .table-scroll {
+    max-height: 75vh;
+    overflow: auto;
+  }
+  /* Màn hình hẹp đã cuộn ngang được nên cột chữ không cần co lại, tránh dòng cao bất thường */
+  @media (max-width: 1365px) {
+    .table-scroll td + td:not(.text-center, .text-right, .cell-text) {
+      min-width: 7.5rem;
+    }
+  }
+  @media (min-width: 1366px) {
+    .table-scroll {
+      --table-head-top: 3.15rem;
+      max-height: none;
+      overflow: visible;
+    }
+    :has(> .feedback-banner) .table-scroll {
+      --table-head-top: 6.45rem;
+    }
+  }
+  /* Nút trong bảng nhận con trỏ bằng phím Tab thì không nấp dưới tên cột */
+  .archival-table tbody :is(button, a, input) {
+    scroll-margin-block: 8rem;
   }
 
   .archival-table {
@@ -366,7 +395,10 @@
   .archival-table :is(th, td):last-child {
     padding-right: 1.25rem;
   }
-  .archival-table thead tr {
+  .archival-table thead th {
+    position: sticky;
+    top: var(--table-head-top, 0px);
+    z-index: 10;
     background-color: var(--raised);
     font-weight: 600;
     color: var(--strong);
@@ -492,9 +524,10 @@
     table-layout: fixed;
     font-variant-numeric: tabular-nums;
   }
-  /* Bảng nhiều cột như sổ quỹ: chữ nhỏ hơn để vừa khổ A4 đứng */
+  /* Bảng nhiều cột như sổ quỹ: chữ nhỏ hơn, cột mã, ngày và tiền rộng theo nội dung để vừa khổ A4 đứng */
   .print-table-dense {
     font-size: 9pt;
+    table-layout: auto;
   }
   .print-table :is(th, td) {
     border: 1px solid #000;
@@ -514,12 +547,26 @@
   .print-total td {
     font-weight: 700;
   }
+  /* Mã, ngày, số tiền không bao giờ bị ngắt thành hai dòng; các dòng tổng luôn nằm chung một trang */
+  .print-table :is(.print-code, .print-money) {
+    white-space: nowrap;
+  }
+  .print-table .print-money {
+    text-align: right;
+  }
   .print-table tr,
+  .print-totals,
   .print-chart {
     break-inside: avoid;
   }
   .print-chart {
     margin-top: 14pt;
+  }
+  .chart-plot {
+    font-size: 8pt;
+  }
+  .chart-plot :not(.chart-mark) {
+    background: transparent !important;
   }
   .print-footer {
     margin-top: 8pt;

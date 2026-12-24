@@ -173,7 +173,7 @@ export const BackupPanel: React.FC<{ onRestored: () => void }> = ({ onRestored }
           {backups.length === 0 ? (
             <p className="text-muted">Chưa có bản sao lưu nào.</p>
           ) : (
-            <ul className="max-h-72 divide-y divide-line overflow-y-auto">
+            <ul className="max-h-80 divide-y divide-line overflow-y-auto">
               {backups.map((item) => {
                 const label = new Date(item.createdAt).toLocaleString('vi-VN');
                 return (
