@@ -1,6 +1,6 @@
 # Các lỗi đã gặp và cách sửa
 
-Bản ghi của hai đợt sửa ngày 24/12/2026: đợt 1 (mục 1 đến 3) bắt đầu từ commit `5816444` của repo gốc, đợt 2 (mục 4) từ commit `4c457aa`, theo bản chấm thử dựa trên tiêu chí giảng viên. Yêu cầu đối chiếu là báo cáo SE104 Nhóm 16 (YC1–YC11, BM1–BM11, QĐ1–QĐ11).
+Bản ghi của ba đợt sửa ngày 24/12/2026: đợt 1 (mục 1 đến 3) bắt đầu từ commit `5816444` của repo gốc, đợt 2 (mục 4) từ commit `4c457aa`, đợt 3 (mục 5) từ commit `28a27f5`; hai đợt sau theo bản chấm thử dựa trên tiêu chí giảng viên. Yêu cầu đối chiếu là báo cáo SE104 Nhóm 16 (YC1–YC11, BM1–BM11, QĐ1–QĐ11).
 
 ## 1. Bốn lỗi ưu tiên
 
@@ -47,7 +47,7 @@ Bản ghi của hai đợt sửa ngày 24/12/2026: đợt 1 (mục 1 đến 3) b
 | F03 | Tham số không có ngày áp dụng | Bảng THAMSO chỉ có tên và giá trị | Migration thêm ngày áp dụng, giá trị trước, người sửa; mỗi tham số có ô giá trị mới riêng |
 | F04 | Bấm đúp thì lưu hai lần | Nút không khóa khi đang gửi | Nút dùng chung mờ đi và ghi "Đang lưu..." đến khi có kết quả |
 | F05 | Lưu được con sinh sau khi mẹ mất, cha mẹ hoặc cô dâu chú rể quá nhỏ tuổi | Chỉ so ngày sinh của con với ngày sinh cha mẹ | Con không sinh sau ngày mẹ mất, không quá 10 tháng sau ngày cha mất; tuổi tối thiểu là tham số sửa được |
-| F06 | Ghi nhầm người mất thì không sửa, không xóa được; ngày mất mâu thuẫn dữ liệu cũ | Máy chủ chỉ so ngày sinh, ngày cưới; màn hình không có cột thao tác | Thêm sửa và xóa; xóa thì trở lại "Còn sống" và lễ giỗ tự tạo mất theo trong cùng giao dịch |
+| F06 | Ghi nhầm người mất thì không sửa, không xóa được; ngày mất mâu thuẫn dữ liệu cũ | Máy chủ chỉ so ngày sinh, ngày cưới; màn hình không có cột thao tác | Thêm sửa và xóa; xóa thì trở lại "Còn sống" và lễ giỗ tự tạo mất theo trong cùng giao dịch (còn phiếu phúng viếng thì không xóa được, xem G03) |
 | F07 | Một thành tích thưởng được nhiều lần | Phiếu chi không trỏ tới thành tích | Thêm khóa ngoại và ràng buộc duy nhất; không xóa được thành tích đã thưởng |
 | F08 | In báo cáo bị cắt dòng, thiếu tên cây và tiêu đề | Khung cuộn cao 420 px không được gỡ khi in | Bản in riêng: đủ dòng, lặp tiêu đề cột, có tên cây, giai đoạn, BM5.1 và BM5.2 |
 | F09 | Báo lỗi bằng tiếng Anh của trình duyệt, không rõ ô nào sai | Dùng kiểm tra của trình duyệt; nhiều trang bỏ qua lỗi theo ô mà máy chủ gửi về | `Field` và `HeritageForm` dùng chung: chữ đỏ dưới ô, con trỏ nhảy vào ô sai đầu tiên |
@@ -61,10 +61,10 @@ Bản ghi của hai đợt sửa ngày 24/12/2026: đợt 1 (mục 1 đến 3) b
 | F17 | Xóa được cả cây đang có dữ liệu | Có đường xóa cưỡng bức | Bỏ đường này; chỉ xóa được cây rỗng, thông báo nêu số thành viên, sự kiện, phiếu |
 | F18 | Vừa ghi kết thúc xong, hồ sơ chưa có ngày mất, ngày giỗ | Giao diện chỉ đổi trạng thái thành viên | Cập nhật cả hồ sơ kết thúc và sự kiện sau khi lưu |
 | F19 | Báo cáo lỗi vẫn hiện bảng số 0; ô năm trống tự thành số | Ép kiểu khi đang gõ; giữ bảng cũ khi lỗi | Ô trống vẫn trống và báo lỗi; giới hạn 200 năm, từ 1800; lỗi thì không hiện bảng |
-| F20 | Ô ngày hiện mm/dd/yyyy trên trình duyệt tiếng Anh | Dùng ô ngày của trình duyệt | `DateInput` luôn là dd/mm/yyyy, giờ 24h, có lịch tiếng Việt |
+| F20 | Ô ngày hiện mm/dd/yyyy trên trình duyệt tiếng Anh | Dùng ô ngày của trình duyệt | `DateInput` luôn là dd/mm/yyyy, giờ 24h, có lịch tiếng Việt (cách gõ sửa lại ở G01) |
 | F21 | Phiếu có trước ngày sinh; chi vượt số dư tại ngày chi | Chỉ so với số dư hiện tại | Tính số dư theo từng ngày, cả khi xóa phiếu thu; ngày phiếu không trước ngày sinh |
 | F22 | Thành tích sau ngày mất; hai lễ giỗ cho một người | Thiếu kiểm tra | Chặn ở máy chủ; form mở ra chưa chọn thành viên |
-| F23 | Chữ lớn vẫn còn chữ 10 px; chữ mờ trên nền sáng | Cỡ chữ đặt bằng px | Đổi sang rem, chữ lớn không dưới 13 px, tương phản từ 4,5:1; phả đồ mở ở tỉ lệ 100% |
+| F23 | Chữ lớn vẫn còn chữ 10 px; chữ mờ trên nền sáng | Cỡ chữ đặt bằng px | Đổi sang rem, chữ lớn không dưới 13 px, tương phản từ 4,5:1; phả đồ mở ở cỡ đọc được (85%, xem G12) |
 | F24 | Tra cứu, xưng hô nhập sai thì hiện kết quả cũ hoặc im lặng | Không kiểm tra điều kiện lọc | Báo lỗi cạnh ô, ẩn kết quả cũ; in được phiếu BM9 |
 | F25 | Nhãn "70–100 tuổi" và năm trên nút viết cứng | Hằng số trong giao diện | Lấy từ danh mục mốc tuổi và năm hiện tại |
 | F26 | Trang đăng nhập điền sẵn mật khẩu, hiện "0 cuốn phả", chữ khó hiểu | Dữ liệu chưa tải khi chưa đăng nhập | Ô trống, nút "Đăng nhập", tài khoản dùng thử tách riêng; hết phiên có thông báo |
@@ -76,14 +76,40 @@ Bản ghi của hai đợt sửa ngày 24/12/2026: đợt 1 (mục 1 đến 3) b
 
 Các kỳ vọng test cũ đã đổi vì trái quy định mới: xóa cây còn dữ liệu nay luôn trả về 409; phiếu khen thưởng gửi mã thành tích thay cho mã loại; con trong một dữ liệu mẫu được dời năm sinh vì cha mẹ quá nhỏ tuổi. Test tự tạo CSDL riêng từ migration và dữ liệu mẫu, không đọc `dev.db`.
 
-## 5. Lưu ý khi nâng cấp
+## 5. Đợt 3: sửa theo lần chấm lại
+
+| Mã | Lỗi | Nguyên nhân | Cách sửa |
+| :--- | :--- | :--- | :--- |
+| G01 | Gõ 24/12/2025 hoặc 24-12-2025 vào ô ngày thì ô hỏng, không lưu được; dán ngày có dấu cách thừa mất số cuối | Ô ngày tự chèn dấu gạch chéo, người dùng gõ thêm thành hai dấu và bị giới hạn độ dài cắt mất số | Tách phần đọc và định dạng ngày ra `utils/typedDate.ts`, có test; gõ liền số, "/", "-", ".", ngày một chữ số, dán ngày và sửa ở giữa đều đúng |
+| G02 | Lịch năm này hiện cả sự kiện vui, mừng thọ của năm khác | Chỉ lễ giỗ được tính theo năm | Lịch, bản in và máy chủ dùng cùng điều kiện năm; sau khi lưu sự kiện, lịch chuyển sang năm của sự kiện đó |
+| G03 | Xóa hồ sơ kết thúc trong khi còn phiếu chi phúng viếng | Không kiểm tra phiếu quỹ | Chặn xóa, thông báo nêu số phiếu cần xóa trước |
+| G04 | In sổ quỹ mất cột Thủ quỹ, dòng bị xé giữa hai trang; sổ quỹ và lịch sự kiện không có tên cây | In thẳng màn hình đang mở | Sổ quỹ, lịch sự kiện và phả đồ dùng `PrintSheet` như các bản in khác; phả đồ in thành bảng thụt theo đời |
+| G05 | Mở màn hình khác mà trang vẫn ở giữa chừng | Trình duyệt giữ vị trí cuộn cũ | Mở màn hình mới thì về đầu trang; bấm Back thì trả lại chỗ cũ |
+| G06 | Thêm vợ/chồng mà giới tính vẫn để "Nam" | Giá trị mặc định cố định | Chọn sẵn giới tính khác với người được chọn; vẫn đổi được, chỉ nhắc chứ không chặn |
+| G07 | Chi phúng viếng nhiều lần vượt định mức | Định mức chỉ so với từng phiếu | Tính tổng theo từng người; thông báo nêu đã chi bao nhiêu, còn bao nhiêu |
+| G08 | Ghi hai thành tích giống hệt nhau | Không kiểm tra trùng | Chặn khi trùng người, loại, ngày và nội dung |
+| G09 | Người đã mất vẫn chủ trì sự kiện sắp tới, vẫn còn lễ mừng thọ | Ghi kết thúc không xét các sự kiện khác | Chuyển sự kiện sang người chủ trì mới, bỏ lễ mừng thọ sau ngày mất và liệt kê trong thông báo |
+| G10 | Lịch ghi "DL: 14/04/2026" kèm "Còn 100 ngày"; trang chủ ghi "Dự kiến" cho lễ đã qua | Ngày hiện theo năm đang xem, còn số ngày tính tới lần giỗ kế tiếp | Ngày đã qua ghi "Đã qua" kèm lần tới và số ngày còn lại; lễ mừng thọ đã qua ghi "Đã tổ chức" |
+| G11 | Lịch chọn ngày trong hộp thoại bị cắt | Lịch nằm trong khung cuộn của hộp thoại | Lịch vẽ ở lớp ngoài cùng, tự lật lên khi thiếu chỗ |
+| G12 | Phả đồ mở ra bị cắt hai bên, không rõ là kéo được; bấm "Xem toàn cây" thì chữ quá nhỏ | Tỉ lệ và vị trí ban đầu không theo thủy tổ | Mở ở 85%, thủy tổ ở giữa; có dòng nhắc kéo ngang và hai nút trái, phải |
+| G13 | Danh xưng ghép kiểu "Ông bác / Ông chú" dù đã biết tuổi | Không so tuổi với ông bà | So ngày sinh với ông bà ruột, cả bên nội và bên ngoại; chỉ ghép khi thiếu dữ liệu |
+| G14 | Phiếu quỹ không sửa được, tài khoản không xóa được trên màn hình | Thiếu chức năng | Thêm sửa phiếu (mã không đổi, kiểm tra như lúc lập) và xóa tài khoản |
+| G15 | Nút "Xuất Excel" lại tải về file CSV | Nhãn sai | Nút ghi "Xuất CSV" |
+| G16 | Menu bị che dòng cuối khi bật chữ lớn | Khoảng cách dòng quá rộng | Thu gọn khoảng cách, thấy đủ 12 mục ở màn hình 1366x768 |
+| G17 | Định mức 0 báo "từ 1 đ đến 0 đ" | Câu báo ghép từ hai giới hạn | Ghi rõ "Định mức hiện là 0 đ nên không chi được" |
+| G18 | Thông báo thành công cũ còn lại khi lần lưu sau bị lỗi | Không xóa thông báo trước khi kiểm tra | Mọi trang có thông báo đều xóa thông báo cũ khi bấm Lưu hoặc Xóa |
+| G19 | Rà soát tạo lễ mừng thọ đã qua; lễ giỗ hiện ngay ngày mất; Back làm mất bộ lọc; xưng hô ở cây trống không giải thích; ô chọn cắt chữ | Rà soát không so với hôm nay; lịch tính cả năm mất; bộ lọc chỉ nằm trong bộ nhớ của trang | Không tạo lễ đã qua và nói lý do; giỗ đầu bắt đầu từ năm sau; giữ bộ lọc theo từng bước Back; có câu hướng dẫn; nới rộng ô chọn |
+
+Một kỳ vọng test cũ đã đổi: rà soát mừng thọ của năm 2026 trước đây phải tạo 3 lễ, nay dùng năm sau vì ngày mùng 4 Tết 2026 đã qua.
+
+## 6. Lưu ý khi nâng cấp
 
 - Chạy `npm run db:migrate` trong `backend/` (Docker tự chạy). Migration sẽ dừng nếu dữ liệu cũ vi phạm ràng buộc, chẳng hạn phiếu có số tiền bằng 0.
 - File sao lưu tải về không chứa mật khẩu. Khi khôi phục, tài khoản đang có trên máy chủ giữ mật khẩu hiện tại; tài khoản không còn trên máy chủ bị khóa cho đến khi được đặt mật khẩu mới.
 - File sao lưu tạo trước đợt 2 vẫn khôi phục được: tham số nhận ngày áp dụng mặc định 01/01/2025, phiếu thưởng cũ được gắn với thành tích khi khớp duy nhất theo người nhận và định mức.
 - Bản sao lưu trên máy chủ nằm trong `BACKUP_DIR` và có chứa mật khẩu đã băm, nên không đưa thư mục này lên Git.
 
-## 6. Chưa làm
+## 7. Chưa làm
 
 - Báo cáo ghi ASP.NET và SQL Server, còn code dùng Express và SQLite. Nhóm cần chọn sửa báo cáo hay sửa code.
 - Chưa lưu ảnh chân dung thành viên.

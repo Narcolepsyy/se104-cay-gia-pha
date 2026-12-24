@@ -37,8 +37,13 @@ Route tách theo phân hệ trong `src/routes/`: thành viên, thành tích, k�
 
 - Tham số (`/api/settings/params`) có ngày áp dụng; đổi giá trị thì ngày áp dụng là hôm nay, phiếu và hồ sơ cũ không tính lại. Chỉ sửa, không xóa.
 - Phiếu chi khen thưởng gửi `achievementId`; mỗi thành tích chỉ được thưởng một lần và không xóa được khi đã thưởng.
-- Số dư quỹ được kiểm tra theo từng ngày, cả khi lập phiếu chi lẫn khi xóa phiếu thu.
-- Xóa hồ sơ kết thúc thì thành viên trở lại "Còn sống" và lễ giỗ tự tạo bị xóa theo.
+- Số dư quỹ được kiểm tra theo từng ngày, cả khi lập, sửa phiếu lẫn khi xóa phiếu thu.
+- Tổng tiền phúng viếng cho một người không vượt định mức, dù chia thành nhiều phiếu. Sửa phiếu cũ mà giữ nguyên số tiền thì không bị định mức mới chặn.
+- Không ghi được hai thành tích trùng người, loại, ngày và nội dung.
+- Ghi nhận kết thúc thì sự kiện sắp tới do người đó chủ trì chuyển sang người chủ trì mới, lễ mừng thọ sau ngày mất bị bỏ. Xóa hồ sơ kết thúc không đưa các sự kiện này về như cũ.
+- Xóa hồ sơ kết thúc thì thành viên trở lại "Còn sống" và lễ giỗ tự tạo bị xóa theo; còn phiếu chi phúng viếng cho người đó thì không xóa được.
+- Lễ giỗ bắt đầu từ năm sau năm mất. Rà soát mừng thọ không tạo lễ khi mùng 4 Tết của năm đó đã qua.
+- Không xóa được tài khoản đang đăng nhập, tài khoản `admin` và tài khoản đã tạo cây gia phả.
 - Chỉ xóa được cây gia phả không còn dữ liệu.
 
 ## Sao lưu và khôi phục

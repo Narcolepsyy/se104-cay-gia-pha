@@ -217,7 +217,7 @@ export const openApiSpec = {
         summary: 'Xóa tài khoản',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'username', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: { '200': { description: 'Xóa thành công' }, '409': { description: 'Tài khoản đang là người tạo cây' } },
+        responses: { '200': { description: 'Xóa thành công' }, '400': { description: 'Tài khoản admin hoặc chính tài khoản đang đăng nhập' }, '409': { description: 'Tài khoản đang là người tạo cây' } },
       },
     },
     '/accounts/{username}/status': {
@@ -388,7 +388,7 @@ export const openApiSpec = {
       },
       post: {
         tags: ['Deaths (MH06)'],
-        summary: 'Ghi nhận kết thúc & tự động tạo lịch giỗ Âm lịch (RBAC write: ket-thuc)',
+        summary: 'Ghi nhận kết thúc, tạo lịch giỗ Âm lịch, chuyển sự kiện người mất chủ trì (RBAC write: ket-thuc)',
         security: [{ bearerAuth: [] }],
         responses: { '201': { description: 'Ghi nhận thành công' } },
       },
@@ -408,7 +408,7 @@ export const openApiSpec = {
         tags: ['Deaths (MH06)'],
         summary: 'Xóa hồ sơ kết thúc: thành viên về "Còn sống", lễ giỗ tự tạo bị xóa theo (RBAC write: ket-thuc)',
         security: [{ bearerAuth: [] }],
-        responses: { '200': { description: 'Đã xóa' }, '404': { description: 'Không tìm thấy' } },
+        responses: { '200': { description: 'Đã xóa' }, '404': { description: 'Không tìm thấy' }, '409': { description: 'Còn phiếu chi phúng viếng cho người này' } },
       },
     },
     '/trees/{treeId}/achievements': {
@@ -423,7 +423,7 @@ export const openApiSpec = {
         tags: ['Achievements (MH04)'],
         summary: 'Ghi nhận thành tích mới (RBAC write: thanh-tich)',
         security: [{ bearerAuth: [] }],
-        responses: { '201': { description: 'Ghi nhận thành công' } },
+        responses: { '201': { description: 'Ghi nhận thành công' }, '409': { description: 'Trùng người, loại, ngày và nội dung' } },
       },
     },
     '/trees/{treeId}/achievements/{id}': {
@@ -551,6 +551,16 @@ export const openApiSpec = {
       },
     },
     '/trees/{treeId}/fund/receipts/{id}': {
+      put: {
+        tags: ['Clan Fund (MH10)'],
+        summary: 'Sửa phiếu thu, kiểm tra như khi lập; mã phiếu không đổi (RBAC write: quy-dong-ho + liên kết thành viên)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Đã cập nhật' }, '404': { description: 'Không tìm thấy' }, '409': { description: 'Làm tồn quỹ âm' } },
+      },
       delete: {
         tags: ['Clan Fund (MH10)'],
         summary: 'Xóa phiếu thu (chặn làm âm quỹ)',
@@ -579,6 +589,16 @@ export const openApiSpec = {
       },
     },
     '/trees/{treeId}/fund/disbursements/{id}': {
+      put: {
+        tags: ['Clan Fund (MH10)'],
+        summary: 'Sửa phiếu chi, kiểm tra như khi lập; mã phiếu không đổi (RBAC write: quy-dong-ho + liên kết thành viên)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Đã cập nhật' }, '404': { description: 'Không tìm thấy' }, '409': { description: 'Vượt tồn quỹ tính đến ngày chi, hoặc thành tích đã được thưởng' } },
+      },
       delete: {
         tags: ['Clan Fund (MH10)'],
         summary: 'Xóa phiếu chi',
@@ -627,7 +647,7 @@ export const openApiSpec = {
     '/trees/{treeId}/events/scan-longevity': {
       post: {
         tags: ['Events (MH09)'],
-        summary: 'Tự động quét và tạo sự kiện Mừng thọ còn thiếu',
+        summary: 'Rà soát và tạo sự kiện Mừng thọ còn thiếu; không tạo khi mùng 4 Tết đã qua',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
         responses: { '200': { description: 'Kết quả rà soát' } },
