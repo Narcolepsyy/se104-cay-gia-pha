@@ -29,6 +29,10 @@ export function errorHandler(
     return sendError(res, 'Định dạng JSON trong yêu cầu không hợp lệ', 400);
   }
 
+  if (typeof err === 'object' && err !== null && (err as { type?: unknown }).type === 'entity.too.large') {
+    return sendError(res, 'Dữ liệu gửi lên vượt quá dung lượng cho phép.', 413);
+  }
+
   if (typeof err === 'object' && err !== null && 'code' in err) {
     const prismaErr = err as { code?: unknown; meta?: unknown };
     if (prismaErr.code === 'P2002') {
@@ -49,6 +53,5 @@ export function errorHandler(
   }
 
   console.error('[API Error]', err);
-  const message = err instanceof Error ? err.message : 'Lỗi máy chủ nội bộ';
-  return sendError(res, message, 500);
+  return sendError(res, 'Hệ thống gặp lỗi khi xử lý yêu cầu. Vui lòng thử lại.', 500);
 }

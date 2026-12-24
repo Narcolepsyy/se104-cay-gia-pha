@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
+import { canWriteFunction, listManagedTreeIds } from '../services/access.service.js';
 import { sendError } from '../utils/response.js';
 
 export interface AuthContext {
@@ -92,7 +93,20 @@ export function requirePermission(maChucNang: string) {
   };
 }
 
-const READ_ONLY_ROLES = new Set(['NQ_MEMBER', 'NQ_GUEST']);
+/** Cho qua khi tài khoản có ít nhất một trong các chức năng cần dữ liệu này. */
+export function requireAnyPermission(...maChucNang: string[]) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.auth) {
+      sendError(res, 'Vui lòng đăng nhập để thực hiện thao tác này.', 401);
+      return;
+    }
+    if (!maChucNang.some((code) => req.auth!.permissions.includes(code))) {
+      sendError(res, 'Tài khoản không có quyền truy cập chức năng này.', 403);
+      return;
+    }
+    next();
+  };
+}
 
 export function requireWritePermission(maChucNang: string) {
   return (req: Request, res: Response, next: NextFunction): void => {
@@ -100,10 +114,7 @@ export function requireWritePermission(maChucNang: string) {
       sendError(res, 'Vui lòng đăng nhập để thực hiện thao tác này.', 401);
       return;
     }
-    if (
-      !req.auth.permissions.includes(maChucNang) ||
-      READ_ONLY_ROLES.has(req.auth.maNhomQuyen)
-    ) {
+    if (!canWriteFunction(req.auth, maChucNang)) {
       sendError(res, 'Tài khoản không có quyền thực hiện thao tác cập nhật dữ liệu này.', 403);
       return;
     }
@@ -121,4 +132,37 @@ export function requireLinkedMember(req: Request, res: Response, next: NextFunct
     return;
   }
   next();
+}
+
+async function resolveTreeId(req: Request): Promise<string | null> {
+  if (req.params.treeId) return String(req.params.treeId).trim();
+  const member = await prisma.thanhVien.findUnique({
+    where: { maThanhVien: String(req.params.id ?? '').trim() },
+    select: { maCayGiaPha: true },
+  });
+  return member?.maCayGiaPha ?? null;
+}
+
+/**
+ * Chỉ cho thao tác trên cây mình tạo hoặc cây mình là thành viên. Cây hoặc thành viên không tồn tại
+ * được chuyển tiếp để tầng nghiệp vụ trả 404.
+ */
+export async function requireTreeAccess(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const treeId = await resolveTreeId(req);
+    if (treeId && !(await listManagedTreeIds(req.auth!)).has(treeId)) {
+      const exists = await prisma.cayGiaPha.count({ where: { maCayGiaPha: treeId } });
+      if (exists > 0) {
+        sendError(res, `Tài khoản không quản lý cây gia phả "${treeId}".`, 403);
+        return;
+      }
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
 }

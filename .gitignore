@@ -16,6 +16,7 @@ Thumbs.db
 .env
 .env.local
 *.db
+backups/
 *.db-journal
 *.db-shm
 *.db-wal

@@ -9,8 +9,8 @@ export const bootstrapRouter = Router();
 bootstrapRouter.get(
   '/bootstrap',
   requireAuth,
-  asyncHandler(async (_req, res) => {
-    const database = await bootstrapService.getDatabaseSnapshot();
+  asyncHandler(async (req, res) => {
+    const database = await bootstrapService.getSnapshotFor(req.auth!);
     sendOk(res, 'Tải dữ liệu gia phả từ CSDL thành công.', { database });
   })
 );

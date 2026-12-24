@@ -213,6 +213,11 @@ async function main() {
         giaTri: 2000000,
         moTa: 'Định mức chi phúng viếng mặc định từ quỹ dòng họ (VND)',
       },
+      {
+        tenThamSo: 'SoCayGiaPhaToiDa',
+        giaTri: 20,
+        moTa: 'Số cây gia phả tối đa mỗi tài khoản được tạo',
+      },
     ],
   });
 

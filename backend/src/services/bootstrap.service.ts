@@ -1,4 +1,8 @@
 import { prisma } from '../db/prisma.js';
+import type { AuthContext } from '../middleware/auth.middleware.js';
+import { disbursementToJson, receiptToJson } from '../utils/money.js';
+import { listManagedTreeIds } from './access.service.js';
+import { BACKUP_SCHEMA_VERSION } from './backup.service.js';
 
 export async function getDatabaseSnapshot() {
   const [
@@ -86,8 +90,8 @@ export async function getDatabaseSnapshot() {
     baoCaoThanhTich,
     suKien,
     mocTuoiMungTho,
-    phieuThuQuy,
-    phieuChiQuy,
+    phieuThuQuy: phieuThuQuy.map(receiptToJson),
+    phieuChiQuy: phieuChiQuy.map(disbursementToJson),
     loaiThuChi,
     taiKhoan: taiKhoanRaw.map((row) => ({
       ...row,
@@ -105,11 +109,36 @@ export async function getDatabaseSnapshot() {
   };
 }
 
+/** Ảnh chụp dữ liệu đã lọc theo quyền: phần tài khoản không được xem thì trả danh sách rỗng, không trả rồi ẩn ở giao diện. */
+export async function getSnapshotFor(auth: AuthContext) {
+  const [snapshot, managed] = await Promise.all([getDatabaseSnapshot(), listManagedTreeIds(auth)]);
+  const can = (...codes: string[]) => codes.some((code) => auth.permissions.includes(code));
+  const fund = can('quy-dong-ho');
+  const accounts = can('tai-khoan');
+  const events = can('su-kien', 'ket-thuc');
+  const reports = can('bao-cao');
+  const ownRole = (row: { maNhomQuyen: string }) => accounts || row.maNhomQuyen === auth.maNhomQuyen;
+
+  return {
+    ...snapshot,
+    phieuThuQuy: fund ? snapshot.phieuThuQuy.filter((row) => managed.has(row.maCayGiaPha)) : [],
+    phieuChiQuy: fund ? snapshot.phieuChiQuy.filter((row) => managed.has(row.maCayGiaPha)) : [],
+    suKien: events ? snapshot.suKien : [],
+    baoCaoTangGiam: reports ? snapshot.baoCaoTangGiam : [],
+    baoCaoThanhTich: reports ? snapshot.baoCaoThanhTich : [],
+    taiKhoan: accounts
+      ? snapshot.taiKhoan
+      : snapshot.taiKhoan.filter((row) => row.tenDangNhap === auth.tenDangNhap),
+    nhomNguoiDung: snapshot.nhomNguoiDung.filter(ownRole),
+    phanQuyen: snapshot.phanQuyen.filter(ownRole),
+  };
+}
+
 export async function exportBackupSnapshot() {
   const database = await getDatabaseSnapshot();
   return {
     exportedAt: new Date().toISOString(),
-    schemaVersion: 'giaphaviet-v1',
+    schemaVersion: BACKUP_SCHEMA_VERSION,
     database,
   };
 }

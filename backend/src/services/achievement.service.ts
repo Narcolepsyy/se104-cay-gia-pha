@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
+import { getVietnamTodayIso } from '../utils/codeGen.js';
 import { AppError } from '../utils/errors.js';
 import { normalizeBirthDateTime } from './member.rules.js';
 
@@ -16,6 +17,7 @@ async function validateInput(db: Db, treeId: string, input: AchievementInput) {
     const date = normalizeBirthDateTime(input.ngayPhatSinh);
     const birth = normalizeBirthDateTime(member.ngayGioSinh);
     if (!date || !birth || date.slice(0, 10) < birth.slice(0, 10)) throw new AppError('Ngày phát sinh phải từ ngày sinh của thành viên.', 400, { code: 'INVALID_DATE' });
+    if (date.slice(0, 10) > getVietnamTodayIso()) throw new AppError('Ngày phát sinh thành tích không được ở tương lai.', 400, { code: 'INVALID_DATE' });
     return { ...input, ngayPhatSinh: date.slice(0, 10) };
 
 }

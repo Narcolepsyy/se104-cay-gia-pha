@@ -1,4 +1,7 @@
 import { AppError } from '../utils/errors.js';
+import { isChildRelation, isSpouseRelation } from '../utils/relations.js';
+
+export { isChildRelation, isSpouseRelation };
 
 export type GioiTinh = 'Nam' | 'Nữ';
 export type TrangThaiThanhVien = 'Còn sống' | 'Đã mất';
@@ -173,27 +176,6 @@ function getLocalNowMinuteIso(now: Date): string {
   return `${datePart}T${hh}:${mm}`;
 }
 
-export function isChildRelation(
-  rel: Pick<LoaiQuanHeRecord, 'maLoaiQuanHe' | 'tenLoaiQuanHe'>
-): boolean {
-  return (
-    rel.maLoaiQuanHe === 'LQH01' ||
-    rel.tenLoaiQuanHe.trim().toLowerCase().includes('con')
-  );
-}
-
-export function isSpouseRelation(
-  rel: Pick<LoaiQuanHeRecord, 'maLoaiQuanHe' | 'tenLoaiQuanHe'>
-): boolean {
-  const lower = rel.tenLoaiQuanHe.trim().toLowerCase();
-  return (
-    rel.maLoaiQuanHe === 'LQH02' ||
-    lower.includes('vợ') ||
-    lower.includes('chồng') ||
-    lower.includes('vo/chong')
-  );
-}
-
 export function findRecordedSpouses(
   member: MemberRecord,
   membersInTree: MemberRecord[],
@@ -306,6 +288,8 @@ function resolveChildParents(params: {
   maChaMeConLai?: string | null;
   maCha?: string | null;
   maMe?: string | null;
+  /** Cha/mẹ còn lại đã lưu từ trước: vẫn giữ được khi chỉ sửa thông tin khác. */
+  recordedOtherParentId?: string | null;
 }): { maCha: string | null; maMe: string | null } {
   const { oldMember, membersInTree, relations, dobTs, selfId } = params;
   const byId = new Map(membersInTree.map((m) => [m.maThanhVien, m]));
@@ -468,6 +452,29 @@ function resolveChildParents(params: {
         if (needsFather) maCha = inferred.maThanhVien;
       }
     }
+  }
+
+  const otherParentId = oldMember.gioiTinh === 'Nam' ? maMe : maCha;
+  if (
+    otherParentId &&
+    otherParentId !== params.recordedOtherParentId &&
+    !findRecordedSpouses(oldMember, membersInTree, relations).some(
+      (spouse) => spouse.maThanhVien === otherParentId
+    )
+  ) {
+    const field = oldMember.gioiTinh === 'Nam' ? 'maMe' : 'maCha';
+    const name = byId.get(otherParentId)?.hoTen ?? otherParentId;
+    throw new AppError(
+      `${name} chưa được ghi nhận là vợ/chồng của ${oldMember.hoTen}, không thể chọn làm cha/mẹ còn lại.`,
+      400,
+      {
+        code: 'PARENT_NOT_SPOUSE',
+        fieldErrors: {
+          maChaMeConLai: ['Cha/Mẹ còn lại phải là vợ/chồng của thành viên cũ.'],
+          [field]: ['Phải là vợ/chồng của thành viên cũ.'],
+        },
+      }
+    );
   }
 
   return { maCha, maMe };
@@ -721,6 +728,23 @@ export function resolveAndValidateMemberUpdate(params: {
     }
   }
 
+  // Everyone who married this member must have done so after the (updated) birth date
+  const marriedToExisting = findRecordedSpouses(existing, membersInTree, catalogs.loaiQuanHe).filter(
+    (m) => m.maThanhVienCu === existing.maThanhVien
+  );
+  for (const spouse of marriedToExisting) {
+    if (spouse.ngayPhatSinh.slice(0, 10) < dobDay) {
+      throw new AppError(
+        `Ngày sinh không hợp lệ: ${hoTen} đã kết hôn với ${spouse.hoTen} ngày ${spouse.ngayPhatSinh.slice(0, 10)}.`,
+        400,
+        {
+          code: 'INVALID_MARRIAGE_DATE',
+          fieldErrors: { ngayGioSinh: ['Ngày sinh phải trước ngày kết hôn đã ghi nhận.'] },
+        }
+      );
+    }
+  }
+
   // Determine whether this member remains a founder
   const nextAnchorId =
     input.maThanhVienCu !== undefined ? input.maThanhVienCu?.trim() || null : existing.maThanhVienCu;
@@ -826,6 +850,11 @@ export function resolveAndValidateMemberUpdate(params: {
       maChaMeConLai: input.maChaMeConLai,
       maCha: effectiveMaCha,
       maMe: effectiveMaMe,
+      recordedOtherParentId: anchorChanged
+        ? null
+        : oldMember.gioiTinh === 'Nam'
+          ? existing.maMe
+          : existing.maCha,
     });
 
     return {

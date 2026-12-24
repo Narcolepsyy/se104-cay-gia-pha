@@ -2,6 +2,7 @@ import { prisma } from '../db/prisma.js';
 import { getVietnamTodayIso, nextCode } from '../utils/codeGen.js';
 import { AppError } from '../utils/errors.js';
 import {
+  daysUntilSolarDate,
   getNextAnniversaryInfo,
   parseIsoToLocalDate,
   solarDateForLunarInYear,
@@ -173,6 +174,16 @@ export async function getUpcomingEvents(
     )
     .sort((a, b) => a.nextAnniversary!.daysRemaining - b.nextAnniversary!.daysRemaining);
 
+  // Mừng thọ và sự kiện vui diễn ra một lần, nên nhắc theo ngày dương đã lên lịch
+  const upcomingCelebrations = events
+    .filter((ev) => ev.loaiSuKien !== 'Giỗ')
+    .map((ev) => ({
+      ...enrichEvent(ev, year, refDate, reminderWindow),
+      daysRemaining: daysUntilSolarDate(ev.ngayDienRa, refDate),
+    }))
+    .filter((ev) => ev.daysRemaining >= 0 && ev.daysRemaining <= reminderWindow)
+    .sort((a, b) => a.daysRemaining - b.daysRemaining);
+
   const existingLongevityMap = new Map<string, string>();
   for (const ev of events) {
     if (ev.loaiSuKien === 'Mừng thọ' && ev.maMocTuoi) {
@@ -231,6 +242,7 @@ export async function getUpcomingEvents(
     soNgayNhacGioTruoc: reminderWindow,
     milestones,
     upcomingAnniversaries,
+    upcomingCelebrations,
     longevityCandidates,
   };
 }
@@ -334,6 +346,86 @@ export async function scanLongevityEvents(treeId: string, yearInput?: number) {
   };
 }
 
+type EventType = 'Giỗ' | 'Mừng thọ' | 'Sự kiện vui';
+type EventMember = { maThanhVien: string; hoTen: string; ngayGioSinh: string; trangThai: string };
+
+async function assertHost(treeId: string, hostId: string) {
+  const host = await prisma.thanhVien.findUnique({ where: { maThanhVien: hostId } });
+  if (!host || host.maCayGiaPha !== treeId) {
+    throw new AppError('Người chủ trì phải thuộc cùng cây gia phả.', 400);
+  }
+  if (host.trangThai === 'Còn sống') return;
+  const living = await prisma.thanhVien.count({
+    where: { maCayGiaPha: treeId, trangThai: 'Còn sống' },
+  });
+  if (living > 0) {
+    throw new AppError('Người chủ trì phải là thành viên còn sống.', 400, { code: 'INVALID_HOST' });
+  }
+}
+
+/** QĐ7: quy định riêng của từng loại sự kiện. Trả về mốc tuổi mừng thọ cần gắn, nếu có. */
+async function resolveEventRules(params: {
+  treeId: string;
+  eventId?: string;
+  loaiSuKien: EventType;
+  member: EventMember;
+  ngayDienRa: string;
+  maMocTuoi: string | null;
+  checkDate: boolean;
+}): Promise<string | null> {
+  const { loaiSuKien, member, ngayDienRa, maMocTuoi } = params;
+
+  if (loaiSuKien === 'Sự kiện vui') {
+    if (params.checkDate && ngayDienRa < getVietnamTodayIso()) {
+      throw new AppError('Ngày diễn ra sự kiện vui phải từ hôm nay trở đi.', 400, {
+        code: 'EVENT_DATE_PAST',
+      });
+    }
+    return null;
+  }
+
+  if (loaiSuKien === 'Giỗ') {
+    if (member.trangThai !== 'Đã mất') {
+      throw new AppError(`Không thể lập lễ giỗ cho ${member.hoTen} vì thành viên còn sống.`, 400, {
+        code: 'MEMBER_ALIVE',
+      });
+    }
+    return null;
+  }
+
+  if (member.trangThai !== 'Còn sống') {
+    throw new AppError(`Không thể lập lễ mừng thọ cho ${member.hoTen} vì thành viên đã mất.`, 400, {
+      code: 'MEMBER_DECEASED',
+    });
+  }
+  const year = ngayDienRa.slice(0, 4);
+  const age = Number(year) - Number(member.ngayGioSinh.slice(0, 4));
+  const milestone = await prisma.mocTuoiMungTho.findUnique({ where: { tuoiMungTho: age } });
+  if (!milestone || (maMocTuoi && maMocTuoi !== milestone.maMocTuoi)) {
+    throw new AppError(
+      `${member.hoTen} tròn ${age} tuổi trong năm ${year}, không khớp mốc tuổi mừng thọ.`,
+      400,
+      { code: 'MILESTONE_MISMATCH', age }
+    );
+  }
+  const duplicate = await prisma.suKien.findFirst({
+    where: {
+      maCayGiaPha: params.treeId,
+      loaiSuKien: 'Mừng thọ',
+      maNhanVatChinh: member.maThanhVien,
+      maMocTuoi: milestone.maMocTuoi,
+      ngayDienRa: { startsWith: year },
+      ...(params.eventId ? { maSuKien: { not: params.eventId } } : {}),
+    },
+  });
+  if (duplicate) {
+    throw new AppError(`Đã có lễ mừng thọ ${age} tuổi cho ${member.hoTen} trong năm ${year}.`, 409, {
+      code: 'EVENT_EXISTS',
+    });
+  }
+  return milestone.maMocTuoi;
+}
+
 export async function createEvent(
   treeId: string,
   input: {
@@ -369,21 +461,22 @@ export async function createEvent(
     );
   }
 
-  if (input.maMocTuoi) {
-    const milestone = await prisma.mocTuoiMungTho.findUnique({
-      where: { maMocTuoi: input.maMocTuoi },
-    });
-    if (!milestone) {
-      throw new AppError(`Mốc tuổi mừng thọ "${input.maMocTuoi}" không tồn tại.`, 400);
-    }
-  }
+  await assertHost(treeId, input.maNguoiChuTri);
+  const maMocTuoi = await resolveEventRules({
+    treeId,
+    loaiSuKien: input.loaiSuKien,
+    member: mainMember,
+    ngayDienRa: input.ngayDienRa,
+    maMocTuoi: input.maMocTuoi ?? null,
+    checkDate: true,
+  });
 
   if (input.maKetThuc) {
     const death = await prisma.ketThuc.findUnique({
       where: { maKetThuc: input.maKetThuc },
     });
-    if (!death) {
-      throw new AppError(`Hồ sơ kết thúc "${input.maKetThuc}" không tồn tại.`, 400);
+    if (!death || death.maThanhVien !== input.maNhanVatChinh || input.loaiSuKien !== 'Giỗ') {
+      throw new AppError(`Hồ sơ kết thúc "${input.maKetThuc}" không khớp với lễ giỗ này.`, 400);
     }
   }
 
@@ -400,7 +493,7 @@ export async function createEvent(
       maNhanVatChinh: input.maNhanVatChinh,
       maNguoiChuTri: input.maNguoiChuTri,
       maKetThuc: input.maKetThuc ?? null,
-      maMocTuoi: input.maMocTuoi ?? null,
+      maMocTuoi,
       tenSuKien: input.tenSuKien.trim(),
       loaiSuKien: input.loaiSuKien,
       ngayDienRa: input.ngayDienRa,
@@ -440,31 +533,43 @@ export async function updateEvent(
     throw new AppError(`Không tìm thấy sự kiện "${eventId}" trong cây gia phả "${treeId}".`, 404);
   }
 
-  if (input.maNhanVatChinh) {
-    const mainMember = await prisma.thanhVien.findUnique({
-      where: { maThanhVien: input.maNhanVatChinh },
-    });
-    if (!mainMember || mainMember.maCayGiaPha !== treeId) {
-      throw new AppError('Nhân vật chính phải thuộc cùng cây gia phả.', 400);
-    }
+  const loaiSuKien = (input.loaiSuKien ?? existing.loaiSuKien) as EventType;
+  const maNhanVatChinh = input.maNhanVatChinh ?? existing.maNhanVatChinh;
+  const ngayDienRa = input.ngayDienRa ?? existing.ngayDienRa;
+
+  const typeChanged = loaiSuKien !== existing.loaiSuKien;
+  const mainChanged = maNhanVatChinh !== existing.maNhanVatChinh;
+  const dateChanged = ngayDienRa !== existing.ngayDienRa;
+
+  if (existing.maKetThuc && (typeChanged || mainChanged)) {
+    throw new AppError(
+      'Lễ giỗ gắn với hồ sơ kết thúc, không thể đổi loại sự kiện hoặc nhân vật chính.',
+      409,
+      { code: 'DEATH_LINKED_EVENT' }
+    );
   }
 
-  if (input.maNguoiChuTri) {
-    const hostMember = await prisma.thanhVien.findUnique({
-      where: { maThanhVien: input.maNguoiChuTri },
-    });
-    if (!hostMember || hostMember.maCayGiaPha !== treeId) {
-      throw new AppError('Người chủ trì phải thuộc cùng cây gia phả.', 400);
-    }
+  const mainMember = await prisma.thanhVien.findUnique({ where: { maThanhVien: maNhanVatChinh } });
+  if (!mainMember || mainMember.maCayGiaPha !== treeId) {
+    throw new AppError('Nhân vật chính phải thuộc cùng cây gia phả.', 400);
   }
 
-  if (input.maMocTuoi !== undefined && input.maMocTuoi !== null) {
-    const milestone = await prisma.mocTuoiMungTho.findUnique({
-      where: { maMocTuoi: input.maMocTuoi },
+  if (input.maNguoiChuTri && input.maNguoiChuTri !== existing.maNguoiChuTri) {
+    await assertHost(treeId, input.maNguoiChuTri);
+  }
+
+  let maMocTuoi = existing.maMocTuoi;
+  const milestoneChanged = input.maMocTuoi !== undefined && input.maMocTuoi !== existing.maMocTuoi;
+  if (typeChanged || mainChanged || dateChanged || milestoneChanged) {
+    maMocTuoi = await resolveEventRules({
+      treeId,
+      eventId,
+      loaiSuKien,
+      member: mainMember,
+      ngayDienRa,
+      maMocTuoi: input.maMocTuoi ?? null,
+      checkDate: typeChanged || dateChanged,
     });
-    if (!milestone) {
-      throw new AppError(`Mốc tuổi mừng thọ "${input.maMocTuoi}" không tồn tại.`, 400);
-    }
   }
 
   const nextLunar: { ngayAmLich?: number | null; thangAmLich?: number | null } = {};
@@ -491,7 +596,7 @@ export async function updateEvent(
       ...(input.loaiSuKien !== undefined ? { loaiSuKien: input.loaiSuKien } : {}),
       ...(input.maNhanVatChinh !== undefined ? { maNhanVatChinh: input.maNhanVatChinh } : {}),
       ...(input.maNguoiChuTri !== undefined ? { maNguoiChuTri: input.maNguoiChuTri } : {}),
-      ...(input.maMocTuoi !== undefined ? { maMocTuoi: input.maMocTuoi } : {}),
+      maMocTuoi,
       ...(input.ngayDienRa !== undefined ? { ngayDienRa: input.ngayDienRa } : {}),
       ...nextLunar,
       ...(input.diaDiem !== undefined ? { diaDiem: input.diaDiem.trim() } : {}),

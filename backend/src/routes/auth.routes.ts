@@ -12,6 +12,12 @@ import {
 } from '../schemas/auth.schema.js';
 import * as authService from '../services/auth.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { AppError } from '../utils/errors.js';
+import {
+  assertLoginAllowed,
+  clearLoginFailures,
+  recordLoginFailure,
+} from '../utils/loginThrottle.js';
 import { sendOk } from '../utils/response.js';
 
 export const authRouter = Router();
@@ -21,8 +27,16 @@ authRouter.post(
   '/auth/login',
   asyncHandler(async (req, res) => {
     const body = loginSchema.parse(req.body);
-    const result = await authService.login(body.tenDangNhap, body.matKhau);
-    sendOk(res, 'Đăng nhập thành công.', result);
+    const throttleKey = `${req.ip}|${body.tenDangNhap.toLowerCase()}`;
+    assertLoginAllowed(throttleKey);
+    try {
+      const result = await authService.login(body.tenDangNhap, body.matKhau);
+      clearLoginFailures(throttleKey);
+      sendOk(res, 'Đăng nhập thành công.', result);
+    } catch (err) {
+      if (err instanceof AppError && err.status === 401) recordLoginFailure(throttleKey);
+      throw err;
+    }
   })
 );
 

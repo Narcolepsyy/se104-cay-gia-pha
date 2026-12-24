@@ -2,9 +2,11 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../db/prisma.js';
 import {
+  requireAnyPermission,
   requireAuth,
   requireLinkedMember,
   requirePermission,
+  requireTreeAccess,
   requireWritePermission,
 } from '../middleware/auth.middleware.js';
 import { memberSearchQuerySchema, treeIdSchema } from '../schemas/memberSearch.schema.js';
@@ -45,6 +47,7 @@ import {
   updateParams,
 } from '../services/settings.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { formatVnd, MAX_VOUCHER_AMOUNT } from '../utils/money.js';
 import { sendError, sendOk } from '../utils/response.js';
 import { achievementSchema } from '../validators/achievement.validator.js';
 import { createDeathSchema } from '../validators/death.validator.js';
@@ -52,12 +55,32 @@ import { createMemberSchema, updateMemberSchema } from '../validators/member.val
 
 export const membersRouter = Router();
 
+/** Các màn hình có danh sách chọn thành viên hoặc hiển thị hồ sơ thành viên. */
+const requireMemberView = requireAnyPermission(
+  'dashboard',
+  'da-pha-he',
+  'tra-cuu',
+  'tiep-nhan',
+  'thanh-tich',
+  'ket-thuc',
+  'su-kien',
+  'xung-ho',
+  'bao-cao',
+  'quy-dong-ho',
+  'tai-khoan'
+);
+
 const fundInputSchema = z.object({
   memberId: z.string().min(1),
   reasonId: z.string().min(1),
   date: z.string().min(1),
-  amount: z.number().int().positive(),
-  note: z.string().optional(),
+  amount: z
+    .number()
+    .int('Số tiền phải là số nguyên.')
+    .positive('Số tiền phải lớn hơn 0.')
+    .max(MAX_VOUCHER_AMOUNT, `Số tiền mỗi phiếu tối đa ${formatVnd(MAX_VOUCHER_AMOUNT)}.`),
+  note: z.string().trim().max(500, 'Ghi chú tối đa 500 ký tự.').optional(),
+  achievementTypeId: z.string().trim().min(1).nullish(),
 });
 
 // BM3 multi-criteria member search (MH05)
@@ -87,6 +110,7 @@ membersRouter.get(
 membersRouter.get(
   '/trees/:treeId/members/all',
   requireAuth,
+  requireMemberView,
   asyncHandler(async (req, res) => {
     const treeId = String(req.params.treeId).trim();
     const members = await listMembersByTree(treeId);
@@ -99,6 +123,7 @@ membersRouter.post(
   '/trees/:treeId/members',
   requireAuth,
   requireWritePermission('tiep-nhan'),
+  requireTreeAccess,
   asyncHandler(async (req, res) => {
     const treeId = String(req.params.treeId).trim();
     const body = createMemberSchema.parse(req.body);
@@ -116,6 +141,7 @@ membersRouter.put(
   '/members/:id',
   requireAuth,
   requireWritePermission('tiep-nhan'),
+  requireTreeAccess,
   asyncHandler(async (req, res) => {
     const memberId = String(req.params.id).trim();
     const body = updateMemberSchema.parse(req.body);
@@ -132,6 +158,7 @@ membersRouter.delete(
   '/members/:id',
   requireAuth,
   requireWritePermission('tiep-nhan'),
+  requireTreeAccess,
   asyncHandler(async (req, res) => {
     const memberId = String(req.params.id).trim();
     const deleted = await deleteMemberById(memberId);
@@ -163,6 +190,7 @@ membersRouter.get(
 membersRouter.get(
   '/trees/:treeId/deaths',
   requireAuth,
+  requireMemberView,
   asyncHandler(async (req, res) => {
     const deaths = await listDeaths(String(req.params.treeId).trim());
     sendOk(res, 'Đã tải hồ sơ kết thúc.', deaths);
@@ -173,6 +201,7 @@ membersRouter.post(
   '/trees/:treeId/deaths',
   requireAuth,
   requireWritePermission('ket-thuc'),
+  requireTreeAccess,
   asyncHandler(async (req, res) => {
     const body = createDeathSchema.parse(req.body);
     const created = await createDeath(String(req.params.treeId).trim(), body);
@@ -184,6 +213,7 @@ membersRouter.post(
 membersRouter.get(
   '/trees/:treeId/achievements',
   requireAuth,
+  requireMemberView,
   asyncHandler(async (req, res) => {
     sendOk(res, 'Đã tải thành tích.', await listAchievements(String(req.params.treeId).trim()));
   })
@@ -193,6 +223,7 @@ membersRouter.post(
   '/trees/:treeId/achievements',
   requireAuth,
   requireWritePermission('thanh-tich'),
+  requireTreeAccess,
   asyncHandler(async (req, res) => {
     const created = await createAchievement(
       String(req.params.treeId).trim(),
@@ -206,6 +237,7 @@ membersRouter.put(
   '/trees/:treeId/achievements/:id',
   requireAuth,
   requireWritePermission('thanh-tich'),
+  requireTreeAccess,
   asyncHandler(async (req, res) => {
     const updated = await updateAchievement(
       String(req.params.treeId).trim(),
@@ -220,6 +252,7 @@ membersRouter.delete(
   '/trees/:treeId/achievements/:id',
   requireAuth,
   requireWritePermission('thanh-tich'),
+  requireTreeAccess,
   asyncHandler(async (req, res) => {
     const deleted = await deleteAchievement(
       String(req.params.treeId).trim(),
@@ -340,6 +373,7 @@ membersRouter.get(
   '/trees/:treeId/fund/receipts',
   requireAuth,
   requirePermission('quy-dong-ho'),
+  requireTreeAccess,
   asyncHandler(async (req, res) => {
     sendOk(res, 'Đã tải phiếu thu.', await listReceipts(String(req.params.treeId)));
   })
@@ -349,6 +383,7 @@ membersRouter.post(
   '/trees/:treeId/fund/receipts',
   requireAuth,
   requireWritePermission('quy-dong-ho'),
+  requireTreeAccess,
   requireLinkedMember,
   asyncHandler(async (req, res) => {
     const created = await createReceipt(
@@ -364,6 +399,7 @@ membersRouter.delete(
   '/trees/:treeId/fund/receipts/:id',
   requireAuth,
   requireWritePermission('quy-dong-ho'),
+  requireTreeAccess,
   requireLinkedMember,
   asyncHandler(async (req, res) => {
     sendOk(
@@ -378,6 +414,7 @@ membersRouter.get(
   '/trees/:treeId/fund/disbursements',
   requireAuth,
   requirePermission('quy-dong-ho'),
+  requireTreeAccess,
   asyncHandler(async (req, res) => {
     sendOk(res, 'Đã tải phiếu chi.', await listDisbursements(String(req.params.treeId)));
   })
@@ -387,6 +424,7 @@ membersRouter.post(
   '/trees/:treeId/fund/disbursements',
   requireAuth,
   requireWritePermission('quy-dong-ho'),
+  requireTreeAccess,
   requireLinkedMember,
   asyncHandler(async (req, res) => {
     const created = await createDisbursement(
@@ -402,6 +440,7 @@ membersRouter.delete(
   '/trees/:treeId/fund/disbursements/:id',
   requireAuth,
   requireWritePermission('quy-dong-ho'),
+  requireTreeAccess,
   requireLinkedMember,
   asyncHandler(async (req, res) => {
     sendOk(
@@ -416,6 +455,7 @@ membersRouter.get(
   '/trees/:treeId/fund/summary',
   requireAuth,
   requirePermission('quy-dong-ho'),
+  requireTreeAccess,
   asyncHandler(async (req, res) => {
     sendOk(res, 'Đã tổng hợp quỹ.', await getFundSummary(String(req.params.treeId)));
   })

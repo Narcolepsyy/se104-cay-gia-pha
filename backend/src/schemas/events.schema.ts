@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import { normalizeDateOnly } from '../services/member.rules.js';
 
 const isoDateSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày phải đúng định dạng YYYY-MM-DD.');
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày phải đúng định dạng YYYY-MM-DD.')
+  .refine((value) => normalizeDateOnly(value) !== null, 'Ngày không tồn tại trên lịch.');
 
 export const eventTypeEnum = z.enum(['Giỗ', 'Mừng thọ', 'Sự kiện vui']);
 

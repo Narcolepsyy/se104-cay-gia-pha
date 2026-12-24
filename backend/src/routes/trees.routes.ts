@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { prisma } from '../db/prisma.js';
 import {
   requireAuth,
@@ -16,17 +16,27 @@ import {
   treeSummary,
   updateTree,
 } from '../services/tree.service.js';
+import { isTreeOwner, listManagedTreeIds } from '../services/access.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendError, sendOk } from '../utils/response.js';
 
 export const treesRouter = Router();
 
+/** Đổi tên, xóa và xuất toàn bộ dữ liệu của cây: chỉ người tạo cây hoặc quản trị gốc. */
+const requireTreeOwner: RequestHandler = (req, res, next) => {
+  if (!isTreeOwner(req.auth!, res.locals.tree)) {
+    sendError(res, 'Chỉ người tạo cây gia phả hoặc quản trị hệ thống mới được thực hiện thao tác này.', 403);
+    return;
+  }
+  next();
+};
+
 treesRouter.get(
   '/',
   requireAuth,
   requirePermission('da-pha-he'),
-  asyncHandler(async (_req, res) => {
-    sendOk(res, 'Danh sách cây gia phả', await listTrees());
+  asyncHandler(async (req, res) => {
+    sendOk(res, 'Danh sách cây gia phả', await listTrees(req.auth!));
   })
 );
 
@@ -61,6 +71,7 @@ treesRouter.put(
   requireAuth,
   requireWritePermission('da-pha-he'),
   treeScope,
+  requireTreeOwner,
   asyncHandler(async (req, res) => {
     const body = treeBodySchema.parse(req.body);
     const updated = await updateTree(res.locals.treeId, body);
@@ -73,6 +84,7 @@ treesRouter.delete(
   requireAuth,
   requireWritePermission('da-pha-he'),
   treeScope,
+  requireTreeOwner,
   asyncHandler(async (req, res) => {
     const treeId: string = res.locals.treeId;
     const force = req.query.force === 'true';
@@ -114,8 +126,15 @@ treesRouter.get(
   requireAuth,
   requirePermission('da-pha-he'),
   treeScope,
-  asyncHandler(async (_req, res) => {
-    sendOk(res, 'Số liệu tổng quan của cây gia phả', await treeSummary(res.locals.treeId));
+  asyncHandler(async (req, res) => {
+    const includeFund =
+      req.auth!.permissions.includes('quy-dong-ho') &&
+      (await listManagedTreeIds(req.auth!)).has(res.locals.treeId);
+    sendOk(
+      res,
+      'Số liệu tổng quan của cây gia phả',
+      await treeSummary(res.locals.treeId, includeFund)
+    );
   })
 );
 
@@ -124,6 +143,7 @@ treesRouter.get(
   requireAuth,
   requireWritePermission('da-pha-he'),
   treeScope,
+  requireTreeOwner,
   asyncHandler(async (_req, res) => {
     sendOk(
       res,

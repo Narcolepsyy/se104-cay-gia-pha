@@ -199,7 +199,7 @@ test('POST/PUT/DELETE events enforce validation, death-linked protection, and wr
       loaiSuKien: 'Sự kiện vui',
       maNhanVatChinh: 'TV009',
       maNguoiChuTri: 'TV012',
-      ngayDienRa: '2026-02-20',
+      ngayDienRa: '2099-01-24',
       diaDiem: 'Từ đường Đông Ngạc',
     }),
   });

@@ -2,6 +2,7 @@ import { prisma } from '../db/prisma.js';
 import { nextCode } from '../utils/codeGen.js';
 import { AppError } from '../utils/errors.js';
 import { solarIsoToLunar, solarDateForLunarInYear } from '../utils/lunar.js';
+import { spouseRelationIds } from '../utils/relations.js';
 import { normalizeBirthDateTime, parseComparableTimestamp } from './member.rules.js';
 // Comparable timestamps encode wall time as UTC; interpret it in Vietnam (UTC+7).
 export function isFutureVietnamWallTime(wallTime: number, now = Date.now()): boolean { return wallTime > now + 7 * 60 * 60 * 1000; }
@@ -34,6 +35,14 @@ export async function createDeath(treeId: string, input: DeathInput) {
         const place = await tx.diaDiemMaiTang.findUnique({ where: { maDiaDiem: input.maDiaDiem } });
         const host = await tx.thanhVien.findFirst({ where: { maThanhVien: input.maNguoiChuTri, maCayGiaPha: treeId } });
         if (!reason || !place || !host) throw new AppError('Nguyên nhân, địa điểm hoặc người chủ trì không hợp lệ.', 400, { code: 'INVALID_REFERENCE' });
+        if (host.maThanhVien === member.maThanhVien || host.trangThai !== 'Còn sống') {
+            const otherLiving = await tx.thanhVien.count({ where: { maCayGiaPha: treeId, trangThai: 'Còn sống', maThanhVien: { not: member.maThanhVien } } });
+            if (otherLiving > 0) throw new AppError('Người chủ trì lễ giỗ phải là thành viên còn sống khác người đã mất.', 400, { code: 'INVALID_HOST' });
+        }
+        const deathDay = date.slice(0, 10);
+        const relations = await tx.loaiQuanHe.findMany();
+        const spouses = await tx.thanhVien.findMany({ where: { maCayGiaPha: treeId, maLoaiQuanHe: { in: [...spouseRelationIds(relations)] }, OR: [{ maThanhVien: member.maThanhVien }, { maThanhVienCu: member.maThanhVien }] }, select: { ngayPhatSinh: true } });
+        if (spouses.some((s) => s.ngayPhatSinh.slice(0, 10) > deathDay)) throw new AppError('Ngày mất không được trước ngày kết hôn đã ghi nhận.', 400, { code: 'INVALID_DATE' });
         const deaths = await tx.ketThuc.findMany({ select: { maKetThuc: true } });
         const events = await tx.suKien.findMany({ select: { maSuKien: true } });
         const deathId = nextCode('KT', deaths.map((d) => d.maKetThuc));

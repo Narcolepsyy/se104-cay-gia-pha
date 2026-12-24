@@ -5,6 +5,7 @@ import { env } from './config/env.js';
 import { openApiSpec } from './docs/openapi.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { authRouter } from './routes/auth.routes.js';
+import { backupRouter } from './routes/backup.routes.js';
 import { bootstrapRouter } from './routes/bootstrap.routes.js';
 import { eventsRouter } from './routes/events.routes.js';
 import { healthRouter } from './routes/health.routes.js';
@@ -15,6 +16,8 @@ import { sendOk } from './utils/response.js';
 
 export function createApp() {
   const app = express();
+  // Chỉ tin X-Forwarded-For do proxy nội bộ (nginx trong Docker) gắn vào
+  app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 
   const allowedOrigins = env.corsOrigin
     .split(',')
@@ -28,6 +31,7 @@ export function createApp() {
       credentials: true,
     })
   );
+  app.use('/api', backupRouter);
   app.use(express.json({ limit: '2mb' }));
 
   app.get('/api', (_req, res) => {
@@ -37,7 +41,7 @@ export function createApp() {
         health: 'GET /api/health',
         openapi: 'GET /api/openapi.json',
         bootstrap: 'GET /api/bootstrap',
-        backup: 'GET /api/backup/export',
+        backup: 'GET /api/backup/export | GET|POST /api/backups | POST /api/backups/:fileName/restore | POST /api/backup/restore',
         auth: 'POST /api/auth/login | POST /api/auth/guest | GET /api/auth/me | POST /api/auth/refresh | PUT /api/auth/change-password',
         accounts: 'GET|POST /api/accounts | GET|PUT|DELETE /api/accounts/:username | PATCH /api/accounts/:username/status',
         roles: 'GET|POST /api/roles | GET|PUT /api/roles/:id/permissions',

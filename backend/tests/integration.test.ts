@@ -28,6 +28,7 @@ test('POST /api/auth/refresh issues fresh JWT and enforces active account status
     body: JSON.stringify({
       tenDangNhap: 'refresh_user',
       matKhau: 'secret123',
+      maThanhVien: 'TV016',
       maNhomQuyen: 'NQ_MEMBER',
     }),
   });
@@ -94,7 +95,7 @@ test('GET /api/bootstrap requires auth, returns sanitized 23-table snapshot, and
       loaiSuKien: 'Sự kiện vui',
       maNhanVatChinh: 'TV009',
       maNguoiChuTri: 'TV012',
-      ngayDienRa: '2026-10-01',
+      ngayDienRa: '2099-10-01',
     }),
   });
   assert.equal(evRes.status, 201);

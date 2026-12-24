@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   requireAuth,
   requirePermission,
+  requireTreeAccess,
   requireWritePermission,
 } from '../middleware/auth.middleware.js';
 import {
@@ -33,6 +34,7 @@ eventsRouter.post(
   '/trees/:treeId/events/scan-longevity',
   requireAuth,
   requireWritePermission('su-kien'),
+  requireTreeAccess,
   asyncHandler(async (req, res) => {
     const body = scanLongevitySchema.parse(req.body ?? {});
     const result = await eventsService.scanLongevityEvents(String(req.params.treeId), body.year);
@@ -59,6 +61,7 @@ eventsRouter.post(
   '/trees/:treeId/events',
   requireAuth,
   requireWritePermission('su-kien'),
+  requireTreeAccess,
   asyncHandler(async (req, res) => {
     const body = createEventSchema.parse(req.body);
     const created = await eventsService.createEvent(String(req.params.treeId), body);
@@ -70,6 +73,7 @@ eventsRouter.put(
   '/trees/:treeId/events/:eventId',
   requireAuth,
   requireWritePermission('su-kien'),
+  requireTreeAccess,
   asyncHandler(async (req, res) => {
     const body = updateEventSchema.parse(req.body);
     const updated = await eventsService.updateEvent(
@@ -85,6 +89,7 @@ eventsRouter.delete(
   '/trees/:treeId/events/:eventId',
   requireAuth,
   requireWritePermission('su-kien'),
+  requireTreeAccess,
   asyncHandler(async (req, res) => {
     const deleted = await eventsService.deleteEvent(
       String(req.params.treeId),

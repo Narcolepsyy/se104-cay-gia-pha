@@ -51,7 +51,7 @@ model ThanhVien {
   cayGiaPha        CayGiaPha          @relation(fields: [maCayGiaPha], references: [maCayGiaPha], onDelete: Cascade)
   thanhVienCu      ThanhVien?         @relation("ThanhVienLienKetCu", fields: [maThanhVienCu], references: [maThanhVien])
   thanhVienMoiList ThanhVien[]        @relation("ThanhVienLienKetCu")
-  loaiQuanHe       LoaiQuanHe?        @relation(fields: [maLoaiQuanHe], references: [maLoaiQuanHe])
+  loaiQuanHe       LoaiQuanHe?        @relation(fields: [maLoaiQuanHe], references: [maLoaiQuanHe], onDelete: Restrict)
   cha              ThanhVien?         @relation("ThanhVienCha", fields: [maCha], references: [maThanhVien])
   conCuaCha        ThanhVien[]        @relation("ThanhVienCha")
   me               ThanhVien?         @relation("ThanhVienMe", fields: [maMe], references: [maThanhVien])
@@ -210,7 +210,7 @@ model SuKien {
   nhanVatChinh   ThanhVien       @relation("SuKienNhanVatChinh", fields: [maNhanVatChinh], references: [maThanhVien])
   nguoiChuTri    ThanhVien       @relation("SuKienNguoiChuTri", fields: [maNguoiChuTri], references: [maThanhVien])
   ketThuc        KetThuc?        @relation(fields: [maKetThuc], references: [maKetThuc])
-  mocTuoi        MocTuoiMungTho? @relation(fields: [maMocTuoi], references: [maMocTuoi])
+  mocTuoi        MocTuoiMungTho? @relation(fields: [maMocTuoi], references: [maMocTuoi], onDelete: Restrict)
 
   @@index([maCayGiaPha])
   @@map("SUKIEN")
@@ -233,7 +233,7 @@ model PhieuThuQuy {
   maThanhVienDong String
   maLoaiThuChi    String
   ngayThu         String
-  soTienThu       Int
+  soTienThu       BigInt
   maThuQuy        String
   ghiChu          String     @default("")
 
@@ -253,7 +253,7 @@ model PhieuChiQuy {
   maThanhVienNhan String
   maLoaiThuChi    String
   ngayChi         String
-  soTienChi       Int
+  soTienChi       BigInt
   maThuQuy        String
   ghiChu          String     @default("")
 

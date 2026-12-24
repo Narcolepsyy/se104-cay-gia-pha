@@ -1,5 +1,6 @@
 import { prisma } from '../db/prisma.js';
 import { AppError } from '../utils/errors.js';
+import { spouseRelationIds } from '../utils/relations.js';
 
 export function parseReportRange(from: unknown, to: unknown) {
   const fromYear = Number(from);
@@ -19,16 +20,18 @@ async function requireTree(treeId: string) {
 
 export async function getDemographicsReport(treeId: string, fromYear: number, toYear: number) {
   await requireTree(treeId);
-  const [members, deaths] = await Promise.all([
+  const [members, deaths, relations] = await Promise.all([
     prisma.thanhVien.findMany({ where: { maCayGiaPha: treeId }, select: { ngayGioSinh: true, ngayPhatSinh: true, maLoaiQuanHe: true } }),
     prisma.ketThuc.findMany({ where: { thanhVien: { maCayGiaPha: treeId } }, select: { ngayGioMat: true } }),
+    prisma.loaiQuanHe.findMany(),
   ]);
+  const spouseIds = spouseRelationIds(relations);
   const years = Array.from({ length: toYear - fromYear + 1 }, (_, i) => ({ maCayGiaPha: treeId, nam: fromYear + i, soLuongSinh: 0, soLuongKetHon: 0, soLuongMat: 0 }));
   const byYear = new Map(years.map(row => [row.nam, row]));
   for (const member of members) {
     const birth = byYear.get(Number(member.ngayGioSinh.slice(0, 4)));
     if (birth) birth.soLuongSinh++;
-    if (member.maLoaiQuanHe === 'LQH02') {
+    if (member.maLoaiQuanHe && spouseIds.has(member.maLoaiQuanHe)) {
       const marriage = byYear.get(Number(member.ngayPhatSinh.slice(0, 4)));
       if (marriage) marriage.soLuongKetHon++;
     }

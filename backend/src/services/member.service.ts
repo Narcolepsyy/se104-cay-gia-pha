@@ -126,6 +126,30 @@ export async function updateMemberById(
       catalogs,
     });
 
+    const birthDay = resolved.ngayGioSinh.slice(0, 10);
+    const [death, firstAchievement] = await Promise.all([
+      tx.ketThuc.findUnique({ where: { maThanhVien: memberId }, select: { ngayGioMat: true } }),
+      tx.ghiNhanThanhTich.findFirst({
+        where: { maThanhVien: memberId },
+        orderBy: { ngayPhatSinh: 'asc' },
+        select: { ngayPhatSinh: true },
+      }),
+    ]);
+    if (death && death.ngayGioMat < resolved.ngayGioSinh) {
+      throw new AppError('Ngày sinh không được sau ngày mất đã ghi nhận.', 400, {
+        code: 'INVALID_DATE',
+        fieldErrors: { ngayGioSinh: [`Thành viên đã mất ngày ${death.ngayGioMat.slice(0, 10)}.`] },
+      });
+    }
+    if (firstAchievement && firstAchievement.ngayPhatSinh.slice(0, 10) < birthDay) {
+      throw new AppError('Ngày sinh không được sau ngày đạt thành tích đã ghi nhận.', 400, {
+        code: 'INVALID_DATE',
+        fieldErrors: {
+          ngayGioSinh: [`Có thành tích ngày ${firstAchievement.ngayPhatSinh.slice(0, 10)}.`],
+        },
+      });
+    }
+
     const updated = await tx.thanhVien.update({
       where: { maThanhVien: memberId },
       data: {

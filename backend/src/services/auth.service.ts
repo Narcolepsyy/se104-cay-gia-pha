@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { getVietnamTodayIso } from '../utils/codeGen.js';
 import { AppError } from '../utils/errors.js';
+import { INPUT_FUNCTIONS } from './access.service.js';
 
 export interface SafeAccount {
   tenDangNhap: string;
@@ -280,6 +281,26 @@ export async function getAccountByUsername(username: string) {
   return sanitizeAccount(account);
 }
 
+function assertMemberLinked(maNhomQuyen: string, maThanhVien: string | null) {
+  if (maNhomQuyen === 'NQ_MEMBER' && !maThanhVien) {
+    throw new AppError(
+      'Tài khoản nhóm Thành viên phải liên kết với một thành viên trong phả hệ (QĐ11).',
+      400,
+      { code: 'MEMBER_LINK_REQUIRED' }
+    );
+  }
+}
+
+function assertGuestReadOnly(maNhomQuyen: string, permissions: string[]) {
+  if (maNhomQuyen === 'NQ_GUEST' && permissions.some((code) => INPUT_FUNCTIONS.has(code))) {
+    throw new AppError(
+      'Nhóm Khách chỉ được xem, không thể cấp chức năng nhập liệu hoặc quản trị (QĐ11).',
+      400,
+      { code: 'GUEST_READ_ONLY' }
+    );
+  }
+}
+
 export async function createAccount(input: {
   tenDangNhap: string;
   matKhau: string;
@@ -305,6 +326,7 @@ export async function createAccount(input: {
 
   let linkedMemberName: string | undefined;
   const maThanhVien = input.maThanhVien ?? null;
+  assertMemberLinked(input.maNhomQuyen, maThanhVien);
   if (maThanhVien) {
     const member = await prisma.thanhVien.findUnique({ where: { maThanhVien } });
     if (!member) {
@@ -377,6 +399,13 @@ export async function updateAccount(
     if (!role) {
       throw new AppError(`Nhóm quyền "${input.maNhomQuyen}" không tồn tại.`, 400);
     }
+  }
+
+  if (input.maNhomQuyen !== undefined || input.maThanhVien !== undefined) {
+    assertMemberLinked(
+      input.maNhomQuyen ?? existing.maNhomQuyen,
+      input.maThanhVien === undefined ? existing.maThanhVien : input.maThanhVien
+    );
   }
 
   let linkedMemberName: string | undefined;
@@ -585,6 +614,7 @@ export async function updateRolePermissions(roleId: string, permissions: string[
   }
 
   const uniquePermissions = Array.from(new Set(permissions));
+  assertGuestReadOnly(roleId, uniquePermissions);
 
   if (uniquePermissions.length > 0) {
     const validFns = await prisma.chucNang.findMany({
