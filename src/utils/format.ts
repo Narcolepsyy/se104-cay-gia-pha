@@ -27,13 +27,16 @@ export function formatDateTimeVN(iso: string | null | undefined): string {
   return `${dStr} ${timePart.slice(0, 5)}`;
 }
 
-const TYPED_DATE = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:\s+(\d{1,2})[:h](\d{2}))?\s*$/;
+const TYPED_DATE =
+  /^(?:(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*|(\d{2})[/.-]?(\d{2})[/.-]?)(\d{4})(?:[\s,]*(\d{1,2})\s*[:h]?\s*(\d{2}))?$/;
 
-/** Đổi chữ người dùng gõ "24/12/2026 08:30" sang dạng lưu trữ; trả về null khi chưa đúng. */
+/** Đổi chữ người dùng gõ "24/12/2026 08:30" hoặc "24122026" sang dạng lưu trữ; chưa đúng thì trả về null. */
 export function parseDateVN(text: string, withTime = false): string | null {
-  const match = TYPED_DATE.exec(text);
-  if (!match || withTime !== (match[4] !== undefined)) return null;
-  const [, day, month, year, hour, minute] = match;
+  const match = TYPED_DATE.exec(text.trim());
+  if (!match || withTime !== (match[7] !== undefined)) return null;
+  const day = match[1] ?? match[3];
+  const month = match[2] ?? match[4];
+  const [year, hour, minute] = match.slice(5);
   const iso = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
   const value = withTime ? `${iso}T${hour.padStart(2, '0')}:${minute}` : iso;
   return isValidDateInput(value, withTime) ? value : null;

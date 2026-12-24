@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   formatDateTimeVN,
@@ -7,6 +8,7 @@ import {
   parseDateVN,
   todayIso,
 } from '../../utils/format';
+import { editTypedDate } from '../../utils/typedDate';
 import { useGenealogy } from '../../store/GenealogyContext';
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -15,15 +17,6 @@ const pad = (n: number) => String(n).padStart(2, '0');
 function displayOf(value: string, withTime: boolean): string {
   if (!isValidDateInput(value, withTime)) return value;
   return withTime ? formatDateTimeVN(value) : formatDateVN(value);
-}
-
-/** Tự thêm dấu gạch chéo khi đang gõ tiếp ở cuối ô. */
-function withSeparators(next: string, previous: string, withTime: boolean): string {
-  if (next.length <= previous.length) return next;
-  if (/^\d{2}$/.test(next) || /^\d{2}\/\d{2}$/.test(next)) return `${next}/`;
-  if (withTime && /^\d{2}\/\d{2}\/\d{4}$/.test(next)) return `${next} `;
-  if (withTime && /^\d{2}\/\d{2}\/\d{4} \d{2}$/.test(next)) return `${next}:`;
-  return next;
 }
 
 /**
@@ -45,6 +38,7 @@ export const DateInput: React.FC<
   const lastSent = useRef(value);
   const wrapper = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
 
   // Giá trị đổi từ bên ngoài (mở hồ sơ để sửa, xóa trắng form) thì ô mới vẽ lại
   useEffect(() => {
@@ -56,7 +50,8 @@ export const DateInput: React.FC<
   useEffect(() => {
     if (!open) return;
     const close = (event: MouseEvent) => {
-      if (!wrapper.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!wrapper.current?.contains(target) && !popup.current?.contains(target)) setOpen(false);
     };
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
@@ -67,8 +62,9 @@ export const DateInput: React.FC<
     onChange(next);
   };
 
-  const handleType = (typed: string) => {
-    const next = withSeparators(typed, text, withTime);
+  const handleType = (field: HTMLInputElement) => {
+    const caretAtEnd = field.selectionStart === field.value.length;
+    const next = editTypedDate(field.value, text, caretAtEnd, withTime);
     setText(next);
     send(parseDateVN(next, withTime) ?? next.trim());
   };
@@ -102,9 +98,9 @@ export const DateInput: React.FC<
         autoComplete="off"
         disabled={disabled}
         placeholder={withTime ? 'dd/mm/yyyy giờ:phút' : 'dd/mm/yyyy'}
-        maxLength={withTime ? 16 : 10}
+        maxLength={40}
         value={text}
-        onChange={(e) => handleType(e.target.value)}
+        onChange={(e) => handleType(e.target)}
         onBlur={(e) => {
           setText(displayOf(value, withTime));
           onBlur?.(e);
@@ -125,6 +121,8 @@ export const DateInput: React.FC<
       </button>
       {open && (
         <CalendarPopup
+          ref={popup}
+          anchor={wrapper}
           selected={isValidDateInput(value, withTime) ? value.slice(0, 10) : ''}
           isLight={isLight}
           onPick={pick}
@@ -134,11 +132,17 @@ export const DateInput: React.FC<
   );
 };
 
+/**
+ * Lịch vẽ ở ngoài khung ứng dụng để không bị hộp thoại hay vùng cuộn cắt mất;
+ * tự nằm dưới ô ngày, hết chỗ thì lên trên hoặc ép vào trong màn hình.
+ */
 const CalendarPopup: React.FC<{
+  ref: React.RefObject<HTMLDivElement | null>;
+  anchor: React.RefObject<HTMLDivElement | null>;
   selected: string;
   isLight: boolean;
   onPick: (day: string) => void;
-}> = ({ selected, isLight, onPick }) => {
+}> = ({ ref, anchor, selected, isLight, onPick }) => {
   const today = todayIso();
   const [year, setYear] = useState(Number((selected || today).slice(0, 4)));
   const [month, setMonth] = useState(Number((selected || today).slice(5, 7)));
@@ -149,15 +153,44 @@ const CalendarPopup: React.FC<{
     setMonth(next.getUTCMonth() + 1);
   };
 
+  useLayoutEffect(() => {
+    const place = () => {
+      const popup = ref.current;
+      const field = anchor.current?.getBoundingClientRect();
+      if (!popup || !field) return;
+      const { offsetWidth: width, offsetHeight: height } = popup;
+      const below = field.bottom + 4;
+      const above = field.top - height - 4;
+      const fitsBelow = below + height <= window.innerHeight - 4;
+      const top = fitsBelow ? below : above >= 4 ? above : window.innerHeight - height - 4;
+      const left = Math.min(field.left, window.innerWidth - width - 4);
+      popup.style.top = `${Math.max(4, top)}px`;
+      popup.style.left = `${Math.max(4, left)}px`;
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [anchor, ref, year, month]);
+
+  // Lịch nằm ngoài form nên đưa con trỏ vào để dùng được bằng bàn phím
+  useEffect(() => {
+    ref.current?.querySelector('select')?.focus({ preventScroll: true });
+  }, [ref]);
+
   const leading = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
   const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const hover = isLight ? 'hover:bg-[#F0E4C8]' : 'hover:bg-[#33291C]';
 
-  return (
+  return createPortal(
     <div
+      ref={ref}
       role="group"
       aria-label="Lịch chọn ngày"
-      className={`absolute left-0 top-full z-40 mt-1 w-[17rem] max-w-[80vw] rounded-[2px] border p-3 text-xs shadow-xl ${
+      className={`fixed z-[60] w-[17rem] max-w-[80vw] rounded-[2px] border p-3 text-xs shadow-xl ${
         isLight
           ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#1B1714]'
           : 'border-[#C9A45C]/50 bg-[#1B1713] text-[#FAF4E6]'
@@ -227,6 +260,7 @@ const CalendarPopup: React.FC<{
             );
           })}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

@@ -14,7 +14,7 @@ import {
   isChildRelationCode,
   resolveAnchorSelection,
 } from '../utils/admitSelection';
-import { formatDateVN, todayIso } from '../utils/format';
+import { formatDateVN, isValidDateInput, todayIso } from '../utils/format';
 import { checkDate, collectErrors, requireText, type FieldErrors } from '../utils/validate';
 import { revealForm } from '../utils/revealForm';
 import { DateInput } from '../components/ui/DateInput';
@@ -650,7 +650,7 @@ export const AdmitMemberPage: React.FC = () => {
                   value={ngayGioSinh}
                   onChange={(value) => {
                     setNgayGioSinh(value);
-                    if (!editingMemberId && isChildRelation) {
+                    if (!editingMemberId && isChildRelation && isValidDateInput(value, true)) {
                       setNgayPhatSinh(value.slice(0, 10));
                     }
                   }}
