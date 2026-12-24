@@ -1,15 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
-import {
-  AlertTriangle,
-  ArrowDownLeft,
-  ArrowUpRight,
-  Printer,
-  ShieldCheck,
-  Wallet,
-} from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Printer, ShieldCheck, Wallet } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
-import { formatDateVN, formatVND, todayIso } from '../utils/format';
+import { formatDateVN, formatVND, isValidDateInput, todayIso } from '../utils/format';
+import { availableOn, MAX_VOUCHER_AMOUNT } from '../utils/fund';
+import { isCondolenceReason, isRewardReason } from '../utils/fundReasons';
+import {
+  checkDate,
+  checkInteger,
+  collectErrors,
+  requireChoice,
+  type FieldErrors,
+} from '../utils/validate';
+import { DateInput } from '../components/ui/DateInput';
+import { Field, HeritageForm, RequiredNote } from '../components/ui/Field';
 import {
   FeedbackBanner,
   HeritageCard,
@@ -22,7 +26,15 @@ import {
 } from '../components/ui/Primitives';
 import { AncientCoinIcon } from '../components/ui/ArchivalIcons';
 import { BrassCorner } from '../components/ui/HeritageArt';
-import { createFundDisbursement, createFundReceipt, deleteFundDisbursement, deleteFundReceipt, fetchFundDisbursements, fetchFundReceipts, fetchFundSummary } from '../services/fundApi';
+import {
+  createFundDisbursement,
+  createFundReceipt,
+  deleteFundDisbursement,
+  deleteFundReceipt,
+  fetchFundDisbursements,
+  fetchFundReceipts,
+  fetchFundSummary,
+} from '../services/fundApi';
 
 export const ClanFundPage: React.FC = () => {
   const {
@@ -54,30 +66,26 @@ export const ClanFundPage: React.FC = () => {
     [db.loaiThuChi]
   );
 
-  const defaultMemberId = useMemo(
-    () =>
-      treeMembers.find((m) => m.trangThai === 'Còn sống')?.maThanhVien ??
-      treeMembers[0]?.maThanhVien ??
-      '',
-    [treeMembers]
-  );
-
-  const [maThanhVienGD, setMaThanhVienGD] = useState(defaultMemberId);
+  const [maThanhVienGD, setMaThanhVienGD] = useState('');
   const [ngayGD, setNgayGD] = useState(todayIso());
-  const [maLoaiThuChi, setMaLoaiThuChi] = useState(thuReasons[0]?.maLoaiThuChi ?? '');
-  const [soTien, setSoTien] = useState('2000000');
+  const [maLoaiThuChi, setMaLoaiThuChi] = useState('');
+  const [soTien, setSoTien] = useState('');
   const [ghiChu, setGhiChu] = useState('');
-  const [selectedAwardType, setSelectedAwardType] = useState('');
+  const [maGhiNhan, setMaGhiNhan] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
 
   const refreshFund = async (treeId: string, signal?: AbortSignal) => {
     const [receipts, expenses, summary] = await Promise.all([
-      fetchFundReceipts(treeId, signal), fetchFundDisbursements(treeId, signal), fetchFundSummary(treeId, signal),
+      fetchFundReceipts(treeId, signal),
+      fetchFundDisbursements(treeId, signal),
+      fetchFundSummary(treeId, signal),
     ]);
     if (signal?.aborted) return;
-    const failed = [receipts, expenses, summary].find(result => !result.ok);
+    const failed = [receipts, expenses, summary].find((result) => !result.ok);
     if (failed || !receipts.data || !expenses.data || !summary.data) {
       setFeedback({ type: 'error', message: failed?.message ?? 'Không thể tải sổ quỹ.' });
       return;
@@ -91,39 +99,60 @@ export const ClanFundPage: React.FC = () => {
     return () => controller.abort();
   }, [activeTree?.maCayGiaPha]);
 
-  useEffect(() => {
-    if (prefill?.screen === 'quy-dong-ho') {
-      if (prefill.fundTab) setVoucherType(prefill.fundTab);
-      if (prefill.memberId) setMaThanhVienGD(prefill.memberId);
-      if (prefill.fundReasonCode) setMaLoaiThuChi(prefill.fundReasonCode);
-      if (prefill.fundAmount) setSoTien(String(prefill.fundAmount));
-      if (prefill.fundNote) setGhiChu(prefill.fundNote);
-      if (prefill.fundAwardType) setSelectedAwardType(prefill.fundAwardType);
-      clearPrefill();
-    }
-  }, [prefill, clearPrefill]);
+  const quotaOf = (achievementId: string) => {
+    const record = treeAchievements.find((a) => a.maGhiNhan === achievementId);
+    return db.loaiThanhTich.find((t) => t.maLoaiThanhTich === record?.maLoaiThanhTich)
+      ?.dinhMucKhenThuong;
+  };
 
-  useEffect(() => {
-    if (treeMembers.length > 0 && !treeMembers.some((m) => m.maThanhVien === maThanhVienGD)) {
-      setMaThanhVienGD(defaultMemberId);
-    }
-  }, [treeMembers, maThanhVienGD, defaultMemberId]);
-
-  const handleSwitchVoucherType = (next: 'thu' | 'chi') => {
-    setVoucherType(next);
-    const list = next === 'thu' ? thuReasons : chiReasons;
-    if (list[0]) setMaLoaiThuChi(list[0].maLoaiThuChi);
-    setSelectedAwardType('');
-    setFeedback(null);
+  const chooseAchievement = (id: string) => {
+    setMaGhiNhan(id);
+    const quota = quotaOf(id);
+    if (quota !== undefined) setSoTien(String(quota));
   };
 
   const handleReasonChange = (code: string) => {
     setMaLoaiThuChi(code);
-    const found = db.loaiThuChi.find((l) => l.maLoaiThuChi === code);
-    if (voucherType === 'chi' && found?.tenLoaiThuChi.toLowerCase().includes('phúng viếng')) {
+    setMaGhiNhan('');
+    const reason = chiReasons.find((l) => l.maLoaiThuChi === code);
+    if (reason && isCondolenceReason(reason)) {
       setSoTien(String(dinhMucPhungVieng));
       setGhiChu('Chi phúng viếng theo định mức dòng họ');
     }
+  };
+
+  // Mở từ màn hình Thành tích hoặc Kết thúc: điền sẵn phiếu chi khen thưởng, phúng viếng
+  useEffect(() => {
+    if (prefill?.screen !== 'quy-dong-ho') return;
+    setVoucherType('chi');
+    setMaThanhVienGD(prefill.memberId ?? '');
+    const reason = chiReasons.find(prefill.condolence ? isCondolenceReason : isRewardReason);
+    if (reason) handleReasonChange(reason.maLoaiThuChi);
+    if (prefill.achievementId) chooseAchievement(prefill.achievementId);
+    clearPrefill();
+  }, [prefill, clearPrefill]);
+
+  // Đổi sang cây khác thì người đã chọn không còn thuộc danh sách
+  useEffect(() => {
+    if (maThanhVienGD && !treeMembers.some((m) => m.maThanhVien === maThanhVienGD)) {
+      setMaThanhVienGD('');
+      setMaGhiNhan('');
+    }
+  }, [treeMembers, maThanhVienGD]);
+
+  const resetForm = () => {
+    setMaThanhVienGD('');
+    setMaLoaiThuChi('');
+    setMaGhiNhan('');
+    setSoTien('');
+    setGhiChu('');
+    setErrors({});
+  };
+
+  const handleSwitchVoucherType = (next: 'thu' | 'chi') => {
+    setVoucherType(next);
+    resetForm();
+    setFeedback(null);
   };
 
   const memberById = useMemo(
@@ -139,44 +168,77 @@ export const ClanFundPage: React.FC = () => {
     return undefined;
   }, [currentUser, db.thanhVien, treeMembers]);
 
-  const numericAmount = Number(soTien) || 0;
-  const isReward =
-    voucherType === 'chi' &&
-    (maLoaiThuChi === 'LTC04' ||
-      Boolean(
-        chiReasons
-          .find((l) => l.maLoaiThuChi === maLoaiThuChi)
-          ?.tenLoaiThuChi.toLowerCase()
-          .includes('khen thưởng')
-      ));
-  /** QĐ8: chỉ thưởng theo thành tích đã ghi nhận của chính người nhận. */
-  const awardOptions = useMemo(() => {
-    const earned = new Set(
-      treeAchievements.filter((a) => a.maThanhVien === maThanhVienGD).map((a) => a.maLoaiThanhTich)
-    );
-    return db.loaiThanhTich.filter((t) => earned.has(t.maLoaiThanhTich));
-  }, [treeAchievements, maThanhVienGD, db.loaiThanhTich]);
-  const awardType = awardOptions.find((t) => t.maLoaiThanhTich === selectedAwardType);
-  const wouldOverdraft = voucherType === 'chi' && numericAmount > fundSummary.balance;
+  const isThu = voucherType === 'thu';
+  const selectedReason = db.loaiThuChi.find((l) => l.maLoaiThuChi === maLoaiThuChi);
+  const isReward = Boolean(selectedReason && isRewardReason(selectedReason));
+  const isCondolence = Boolean(selectedReason && isCondolenceReason(selectedReason));
+  const quota = isReward ? quotaOf(maGhiNhan) : isCondolence ? dinhMucPhungVieng : undefined;
+
+  /** QĐ8: chỉ thưởng theo thành tích của chính người nhận, mỗi thành tích một lần. */
+  const memberAchievements = treeAchievements
+    .filter((a) => a.maThanhVien === maThanhVienGD)
+    .map((a) => ({
+      ...a,
+      tenLoai:
+        db.loaiThanhTich.find((t) => t.maLoaiThanhTich === a.maLoaiThanhTich)?.tenLoaiThanhTich ??
+        'Thành tích',
+      phieuDaChi: treeExpenses.find((e) => e.maGhiNhan === a.maGhiNhan)?.maPhieuChi,
+    }));
+
+  const available = isValidDateInput(ngayGD)
+    ? availableOn(ngayGD, treeReceipts, treeExpenses)
+    : fundSummary.balance;
+  const overdraftError =
+    !isThu && Number(soTien) > available
+      ? `Vượt số dư quỹ: ngày ${isValidDateInput(ngayGD) ? formatDateVN(ngayGD) : 'này'} chỉ còn chi được ${formatVND(available)}.`
+      : undefined;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeTree) return;
-    const payload = { memberId: maThanhVienGD, reasonId: maLoaiThuChi, date: ngayGD, amount: numericAmount, note: ghiChu, achievementTypeId: isReward ? awardType?.maLoaiThanhTich : undefined };
-    if (voucherType === 'thu') {
-      const res = await createFundReceipt(activeTree.maCayGiaPha, payload);
-      setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-      if (res.ok) { setGhiChu(''); await refreshFund(activeTree.maCayGiaPha); }
+    if (!activeTree || saving) return;
+    const problems = collectErrors({
+      memberId: requireChoice(maThanhVienGD, isThu ? 'người đóng góp' : 'người nhận tiền'),
+      reasonId: requireChoice(maLoaiThuChi, isThu ? 'nội dung thu' : 'lý do chi'),
+      date:
+        checkDate(ngayGD, isThu ? 'ngày thu' : 'ngày chi') ??
+        (ngayGD > todayIso() ? 'Ngày lập phiếu không được ở tương lai.' : undefined),
+      achievementId: isReward ? requireChoice(maGhiNhan, 'thành tích được thưởng') : undefined,
+      amount: checkInteger(soTien, 'số tiền', {
+        min: 1,
+        max: quota ?? MAX_VOUCHER_AMOUNT,
+        format: formatVND,
+      }),
+    });
+    setErrors(problems);
+    if (Object.keys(problems).length > 0 || overdraftError) return;
+
+    setSaving(true);
+    const create = isThu ? createFundReceipt : createFundDisbursement;
+    const res = await create(activeTree.maCayGiaPha, {
+      memberId: maThanhVienGD,
+      reasonId: maLoaiThuChi,
+      date: ngayGD,
+      amount: Number(soTien),
+      note: ghiChu,
+      achievementId: isReward ? maGhiNhan : undefined,
+    });
+    if (res.ok) {
+      await refreshFund(activeTree.maCayGiaPha);
+      resetForm();
+      setFeedback({ type: 'success', message: res.message });
     } else {
-      const res = await createFundDisbursement(activeTree.maCayGiaPha, payload);
-      setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-      if (res.ok) { setGhiChu(''); await refreshFund(activeTree.maCayGiaPha); }
+      setErrors(res.fieldErrors ?? {});
+      setFeedback({ type: 'error', message: res.message });
     }
+    setSaving(false);
   };
 
   const handleDelete = async (kind: 'thu' | 'chi', id: string) => {
     if (!activeTree) return;
-    const res = kind === 'thu' ? await deleteFundReceipt(activeTree.maCayGiaPha, id) : await deleteFundDisbursement(activeTree.maCayGiaPha, id);
+    const res =
+      kind === 'thu'
+        ? await deleteFundReceipt(activeTree.maCayGiaPha, id)
+        : await deleteFundDisbursement(activeTree.maCayGiaPha, id);
     setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
     if (res.ok) await refreshFund(activeTree.maCayGiaPha);
   };
@@ -229,7 +291,8 @@ export const ClanFundPage: React.FC = () => {
             <tbody>
               <tr>
                 <td>
-                  {voucher.type === 'thu' ? 'Người đóng góp' : 'Người nhận'}: {nameOf(voucher.memberId)}
+                  {voucher.type === 'thu' ? 'Người đóng góp' : 'Người nhận'}:{' '}
+                  {nameOf(voucher.memberId)}
                 </td>
                 <td>
                   {voucher.type === 'thu' ? 'Ngày thu' : 'Ngày chi'}: {formatDateVN(voucher.date)}
@@ -241,7 +304,8 @@ export const ClanFundPage: React.FC = () => {
                   {db.loaiThuChi.find((l) => l.maLoaiThuChi === voucher.reasonId)?.tenLoaiThuChi}
                 </td>
                 <td>
-                  {voucher.type === 'thu' ? 'Số tiền thu' : 'Số tiền chi'}: {formatVND(voucher.amount)}
+                  {voucher.type === 'thu' ? 'Số tiền thu' : 'Số tiền chi'}:{' '}
+                  {formatVND(voucher.amount)}
                 </td>
               </tr>
               <tr>
@@ -253,362 +317,364 @@ export const ClanFundPage: React.FC = () => {
         </section>
       )}
       <div className={voucher ? 'print:hidden' : undefined}>
-      <PageHeader
-        badge="Tài chính dòng họ"
-        title="Quản Lý Thu Chi Quỹ Dòng Họ"
-        subtitle="Lập phiếu thu đóng góp, phiếu chi khen thưởng hoặc phúng viếng và kiểm soát cân đối tồn quỹ tức thời."
-        actions={
-          <SecondaryButton icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>
-            In Sổ Quỹ
-          </SecondaryButton>
-        }
-      />
-
-      {/* Obsidian-Brass Financial Telemetry Strip */}
-      <div className="lacquer-panel relative mb-6 grid grid-cols-1 rounded-[3px] border border-[#C9A45C]/30 divide-y divide-[#C9A45C]/20 md:grid-cols-3 md:divide-x md:divide-y-0">
-        <BrassCorner position="tl" className="opacity-50" />
-        <BrassCorner position="br" className="opacity-50" />
-
-        <div className="p-5">
-          <div className="flex items-center justify-between font-mono text-[10.5px] font-semibold uppercase tracking-[0.15em] text-[#A89B87]">
-            <span>01. Tổng thu lũy kế</span>
-            <ArrowDownLeft className="h-3.5 w-3.5 text-[#52AC9C]" />
-          </div>
-          <div className="font-heritage mt-2 text-2xl font-bold text-[#7BD4C2]">
-            +{formatVND(fundSummary.totalIn)}
-          </div>
-          <div className="mt-1 text-xs text-[#9E907C]">{treeReceipts.length} chứng từ thu</div>
-        </div>
-
-        <div className="p-5">
-          <div className="flex items-center justify-between font-mono text-[10.5px] font-semibold uppercase tracking-[0.15em] text-[#A89B87]">
-            <span>02. Tổng chi lũy kế</span>
-            <ArrowUpRight className="h-3.5 w-3.5 text-[#E05259]" />
-          </div>
-          <div className="font-heritage mt-2 text-2xl font-bold text-[#F2969B]">
-            −{formatVND(fundSummary.totalOut)}
-          </div>
-          <div className="mt-1 text-xs text-[#9E907C]">{treeExpenses.length} chứng từ chi</div>
-        </div>
-
-        <div className="relative overflow-hidden bg-gradient-to-br from-[#231B11]/85 to-[#16120D] p-5">
-          <img
-            src="/art/clan-scroll-emblem.jpg"
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-4 -bottom-2 h-24 w-40 object-contain opacity-15 invert mix-blend-screen select-none"
-          />
-          <div className="relative z-10 flex items-center justify-between font-mono text-[10.5px] font-semibold uppercase tracking-[0.15em] text-[#D9B467]">
-            <span>03. Số dư quỹ hiện tại</span>
-            <AncientCoinIcon size={18} className="text-[#E5C682]" />
-          </div>
-          <div className="relative z-10 font-heritage mt-2 text-2xl font-bold text-[#FCF7EA]">
-            {formatVND(fundSummary.balance)}
-          </div>
-          <div className="relative z-10 mt-1 flex items-center gap-1.5 text-xs text-[#D9B467]">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span>Tự động kiểm soát chống chi vượt tồn quỹ</span>
-          </div>
-        </div>
-      </div>
-
-      {feedback && (
-        <FeedbackBanner
-          type={feedback.type}
-          message={feedback.message}
-          onClose={() => setFeedback(null)}
+        <PageHeader
+          badge="Tài chính dòng họ"
+          title="Quản Lý Thu Chi Quỹ Dòng Họ"
+          subtitle="Lập phiếu thu đóng góp, phiếu chi khen thưởng hoặc phúng viếng và kiểm soát cân đối tồn quỹ tức thời."
+          actions={
+            <SecondaryButton icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>
+              In Sổ Quỹ
+            </SecondaryButton>
+          }
         />
-      )}
 
-      {/* Voucher Form (Admin / Thủ quỹ only) */}
-      {editable && (
-        <HeritageCard
-          className="no-print mb-6"
-          title={
-            voucherType === 'thu'
-              ? 'Lập Phiếu Thu Quỹ Dòng Họ'
-              : 'Lập Phiếu Chi Quỹ Dòng Họ'
-          }
-          headerRight={
-            <div className="inline-flex rounded-[2px] border border-[#C9A45C]/30 bg-[#0D0B09] p-0.5">
-              <button
-                type="button"
-                onClick={() => handleSwitchVoucherType('thu')}
-                className={`whitespace-nowrap rounded-[2px] px-3.5 py-1.5 text-xs font-semibold transition ${
-                  voucherType === 'thu'
-                    ? 'btn-solid-jade bg-[#1D4A42] text-[#C8F5EB] border border-[#52AC9C]/60'
-                    : 'text-[#A89B87] hover:text-[#FAF4E6]'
-                }`}
-              >
-                + Phiếu Thu
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSwitchVoucherType('chi')}
-                className={`whitespace-nowrap rounded-[2px] px-3.5 py-1.5 text-xs font-semibold transition ${
-                  voucherType === 'chi'
-                    ? 'btn-solid-crimson bg-[#8F191E] text-[#FFF8EB] border border-[#E5C682]/45'
-                    : 'text-[#A89B87] hover:text-[#FAF4E6]'
-                }`}
-              >
-                − Phiếu Chi
-              </button>
+        {/* Obsidian-Brass Financial Telemetry Strip */}
+        <div className="lacquer-panel relative mb-6 grid grid-cols-1 rounded-[3px] border border-[#C9A45C]/30 divide-y divide-[#C9A45C]/20 md:grid-cols-3 md:divide-x md:divide-y-0">
+          <BrassCorner position="tl" className="opacity-50" />
+          <BrassCorner position="br" className="opacity-50" />
+
+          <div className="p-5">
+            <div className="flex items-center justify-between text-2xs font-semibold uppercase tracking-[0.15em] text-[#A89B87]">
+              <span>01. Tổng thu lũy kế</span>
+              <ArrowDownLeft className="h-3.5 w-3.5 text-[#52AC9C]" />
             </div>
-          }
-        >
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <label className="heritage-label">
-                  {voucherType === 'thu' ? 'Người đóng góp *' : 'Người nhận tiền *'}
-                </label>
-                <select
-                  value={maThanhVienGD}
-                  onChange={(e) => setMaThanhVienGD(e.target.value)}
-                  className="heritage-input"
-                >
-                  {treeMembers.map((m) => (
-                    <option key={m.maThanhVien} value={m.maThanhVien}>
-                      {m.hoTen} (Đời {m.doi})
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div className="font-heritage mt-2 text-2xl font-bold text-[#7BD4C2]">
+              +{formatVND(fundSummary.totalIn)}
+            </div>
+            <div className="mt-1 text-xs text-[#9E907C]">{treeReceipts.length} chứng từ thu</div>
+          </div>
 
-              <div>
-                <label className="heritage-label">
-                  {voucherType === 'thu' ? 'Nội dung thu *' : 'Lý do chi *'}
-                </label>
-                <select
-                  value={maLoaiThuChi}
-                  onChange={(e) => handleReasonChange(e.target.value)}
-                  className="heritage-input"
-                >
-                  {(voucherType === 'thu' ? thuReasons : chiReasons).map((l) => (
-                    <option key={l.maLoaiThuChi} value={l.maLoaiThuChi}>
-                      {l.tenLoaiThuChi}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          <div className="p-5">
+            <div className="flex items-center justify-between text-2xs font-semibold uppercase tracking-[0.15em] text-[#A89B87]">
+              <span>02. Tổng chi lũy kế</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-[#E05259]" />
+            </div>
+            <div className="font-heritage mt-2 text-2xl font-bold text-[#F2969B]">
+              −{formatVND(fundSummary.totalOut)}
+            </div>
+            <div className="mt-1 text-xs text-[#9E907C]">{treeExpenses.length} chứng từ chi</div>
+          </div>
 
-              <div>
-                <label className="heritage-label">
-                  {voucherType === 'thu' ? 'Ngày thu *' : 'Ngày chi *'}
-                </label>
-                <input
-                  type="date"
+          <div className="relative overflow-hidden bg-gradient-to-br from-[#231B11]/85 to-[#16120D] p-5">
+            <img
+              src="/art/clan-scroll-emblem.jpg"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-4 -bottom-2 h-24 w-40 object-contain opacity-15 invert mix-blend-screen select-none"
+            />
+            <div className="relative z-10 flex items-center justify-between text-2xs font-semibold uppercase tracking-[0.15em] text-[#D9B467]">
+              <span>03. Số dư quỹ hiện tại</span>
+              <AncientCoinIcon size={18} className="text-[#E5C682]" />
+            </div>
+            <div className="relative z-10 font-heritage mt-2 text-2xl font-bold text-[#FCF7EA]">
+              {formatVND(fundSummary.balance)}
+            </div>
+            <div className="relative z-10 mt-1 flex items-center gap-1.5 text-xs text-[#D9B467]">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>Tự động kiểm soát chống chi vượt tồn quỹ</span>
+            </div>
+          </div>
+        </div>
+
+        {feedback && (
+          <FeedbackBanner
+            type={feedback.type}
+            message={feedback.message}
+            onClose={() => setFeedback(null)}
+          />
+        )}
+
+        {/* Voucher Form (Admin / Thủ quỹ only) */}
+        {editable && (
+          <HeritageCard
+            className="no-print mb-6"
+            title={
+              voucherType === 'thu' ? 'Lập Phiếu Thu Quỹ Dòng Họ' : 'Lập Phiếu Chi Quỹ Dòng Họ'
+            }
+            headerRight={
+              <div className="inline-flex rounded-[2px] border border-[#C9A45C]/30 bg-[#0D0B09] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => handleSwitchVoucherType('thu')}
+                  className={`whitespace-nowrap rounded-[2px] px-3.5 py-1.5 text-xs font-semibold transition ${
+                    voucherType === 'thu'
+                      ? 'btn-solid-jade bg-[#1D4A42] text-[#C8F5EB] border border-[#52AC9C]/60'
+                      : 'text-[#A89B87] hover:text-[#FAF4E6]'
+                  }`}
+                >
+                  + Phiếu Thu
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchVoucherType('chi')}
+                  className={`whitespace-nowrap rounded-[2px] px-3.5 py-1.5 text-xs font-semibold transition ${
+                    voucherType === 'chi'
+                      ? 'btn-solid-crimson bg-[#8F191E] text-[#FFF8EB] border border-[#E5C682]/45'
+                      : 'text-[#A89B87] hover:text-[#FAF4E6]'
+                  }`}
+                >
+                  − Phiếu Chi
+                </button>
+              </div>
+            }
+          >
+            <HeritageForm errors={errors} onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Field
+                  label={isThu ? 'Người đóng góp' : 'Người nhận tiền'}
                   required
-                  value={ngayGD}
-                  onChange={(e) => setNgayGD(e.target.value)}
-                  className="heritage-input"
-                />
-              </div>
-
-              <div>
-                <label className="heritage-label">Thủ quỹ lập phiếu</label>
-                <input
-                  type="text"
-                  readOnly
-              value={thuQuyMember?.hoTen ?? currentUser?.hoTenHienThi ?? 'Thủ quỹ'}
-                  className="heritage-input"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-12 items-end">
-              {isReward && (
-                <div className="md:col-span-4">
-                  <label className="heritage-label">Thành tích được thưởng *</label>
+                  error={errors.memberId}
+                >
                   <select
-                    required
-                    value={awardType?.maLoaiThanhTich ?? ''}
+                    value={maThanhVienGD}
                     onChange={(e) => {
-                      const code = e.target.value;
-                      setSelectedAwardType(code);
-                      const found = db.loaiThanhTich.find((t) => t.maLoaiThanhTich === code);
-                      if (found) {
-                        setSoTien(String(found.dinhMucKhenThuong));
-                      }
+                      setMaThanhVienGD(e.target.value);
+                      setMaGhiNhan('');
                     }}
                     className="heritage-input"
                   >
-                    <option value="">{awardOptions.length > 0 ? '— Chọn thành tích —' : 'Người nhận chưa có thành tích'}</option>
-                    {awardOptions.map((t) => (
-                      <option key={t.maLoaiThanhTich} value={t.maLoaiThanhTich}>
-                        {t.tenLoaiThanhTich} ({formatVND(t.dinhMucKhenThuong)})
+                    <option value="">
+                      {treeMembers.length > 0 ? '— Chọn thành viên —' : 'Cây chưa có thành viên'}
+                    </option>
+                    {treeMembers.map((m) => (
+                      <option key={m.maThanhVien} value={m.maThanhVien}>
+                        {m.hoTen} (Đời {m.doi})
                       </option>
                     ))}
                   </select>
-                </div>
-              )}
+                </Field>
 
-              <div className={isReward ? 'md:col-span-3' : 'md:col-span-4'}>
-                <label className="heritage-label">
-                  {voucherType === 'thu' ? 'Số tiền thu (VND) *' : 'Số tiền chi (VND) *'}
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={isReward ? awardType?.dinhMucKhenThuong : 999_999_999_999}
-                  step={1}
+                <Field
+                  label={isThu ? 'Nội dung thu' : 'Lý do chi'}
                   required
-                  value={soTien}
-                  onChange={(e) => setSoTien(e.target.value)}
-                  className={`heritage-input font-bold ${
-                    wouldOverdraft ? '!border-[#E05259] !bg-[#361215]/90 !text-[#FFD8DA]' : ''
+                  error={errors.reasonId}
+                >
+                  <select
+                    value={maLoaiThuChi}
+                    onChange={(e) => handleReasonChange(e.target.value)}
+                    className="heritage-input"
+                  >
+                    <option value="">— Chọn —</option>
+                    {(isThu ? thuReasons : chiReasons).map((l) => (
+                      <option key={l.maLoaiThuChi} value={l.maLoaiThuChi}>
+                        {l.tenLoaiThuChi}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+
+                <Field label={isThu ? 'Ngày thu' : 'Ngày chi'} required error={errors.date}>
+                  <DateInput value={ngayGD} onChange={setNgayGD} />
+                </Field>
+
+                <Field label="Thủ quỹ lập phiếu">
+                  <input
+                    type="text"
+                    readOnly
+                    value={thuQuyMember?.hoTen ?? currentUser?.hoTenHienThi ?? 'Thủ quỹ'}
+                    className="heritage-input"
+                  />
+                </Field>
+              </div>
+
+              <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-12">
+                {isReward && (
+                  <Field
+                    className="md:col-span-4"
+                    label="Thành tích được thưởng"
+                    required
+                    error={errors.achievementId}
+                    hint={
+                      maThanhVienGD && memberAchievements.length === 0
+                        ? 'Người nhận chưa có thành tích nào được ghi nhận.'
+                        : 'Mỗi thành tích chỉ được thưởng một lần.'
+                    }
+                  >
+                    <select
+                      value={maGhiNhan}
+                      onChange={(e) => chooseAchievement(e.target.value)}
+                      className="heritage-input"
+                    >
+                      <option value="">
+                        {maThanhVienGD ? '— Chọn thành tích —' : 'Hãy chọn người nhận trước'}
+                      </option>
+                      {memberAchievements.map((a) => (
+                        <option
+                          key={a.maGhiNhan}
+                          value={a.maGhiNhan}
+                          disabled={Boolean(a.phieuDaChi)}
+                        >
+                          {a.tenLoai} ({formatDateVN(a.ngayPhatSinh)})
+                          {a.phieuDaChi ? `, đã thưởng ở phiếu ${a.phieuDaChi}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
+
+                <Field
+                  className={isReward ? 'md:col-span-3' : 'md:col-span-4'}
+                  label={isThu ? 'Số tiền thu (đ)' : 'Số tiền chi (đ)'}
+                  required
+                  error={errors.amount ?? overdraftError}
+                  hint={
+                    quota !== undefined
+                      ? `Định mức tối đa ${formatVND(quota)}`
+                      : isThu
+                        ? undefined
+                        : `Còn chi được ${formatVND(available)}`
+                  }
+                >
+                  <input
+                    type="number"
+                    min={1}
+                    value={soTien}
+                    onChange={(e) => setSoTien(e.target.value)}
+                    className="heritage-input font-bold"
+                  />
+                </Field>
+
+                <Field
+                  className={isReward ? 'md:col-span-5' : 'md:col-span-8'}
+                  label="Diễn giải / Ghi chú"
+                  error={errors.note}
+                >
+                  <input
+                    type="text"
+                    maxLength={500}
+                    value={ghiChu}
+                    onChange={(e) => setGhiChu(e.target.value)}
+                    placeholder="Ví dụ: đóng góp tu sửa nhà thờ họ"
+                    className="heritage-input"
+                  />
+                </Field>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <RequiredNote />
+                <PrimaryButton type="submit" saving={saving} icon={<Wallet className="h-4 w-4" />}>
+                  {isThu ? 'Lưu Phiếu Thu & Cộng Quỹ' : 'Lưu Phiếu Chi & Trừ Quỹ'}
+                </PrimaryButton>
+              </div>
+            </HeritageForm>
+          </HeritageCard>
+        )}
+
+        {/* Fund Ledger */}
+        <HeritageCard
+          className="print-container"
+          title="Sổ Quỹ Thu – Chi Dòng Họ"
+          badge={`${ledgerRows.length} chứng từ`}
+          headerRight={
+            <div className="inline-flex rounded-[2px] border border-[#C9A45C]/30 bg-[#0D0B09] p-0.5 text-xs">
+              {(
+                [
+                  ['all', 'Tất cả'],
+                  ['thu', 'Phiếu Thu'],
+                  ['chi', 'Phiếu Chi'],
+                ] as const
+              ).map(([val, lbl]) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setLedgerFilter(val)}
+                  className={`whitespace-nowrap rounded-[2px] px-2.5 py-1 font-semibold transition ${
+                    ledgerFilter === val
+                      ? 'btn-solid-crimson bg-[#9B1F24] text-[#FFF8EB]'
+                      : 'text-[#A89B87] hover:text-[#FAF4E6]'
                   }`}
-                />
-              </div>
-
-              <div className={isReward ? 'md:col-span-5' : 'md:col-span-8'}>
-                <label className="heritage-label">Diễn giải / Ghi chú chứng từ</label>
-                <input
-                  type="text"
-                  value={ghiChu}
-                  onChange={(e) => setGhiChu(e.target.value)}
-                  placeholder="Nhập diễn giải chi tiết khoản thu/chi..."
-                  className="heritage-input"
-                />
-              </div>
+                >
+                  {lbl}
+                </button>
+              ))}
             </div>
-
-            {wouldOverdraft && (
-              <div className="flex items-center gap-2.5 rounded-[2px] border border-[#E05259]/55 border-l-2 border-l-[#E05259] bg-[#361215]/90 px-3.5 py-2.5 text-xs font-semibold text-[#FFD8DA]">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-[#F28E93]" />
-                <span>
-                  Cảnh báo vượt số dư: Số tiền chi ({formatVND(numericAmount)}) vượt quá số dư quỹ
-                  hiện tại ({formatVND(fundSummary.balance)}). Hệ thống sẽ không lưu phiếu chi này.
-                </span>
-              </div>
-            )}
-
-            <div className="flex justify-end">
-              <PrimaryButton type="submit" icon={<Wallet className="h-4 w-4" />}>
-                {voucherType === 'thu'
-                  ? 'Lưu Phiếu Thu & Cộng Quỹ'
-                  : 'Lưu Phiếu Chi & Trừ Quỹ'}
-              </PrimaryButton>
-            </div>
-          </form>
-        </HeritageCard>
-      )}
-
-      {/* Fund Ledger */}
-      <HeritageCard
-        className="print-container"
-        title="Sổ Quỹ Thu – Chi Dòng Họ"
-        badge={`${ledgerRows.length} chứng từ`}
-        headerRight={
-          <div className="inline-flex rounded-[2px] border border-[#C9A45C]/30 bg-[#0D0B09] p-0.5 text-xs">
-            {(
-              [
-                ['all', 'Tất cả'],
-                ['thu', 'Phiếu Thu'],
-                ['chi', 'Phiếu Chi'],
-              ] as const
-            ).map(([val, lbl]) => (
-              <button
-                key={val}
-                type="button"
-                onClick={() => setLedgerFilter(val)}
-                className={`whitespace-nowrap rounded-[2px] px-2.5 py-1 font-semibold transition ${
-                  ledgerFilter === val
-                    ? 'btn-solid-crimson bg-[#9B1F24] text-[#FFF8EB]'
-                    : 'text-[#A89B87] hover:text-[#FAF4E6]'
-                }`}
-              >
-                {lbl}
-              </button>
-            ))}
-          </div>
-        }
-        bodyClassName="p-0"
-      >
-        <div className="overflow-x-auto">
-          <table className="archival-table">
-            <thead>
-              <tr>
-                <th className="px-4 py-3">Mã phiếu</th>
-                <th className="px-4 py-3">Loại</th>
-                <th className="px-4 py-3">Ngày lập</th>
-                <th className="px-4 py-3">Thành viên đóng / nhận</th>
-                <th className="px-4 py-3">Nội dung / Lý do</th>
-                <th className="px-4 py-3 text-right">Số tiền (VND)</th>
-                <th className="px-4 py-3">Thủ quỹ</th>
-                <th className="no-print px-4 py-3">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ledgerRows.length === 0 ? (
+          }
+          bodyClassName="p-0"
+        >
+          <div className="overflow-x-auto">
+            <table className="archival-table">
+              <thead>
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-sm text-[#918473]">
-                    Chưa có giao dịch thu chi quỹ nào cho cây gia phả này.
-                  </td>
+                  <th className="px-4 py-3">Mã phiếu</th>
+                  <th className="px-4 py-3">Loại</th>
+                  <th className="px-4 py-3">Ngày lập</th>
+                  <th className="px-4 py-3">Thành viên đóng / nhận</th>
+                  <th className="px-4 py-3">Nội dung / Lý do</th>
+                  <th className="px-4 py-3 text-right">Số tiền (đ)</th>
+                  <th className="px-4 py-3">Thủ quỹ</th>
+                  <th className="no-print px-4 py-3">Thao tác</th>
                 </tr>
-              ) : (
-                ledgerRows.map((row) => {
-                  const person = memberById.get(row.memberId);
-                  const thuQuy = db.thanhVien.find((m) => m.maThanhVien === row.thuQuyId);
-                  const reason = db.loaiThuChi.find((l) => l.maLoaiThuChi === row.reasonId);
-                  return (
-                    <tr key={row.id}>
-                      <td className="px-4 py-3 font-mono text-xs font-bold text-[#E5C682]">
-                        {row.id}
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge variant={row.type === 'thu' ? 'living' : 'crimson'}>
-                          {row.type === 'thu' ? 'Phiếu thu' : 'Phiếu chi'}
-                        </StatusBadge>
-                      </td>
-                      <td className="px-4 py-3 text-[#C8BCA8]">{formatDateVN(row.date)}</td>
-                      <td className="px-4 py-3 font-semibold text-[#FAF4E6]">
-                        {person?.hoTen ?? row.memberId}
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        <div className="font-semibold text-[#E8DCC8]">
-                          {reason?.tenLoaiThuChi ?? '—'}
-                        </div>
-                        {row.note && <div className="mt-0.5 text-[#9E907C]">{row.note}</div>}
-                      </td>
-                      <td
-                        className={`px-4 py-3 text-right font-bold ${
-                          row.type === 'thu' ? 'text-[#7BD4C2]' : 'text-[#F2969B]'
-                        }`}
-                      >
-                        {row.type === 'thu' ? '+' : '−'}
-                        {formatVND(row.amount)}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-[#A89B87]">
-                        {thuQuy?.hoTen ?? 'Thủ quỹ'}
-                      </td>
-                      <td className="no-print px-4 py-3">
-                        <div className="flex items-center gap-1.5">
-                          <IconButton
-                            type="button"
-                            variant="neutral"
-                            title={row.type === 'thu' ? 'In phiếu thu (BM8.1)' : 'In phiếu chi (BM8.2)'}
-                            aria-label={`In phiếu ${row.id}`}
-                            onClick={() => printVoucher(row)}
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                          </IconButton>
-                          {editable && (
-                            <InlineDeleteConfirm
-                              title={`Xóa ${row.id}`}
-                              onConfirm={() => handleDelete(row.type, row.id)}
-                            />
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </HeritageCard>
+              </thead>
+              <tbody>
+                {ledgerRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-10 text-center text-sm text-[#918473]">
+                      Chưa có giao dịch thu chi quỹ nào cho cây gia phả này.
+                    </td>
+                  </tr>
+                ) : (
+                  ledgerRows.map((row) => {
+                    const person = memberById.get(row.memberId);
+                    const thuQuy = db.thanhVien.find((m) => m.maThanhVien === row.thuQuyId);
+                    const reason = db.loaiThuChi.find((l) => l.maLoaiThuChi === row.reasonId);
+                    return (
+                      <tr key={row.id}>
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-bold text-[#E5C682]">
+                          {row.id}
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusBadge variant={row.type === 'thu' ? 'living' : 'crimson'}>
+                            {row.type === 'thu' ? 'Phiếu thu' : 'Phiếu chi'}
+                          </StatusBadge>
+                        </td>
+                        <td className="px-4 py-3 text-[#C8BCA8]">{formatDateVN(row.date)}</td>
+                        <td className="cell-text px-4 py-3 font-semibold text-[#FAF4E6]">
+                          {person?.hoTen ?? row.memberId}
+                        </td>
+                        <td className="cell-text px-4 py-3 text-xs">
+                          <div className="font-semibold text-[#E8DCC8]">
+                            {reason?.tenLoaiThuChi ?? '—'}
+                          </div>
+                          {row.note && <div className="mt-0.5 text-[#9E907C]">{row.note}</div>}
+                        </td>
+                        <td
+                          className={`whitespace-nowrap px-4 py-3 text-right font-bold ${
+                            row.type === 'thu' ? 'text-[#7BD4C2]' : 'text-[#F2969B]'
+                          }`}
+                        >
+                          {row.type === 'thu' ? '+' : '−'}
+                          {formatVND(row.amount)}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-[#A89B87]">
+                          {thuQuy?.hoTen ?? 'Thủ quỹ'}
+                        </td>
+                        <td className="no-print px-4 py-3">
+                          <div className="flex items-center gap-1.5">
+                            <IconButton
+                              type="button"
+                              variant="neutral"
+                              title={row.type === 'thu' ? 'In phiếu thu' : 'In phiếu chi'}
+                              aria-label={`In phiếu ${row.id}`}
+                              onClick={() => printVoucher(row)}
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                            </IconButton>
+                            {editable && (
+                              <InlineDeleteConfirm
+                                title={`Xóa ${row.id}`}
+                                onConfirm={() => handleDelete(row.type, row.id)}
+                              />
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </HeritageCard>
       </div>
     </div>
   );

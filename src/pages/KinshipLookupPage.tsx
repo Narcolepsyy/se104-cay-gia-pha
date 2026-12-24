@@ -1,10 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, ArrowRight, Crown, GitCompareArrows, Sparkles } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  Crown,
+  GitCompareArrows,
+  Printer,
+  Sparkles,
+} from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { KinshipResult } from '../utils/kinship';
 import { resolveKinshipApi } from '../services/kinshipApi';
+import { formatDateVN, todayIso } from '../utils/format';
+import { Field, RequiredNote } from '../components/ui/Field';
+import { PrintSheet } from '../components/ui/PrintSheet';
 import {
-  FeedbackBanner,
   HeritageCard,
   PageHeader,
   SecondaryButton,
@@ -15,7 +24,7 @@ import { AncestralAvatar } from '../components/ui/ArchivalComponents';
 import { AncestralHallIcon } from '../components/ui/ArchivalIcons';
 
 export const KinshipLookupPage: React.FC = () => {
-  const { activeTreeId, treeMembers, prefill, clearPrefill } = useGenealogy();
+  const { activeTree, activeTreeId, treeMembers, prefill, clearPrefill } = useGenealogy();
 
   const [memberAId, setMemberAId] = useState(
     treeMembers.find((m) => m.maThanhVien === 'TV015')?.maThanhVien ??
@@ -23,7 +32,9 @@ export const KinshipLookupPage: React.FC = () => {
       ''
   );
   const [memberBId, setMemberBId] = useState(
-    treeMembers.find((m) => m.maThanhVien === 'TV012')?.maThanhVien ?? treeMembers[0]?.maThanhVien ?? ''
+    treeMembers.find((m) => m.maThanhVien === 'TV012')?.maThanhVien ??
+      treeMembers[0]?.maThanhVien ??
+      ''
   );
   const [result, setResult] = useState<KinshipResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -48,15 +59,6 @@ export const KinshipLookupPage: React.FC = () => {
       }
     }
   }, [treeMembers, memberAId, memberBId]);
-
-  const memberA = useMemo(
-    () => treeMembers.find((m) => m.maThanhVien === memberAId) ?? null,
-    [treeMembers, memberAId]
-  );
-  const memberB = useMemo(
-    () => treeMembers.find((m) => m.maThanhVien === memberBId) ?? null,
-    [treeMembers, memberBId]
-  );
 
   const fetchKinship = useCallback(
     async (signal?: AbortSignal) => {
@@ -109,7 +111,16 @@ export const KinshipLookupPage: React.FC = () => {
       <PageHeader
         badge="Xưng hô dòng họ"
         title="Tra Cứu Quan Hệ & Xưng Hô Hai Chiều"
-        subtitle="Truy vết tự động tổ tiên chung gần nhất trên phả đồ và suy diễn cách xưng hô chuẩn tiếng Việt giữa hai thành viên."
+        subtitle="Tìm tổ tiên chung gần nhất trên phả đồ và cách xưng hô hai chiều giữa hai thành viên."
+        actions={
+          <SecondaryButton
+            icon={<Printer className="h-4 w-4" />}
+            onClick={() => window.print()}
+            disabled={!result}
+          >
+            In phiếu xưng hô
+          </SecondaryButton>
+        }
       />
 
       {/* Selection Bar */}
@@ -127,9 +138,8 @@ export const KinshipLookupPage: React.FC = () => {
           </SecondaryButton>
         }
       >
-        <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-11">
-          <div className="md:col-span-5">
-            <label className="heritage-label">Thành viên A *</label>
+        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-11">
+          <Field className="md:col-span-5" label="Thành viên A" required>
             <select
               value={memberAId}
               onChange={(e) => setMemberAId(e.target.value)}
@@ -141,16 +151,24 @@ export const KinshipLookupPage: React.FC = () => {
                 </option>
               ))}
             </select>
-          </div>
+          </Field>
 
-          <div className="flex justify-center pb-1.5 md:col-span-1">
+          <div className="flex justify-center md:col-span-1 md:pt-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-[2px] border border-[#C9A45C]/45 bg-[#231B11] text-[#E5C682]">
               <GitCompareArrows className="h-5 w-5" />
             </div>
           </div>
 
-          <div className="md:col-span-5">
-            <label className="heritage-label">Thành viên B *</label>
+          <Field
+            className="md:col-span-5"
+            label="Thành viên B"
+            required
+            error={
+              memberBId && memberAId === memberBId
+                ? 'Hai thành viên phải khác nhau. Vui lòng chọn người khác.'
+                : undefined
+            }
+          >
             <select
               value={memberBId}
               onChange={(e) => setMemberBId(e.target.value)}
@@ -162,12 +180,14 @@ export const KinshipLookupPage: React.FC = () => {
                 </option>
               ))}
             </select>
-          </div>
+          </Field>
         </div>
+
+        <RequiredNote />
 
         {samplePairs.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#C9A45C]/18 pt-3.5">
-            <span className="inline-flex items-center gap-1 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#A89B87]">
+            <span className="inline-flex items-center gap-1 text-2xs uppercase tracking-[0.12em] text-[#A89B87]">
               <Sparkles className="h-3.5 w-3.5 text-[#E5C682]" /> Thử nhanh:
             </span>
             {samplePairs.map((sp) => (
@@ -187,15 +207,8 @@ export const KinshipLookupPage: React.FC = () => {
         )}
       </HeritageCard>
 
-      {memberA && memberB && memberA.maThanhVien === memberB.maThanhVien && (
-        <FeedbackBanner
-          type="info"
-          message="Vui lòng chọn hai thành viên khác nhau để phân tích quan hệ họ hàng và cách xưng hô."
-        />
-      )}
-
       {error && (
-        <div className="mb-6 flex items-center justify-between gap-4 rounded-[2px] border border-[#E05259]/50 bg-[#5C1216]/75 px-4 py-3 text-xs text-[#FFE8E9]">
+        <div className="mb-6 flex items-center justify-between gap-4 rounded-[2px] border border-[#E05259]/50 bg-[#361215] px-4 py-3 text-xs text-[#FFD8DA]">
           <span>{error}</span>
           <SecondaryButton
             type="button"
@@ -210,7 +223,7 @@ export const KinshipLookupPage: React.FC = () => {
       {loading && !result && (
         <HeritageCard>
           <p className="py-6 text-center text-sm text-[#A89B87]">
-            Đang phân tích tổ tiên chung gần nhất (LCA) và quy tắc xưng hô...
+            Đang tìm tổ tiên chung và cách xưng hô...
           </p>
         </HeritageCard>
       )}
@@ -231,10 +244,10 @@ export const KinshipLookupPage: React.FC = () => {
             <div className="relative z-10 py-7 px-7 sm:px-9">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#F2969B]">
+                  <div className="text-2xs font-semibold uppercase tracking-[0.18em] text-[#F2969B]">
                     I. Danh xưng A gọi B
                   </div>
-                  <div className="mt-2 text-[13px] text-[#BFB3A0]">
+                  <div className="mt-2 text-[0.87rem] text-[#BFB3A0]">
                     <strong className="text-[#FAF4E6]">{result.memberA.hoTen}</strong> (Đời{' '}
                     {result.memberA.doi}) gọi{' '}
                     <strong className="text-[#FAF4E6]">{result.memberB.hoTen}</strong> (Đời{' '}
@@ -257,10 +270,10 @@ export const KinshipLookupPage: React.FC = () => {
             <div className="relative z-10 bg-[#121C1A]/55 py-7 px-7 sm:px-9">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#7BD4C2]">
+                  <div className="text-2xs font-semibold uppercase tracking-[0.18em] text-[#7BD4C2]">
                     II. Danh xưng B gọi A
                   </div>
-                  <div className="mt-2 text-[13px] text-[#BFB3A0]">
+                  <div className="mt-2 text-[0.87rem] text-[#BFB3A0]">
                     <strong className="text-[#FAF4E6]">{result.memberB.hoTen}</strong> (Đời{' '}
                     {result.memberB.doi}) gọi{' '}
                     <strong className="text-[#FAF4E6]">{result.memberA.hoTen}</strong> (Đời{' '}
@@ -285,11 +298,13 @@ export const KinshipLookupPage: React.FC = () => {
           <HeritageCard title="Chi Tiết Phân Tích Huyết Thống & Tổ Tiên Chung">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-[2px] border border-[#C9A45C]/25 bg-[#0F0D0B] p-4">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-[#9A8C78]">
+                <div className="text-2xs uppercase tracking-wider text-[#9A8C78]">
                   Tổ tiên chung gần nhất
                 </div>
                 <div className="font-heritage mt-1.5 text-base font-bold text-[#FCF7EA] flex items-center gap-1.5">
-                  {result.lca && <AncestralHallIcon size={17} className="text-[#E5C682] shrink-0" />}
+                  {result.lca && (
+                    <AncestralHallIcon size={17} className="text-[#E5C682] shrink-0" />
+                  )}
                   <span>
                     {result.lca ? result.lca.hoTen : 'Không qua tổ tiên chung (Vợ/Chồng)'}
                   </span>
@@ -297,7 +312,7 @@ export const KinshipLookupPage: React.FC = () => {
               </div>
 
               <div className="rounded-[2px] border border-[#C9A45C]/25 bg-[#0F0D0B] p-4">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-[#9A8C78]">
+                <div className="text-2xs uppercase tracking-wider text-[#9A8C78]">
                   Đời của tổ tiên chung
                 </div>
                 <div className="font-heritage mt-1.5 text-base font-bold text-[#EBD197]">
@@ -306,7 +321,7 @@ export const KinshipLookupPage: React.FC = () => {
               </div>
 
               <div className="rounded-[2px] border border-[#C9A45C]/25 bg-[#0F0D0B] p-4">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-[#9A8C78]">
+                <div className="text-2xs uppercase tracking-wider text-[#9A8C78]">
                   Khoảng cách đời
                 </div>
                 <div className="font-heritage mt-1.5 text-base font-bold text-[#FAF4E6]">
@@ -317,7 +332,7 @@ export const KinshipLookupPage: React.FC = () => {
               </div>
 
               <div className="rounded-[2px] border border-[#C9A45C]/25 bg-[#0F0D0B] p-4">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-[#9A8C78]">
+                <div className="text-2xs uppercase tracking-wider text-[#9A8C78]">
                   Nhánh quan hệ
                 </div>
                 <div className="mt-1.5">
@@ -327,7 +342,7 @@ export const KinshipLookupPage: React.FC = () => {
             </div>
 
             <div className="mt-4 rounded-[2px] border border-[#C9A45C]/25 bg-[#0F0D0B]/90 p-4">
-              <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#C9B282]">
+              <div className="text-2xs font-semibold uppercase tracking-[0.14em] text-[#C9B282]">
                 Kết luận quan hệ họ hàng
               </div>
               <p className="mt-1 text-sm font-medium text-[#FAF4E6]">{result.relationSummary}</p>
@@ -336,10 +351,10 @@ export const KinshipLookupPage: React.FC = () => {
               {result.lca && (
                 <div className="mt-4 border-t border-[#C9A45C]/20 pt-5">
                   <div className="mb-3 flex items-center justify-between text-xs">
-                    <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#A89B87]">
+                    <span className="text-2xs font-semibold uppercase tracking-[0.14em] text-[#A89B87]">
                       Sơ đồ vòm huyết thống (A → Tổ tiên chung → B)
                     </span>
-                    <span className="font-heritage italic text-[11.5px] text-[#E5C682]">
+                    <span className="font-heritage italic text-xs text-[#E5C682]">
                       {result.pathAtoLCA.length + result.pathLCAtoB.length - 1} mắt xích phả hệ
                     </span>
                   </div>
@@ -367,7 +382,7 @@ export const KinshipLookupPage: React.FC = () => {
                       <div className="inline-flex items-center gap-2.5 rounded-[2px] border border-[#E5C682]/75 bg-[#251C10] px-4 py-2 shadow-[0_0_24px_rgba(229,198,130,0.2)]">
                         <AncestralHallIcon size={20} className="text-[#F2969B]" />
                         <div>
-                          <div className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-[#E5C682]">
+                          <div className="text-2xs uppercase tracking-[0.16em] text-[#E5C682]">
                             Tổ tiên chung gần nhất
                           </div>
                           <div className="font-heritage text-sm font-bold text-[#FCF7EA]">
@@ -425,6 +440,45 @@ export const KinshipLookupPage: React.FC = () => {
             </div>
           </HeritageCard>
         </div>
+      )}
+
+      {result && (
+        <PrintSheet>
+          <h1 className="print-title">PHIẾU TRA CỨU QUAN HỆ THÀNH VIÊN</h1>
+          <p className="print-subtitle">{activeTree?.tenCayGiaPha}</p>
+          <table className="print-table">
+            <tbody>
+              <tr>
+                <td>
+                  Thành viên A: {result.memberA.hoTen} (đời {result.memberA.doi})
+                </td>
+                <td>
+                  Thành viên B: {result.memberB.hoTen} (đời {result.memberB.doi})
+                </td>
+              </tr>
+              <tr>
+                <td>Tổ tiên chung gần nhất: {result.lca?.hoTen ?? 'Không có'}</td>
+                <td>Đời của tổ tiên chung: {result.lcaGeneration ?? '—'}</td>
+              </tr>
+              <tr>
+                <td>Khoảng cách đời: {result.generationGap}</td>
+                <td>Nhánh quan hệ: {result.relationBranch}</td>
+              </tr>
+              <tr>
+                <td>
+                  A gọi B là: <strong>{result.aCallsB}</strong>
+                </td>
+                <td>
+                  B gọi A là: <strong>{result.bCallsA}</strong>
+                </td>
+              </tr>
+              <tr>
+                <td colSpan={2}>Kết luận: {result.relationSummary}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="print-footer">Ngày in: {formatDateVN(todayIso())}</p>
+        </PrintSheet>
       )}
     </div>
   );

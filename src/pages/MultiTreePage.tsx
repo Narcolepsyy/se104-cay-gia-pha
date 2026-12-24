@@ -1,8 +1,19 @@
 import React, { useState } from 'react';
-import { ArrowRight, BookOpen, CheckCircle2, Pencil, PlusCircle, Save, Users, Download } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Pencil,
+  PlusCircle,
+  Save,
+  Users,
+  Download,
+} from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { CayGiaPha, LoaiCayType } from '../types/models';
 import { downloadJson, formatDateVN, todayIso } from '../utils/format';
+import { collectErrors, requireText, type FieldErrors } from '../utils/validate';
+import { Field, HeritageForm, RequiredNote } from '../components/ui/Field';
 import {
   FeedbackBanner,
   HeritageCard,
@@ -16,15 +27,11 @@ import {
 } from '../components/ui/Primitives';
 import { AncestralHallIcon } from '../components/ui/ArchivalIcons';
 import { BrassCorner } from '../components/ui/HeritageArt';
-import {
-  createTreeApi,
-  deleteTreeApi,
-  exportTreeApi,
-  updateTreeApi,
-} from '../services/treeApi';
+import { createTreeApi, deleteTreeApi, exportTreeApi, updateTreeApi } from '../services/treeApi';
 
 export const MultiTreePage: React.FC = () => {
-  const { db, activeTreeId, setActiveTreeId, navigate, canWrite, refreshDatabase, theme } = useGenealogy();
+  const { db, activeTreeId, setActiveTreeId, navigate, canWrite, refreshDatabase, theme } =
+    useGenealogy();
   const isLight = theme === 'light';
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -33,8 +40,7 @@ export const MultiTreePage: React.FC = () => {
   const [loaiCay, setLoaiCay] = useState<LoaiCayType>('Họ Nội');
   const [loiBat, setLoiBat] = useState('');
   const [modalError, setModalError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<CayGiaPha | null>(null);
-  const [confirmName, setConfirmName] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
@@ -46,6 +52,7 @@ export const MultiTreePage: React.FC = () => {
     setLoaiCay('Họ Nội');
     setLoiBat('');
     setModalError(null);
+    setErrors({});
     setModalOpen(true);
   };
 
@@ -55,24 +62,14 @@ export const MultiTreePage: React.FC = () => {
     setLoaiCay(tree.loaiCay);
     setLoiBat(tree.moTaLoiBat);
     setModalError(null);
+    setErrors({});
     setModalOpen(true);
   };
 
   const handleDelete = async (tree: CayGiaPha) => {
-    const count = db.thanhVien.filter((m) => m.maCayGiaPha === tree.maCayGiaPha).length;
-    if (count > 0 && deleting?.maCayGiaPha !== tree.maCayGiaPha) {
-      setConfirmName('');
-      setDeleting(tree);
-      return;
-    }
-    const res = await deleteTreeApi(tree.maCayGiaPha, count > 0);
-    setDeleting(null);
-    if (!res.ok) {
-      setFeedback({ type: 'error', message: res.message });
-      return;
-    }
-    setFeedback({ type: 'success', message: res.message });
-    await refreshDatabase();
+    const res = await deleteTreeApi(tree.maCayGiaPha);
+    setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
+    if (res.ok) await refreshDatabase();
   };
 
   const handleExport = async (tree: CayGiaPha) => {
@@ -88,18 +85,20 @@ export const MultiTreePage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    setSubmitting(true);
+    const problems = collectErrors({ tenCayGiaPha: requireText(tenCay, 'tên cây gia phả') });
+    setErrors(problems);
     setModalError(null);
+    if (Object.keys(problems).length > 0) return;
+    setSubmitting(true);
     try {
       const payload = {
         tenCayGiaPha: tenCay,
         loaiCay,
         moTaLoiBat: loiBat,
       };
-      const res = editId
-        ? await updateTreeApi(editId, payload)
-        : await createTreeApi(payload);
+      const res = editId ? await updateTreeApi(editId, payload) : await createTreeApi(payload);
       if (!res.ok) {
+        setErrors(res.fieldErrors ?? {});
         setModalError(res.message);
         return;
       }
@@ -116,7 +115,7 @@ export const MultiTreePage: React.FC = () => {
       <PageHeader
         badge="Tàng thư phả hệ"
         title="Quản Lý Đa Phả Hệ"
-        subtitle="Khởi tạo, cập nhật lời bạt và chuyển đổi nhanh giữa nhiều cây gia phả độc lập (Họ Nội, Họ Ngoại, Chi nhánh) trên cùng một hệ thống."
+        subtitle="Khởi tạo, sửa thông tin và chuyển đổi giữa các cây gia phả độc lập. Chỉ xóa được cây chưa có dữ liệu."
         actions={
           canWrite('da-pha-he') ? (
             <PrimaryButton icon={<PlusCircle className="h-4 w-4" />} onClick={openCreateModal}>
@@ -138,7 +137,7 @@ export const MultiTreePage: React.FC = () => {
       <div className="lacquer-panel relative mb-6 flex flex-col items-center justify-between gap-4 overflow-hidden rounded-[3px] border border-[#C9A45C]/30 px-6 py-4 sm:flex-row">
         <BrassCorner position="tl" className="opacity-50" />
         <div className="max-w-xl relative z-10">
-          <div className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.16em] text-[#7BD4C2]">
+          <div className="flex items-center gap-2 text-2xs uppercase tracking-[0.16em] text-[#7BD4C2]">
             <AncestralHallIcon size={16} />
             <span>Tàng thư đa phả hệ · {db.cayGiaPha.length} cuốn phả đang lưu trữ</span>
           </div>
@@ -194,20 +193,31 @@ export const MultiTreePage: React.FC = () => {
                   </div>
                   {tree.laChuSoHuu && (
                     <div className="flex items-center gap-1.5">
-                      <IconButton type="button" variant="neutral" onClick={() => handleExport(tree)}
-                        title="Xuất tệp sao lưu JSON của cây này" aria-label={`Xuất sao lưu ${tree.tenCayGiaPha}`}>
-                        <Download className="h-3.5 w-3.5" />
-                      </IconButton>
-                      <IconButton type="button" variant="neutral" onClick={() => openEditModal(tree)}
-                        title="Chỉnh sửa thông tin & lời bạt" aria-label={`Chỉnh sửa ${tree.tenCayGiaPha}`}>
-                        <Pencil className="h-3.5 w-3.5" />
-                      </IconButton>
-                      <InlineDeleteConfirm title={`Xóa cây ${tree.tenCayGiaPha}`} onConfirm={() => handleDelete(tree)} />
+                      <SecondaryButton
+                        type="button"
+                        className="!px-2.5 !py-1 text-xs"
+                        icon={<Download className="h-3.5 w-3.5" />}
+                        onClick={() => handleExport(tree)}
+                      >
+                        Sao lưu
+                      </SecondaryButton>
+                      <SecondaryButton
+                        type="button"
+                        className="!px-2.5 !py-1 text-xs"
+                        icon={<Pencil className="h-3.5 w-3.5" />}
+                        onClick={() => openEditModal(tree)}
+                      >
+                        Sửa
+                      </SecondaryButton>
+                      <InlineDeleteConfirm
+                        title={`Xóa cây ${tree.tenCayGiaPha}`}
+                        onConfirm={() => handleDelete(tree)}
+                      />
                     </div>
                   )}
                 </div>
 
-                <h3 className="font-heritage mt-3 text-xl font-bold text-[#FCF7EA]">
+                <h3 className="font-heritage mt-3 text-xl font-bold text-[#FCF7EA] [overflow-wrap:anywhere]">
                   {tree.tenCayGiaPha}
                 </h3>
 
@@ -263,10 +273,10 @@ export const MultiTreePage: React.FC = () => {
               <tr>
                 <th className="px-4 py-3 text-center w-14">STT</th>
                 <th className="px-4 py-3">Mã cây</th>
-                <th className="px-4 py-3">Tên Cây Gia Phả</th>
-                <th className="px-4 py-3">Loại Cây</th>
-                <th className="px-4 py-3">Người Tạo</th>
-                <th className="px-4 py-3 text-right">Số Lượng TV</th>
+                <th className="px-4 py-3">Tên cây gia phả</th>
+                <th className="px-4 py-3">Loại cây</th>
+                <th className="px-4 py-3">Người tạo</th>
+                <th className="px-4 py-3 text-right">Số thành viên</th>
                 <th className="px-4 py-3">Quyền</th>
                 <th className="px-4 py-3 text-right w-24">Thao tác</th>
               </tr>
@@ -280,11 +290,13 @@ export const MultiTreePage: React.FC = () => {
                     <td className="px-4 py-3 font-mono text-xs font-semibold text-[#E5C682]">
                       {c.maCayGiaPha}
                     </td>
-                    <td className="px-4 py-3 font-semibold text-[#FAF4E6]">{c.tenCayGiaPha}</td>
+                    <td className="cell-text px-4 py-3 font-semibold text-[#FAF4E6]">
+                      {c.tenCayGiaPha}
+                    </td>
                     <td className="px-4 py-3">
                       <StatusBadge variant="gold">{c.loaiCay}</StatusBadge>
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-[#C8BCA8]">{c.nguoiTao}</td>
+                    <td className="px-4 py-3 text-xs text-[#C8BCA8]">{c.nguoiTao}</td>
                     <td className="px-4 py-3 text-right font-bold text-[#FAF4E6]">{count}</td>
                     <td className="px-4 py-3 text-xs text-[#C8BCA8]">{c.quyen ?? 'Chỉ xem'}</td>
                     <td className="px-4 py-3 text-right">
@@ -308,57 +320,6 @@ export const MultiTreePage: React.FC = () => {
         </div>
       </HeritageCard>
 
-      {/* Xóa cây còn dữ liệu: phải gõ lại tên cây */}
-      <ModalDialog
-        open={deleting !== null}
-        onClose={() => setDeleting(null)}
-        title="Xóa cây gia phả?"
-        subtitle={deleting?.tenCayGiaPha}
-        maxWidthClass="max-w-md"
-      >
-        {deleting && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleDelete(deleting);
-            }}
-            className="space-y-4"
-          >
-            <p className="text-sm leading-relaxed">
-              Cây còn{' '}
-              <strong>
-                {db.thanhVien.filter((m) => m.maCayGiaPha === deleting.maCayGiaPha).length} thành viên
-              </strong>
-              . Toàn bộ thành viên, thành tích, sự kiện và sổ quỹ của cây sẽ bị xóa theo.
-            </p>
-            <div>
-              <label className="heritage-label" htmlFor="confirm-tree-name">
-                Nhập lại tên cây để xác nhận
-              </label>
-              <input
-                id="confirm-tree-name"
-                type="text"
-                autoFocus
-                value={confirmName}
-                onChange={(e) => setConfirmName(e.target.value)}
-                className="heritage-input"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <SecondaryButton type="button" onClick={() => setDeleting(null)}>
-                Hủy
-              </SecondaryButton>
-              <PrimaryButton
-                type="submit"
-                disabled={confirmName.trim() !== deleting.tenCayGiaPha.trim()}
-              >
-                Xóa cây
-              </PrimaryButton>
-            </div>
-          </form>
-        )}
-      </ModalDialog>
-
       {/* Create / Edit Tree Modal Dialog */}
       <ModalDialog
         open={modalOpen}
@@ -370,22 +331,25 @@ export const MultiTreePage: React.FC = () => {
         {modalError && (
           <FeedbackBanner type="error" message={modalError} onClose={() => setModalError(null)} />
         )}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="sm:col-span-2">
-              <label className="heritage-label">Tên cây gia phả *</label>
+        <HeritageForm errors={errors} onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
+            <Field
+              className="sm:col-span-2"
+              label="Tên cây gia phả"
+              required
+              error={errors.tenCayGiaPha}
+            >
               <input
                 type="text"
-                required
                 autoFocus
+                maxLength={100}
                 value={tenCay}
                 onChange={(e) => setTenCay(e.target.value)}
                 placeholder="Ví dụ: Lê Tộc – Chi Thanh Hóa"
                 className="heritage-input"
               />
-            </div>
-            <div>
-              <label className="heritage-label">Loại cây *</label>
+            </Field>
+            <Field label="Loại cây" required error={errors.loaiCay}>
               <select
                 value={loaiCay}
                 onChange={(e) => setLoaiCay(e.target.value as LoaiCayType)}
@@ -396,33 +360,32 @@ export const MultiTreePage: React.FC = () => {
                 <option value="Vợ/Chồng">Vợ/Chồng</option>
                 <option value="Chi nhánh">Chi nhánh</option>
               </select>
-            </div>
+            </Field>
           </div>
 
-          <div>
-            <label className="heritage-label">Lời bạt / Lịch sử nguồn gốc dòng họ</label>
+          <Field label="Lời bạt / Lịch sử nguồn gốc dòng họ" error={errors.moTaLoiBat}>
             <textarea
               rows={4}
+              maxLength={2000}
               value={loiBat}
               onChange={(e) => setLoiBat(e.target.value)}
-              placeholder="Ghi chép truyền thống, nguồn gốc phát tích, tông chỉ của dòng họ..."
+              placeholder="Truyền thống, nguồn gốc, lời dạy của dòng họ"
               className="heritage-input"
             />
-          </div>
+          </Field>
 
-          <div className="flex justify-end gap-2 border-t border-[#C9A45C]/20 pt-4">
-            <SecondaryButton type="button" disabled={submitting} onClick={() => setModalOpen(false)}>
-              Hủy
-            </SecondaryButton>
-            <PrimaryButton type="submit" disabled={submitting} icon={<Save className="h-4 w-4" />}>
-              {submitting
-                ? 'Đang lưu...'
-                : editId
-                  ? 'Lưu thay đổi'
-                  : 'Khởi tạo cây gia phả'}
-            </PrimaryButton>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#C9A45C]/20 pt-4">
+            <RequiredNote />
+            <div className="flex gap-2">
+              <SecondaryButton type="button" onClick={() => setModalOpen(false)}>
+                Hủy
+              </SecondaryButton>
+              <PrimaryButton type="submit" saving={submitting} icon={<Save className="h-4 w-4" />}>
+                {editId ? 'Lưu thay đổi' : 'Khởi tạo cây gia phả'}
+              </PrimaryButton>
+            </div>
           </div>
-        </form>
+        </HeritageForm>
       </ModalDialog>
     </div>
   );

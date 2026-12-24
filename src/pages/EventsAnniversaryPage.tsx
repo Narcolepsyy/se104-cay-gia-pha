@@ -1,15 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  BellRing,
-  CalendarHeart,
-  Pencil,
-  PlusCircle,
-  Printer,
-  Sparkles,
-} from 'lucide-react';
+import { BellRing, CalendarHeart, Pencil, PlusCircle, Printer, Sparkles } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { LoaiSuKienType } from '../types/models';
 import { formatDateVN, todayIso } from '../utils/format';
+import {
+  checkDate,
+  collectErrors,
+  requireChoice,
+  requireText,
+  type FieldErrors,
+} from '../utils/validate';
+import { DateInput } from '../components/ui/DateInput';
+import { Field, HeritageForm, RequiredNote } from '../components/ui/Field';
 import { formatLunarShort } from '../utils/lunar';
 import {
   createEventApi,
@@ -34,6 +36,8 @@ import {
 } from '../components/ui/Primitives';
 import { LongevityMedallionIcon, MemorialLotusIcon } from '../components/ui/ArchivalIcons';
 
+const DEFAULT_PLACE = 'Từ đường dòng họ';
+
 export const EventsAnniversaryPage: React.FC = () => {
   const {
     activeTreeId,
@@ -57,19 +61,17 @@ export const EventsAnniversaryPage: React.FC = () => {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<ApiEventItem | null>(null);
   const [tenSuKien, setTenSuKien] = useState('');
   const [loaiSuKien, setLoaiSuKien] = useState<LoaiSuKienType>('Sự kiện vui');
-  const [maNhanVatChinh, setMaNhanVatChinh] = useState(treeMembers[0]?.maThanhVien ?? '');
-  const [maNguoiChuTri, setMaNguoiChuTri] = useState(treeMembers[0]?.maThanhVien ?? '');
+  const [maNhanVatChinh, setMaNhanVatChinh] = useState('');
+  const [maNguoiChuTri, setMaNguoiChuTri] = useState('');
   const [ngayDienRa, setNgayDienRa] = useState(todayIso());
-  const [diaDiem, setDiaDiem] = useState('Từ đường dòng họ');
+  const [diaDiem, setDiaDiem] = useState(DEFAULT_PLACE);
   const [ghiChu, setGhiChu] = useState('');
-
-  const [editingEvent, setEditingEvent] = useState<ApiEventItem | null>(null);
-  const [editHostId, setEditHostId] = useState('');
-  const [editLocation, setEditLocation] = useState('');
-  const [editNote, setEditNote] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
 
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
@@ -83,15 +85,6 @@ export const EventsAnniversaryPage: React.FC = () => {
     () => treeMembers.filter((m) => m.trangThai === 'Còn sống'),
     [treeMembers]
   );
-
-  useEffect(() => {
-    if (!treeMembers.some((m) => m.maThanhVien === maNhanVatChinh)) {
-      setMaNhanVatChinh(treeMembers[0]?.maThanhVien ?? '');
-    }
-    if (!livingMembers.some((m) => m.maThanhVien === maNguoiChuTri)) {
-      setMaNguoiChuTri(livingMembers[0]?.maThanhVien ?? treeMembers[0]?.maThanhVien ?? '');
-    }
-  }, [treeMembers, livingMembers, maNhanVatChinh, maNguoiChuTri]);
 
   const fetchEventsData = useCallback(
     async (signal?: AbortSignal) => {
@@ -150,49 +143,60 @@ export const EventsAnniversaryPage: React.FC = () => {
     }
   };
 
-  const handleAddEvent = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (submitting) return;
-    setSubmitting(true);
-    try {
-      const res = await createEventApi(activeTreeId, {
-        maNhanVatChinh: mainId,
-        maNguoiChuTri: maNguoiChuTri || livingMembers[0]?.maThanhVien || '',
-        tenSuKien,
-        loaiSuKien,
-        ngayDienRa,
-        diaDiem,
-        ghiChu,
-      });
-      setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-      if (res.ok) {
-        setTenSuKien('');
-        setGhiChu('');
-        setShowAddModal(false);
-        await fetchEventsData();
-        void refreshDatabase();
-      }
-    } finally {
-      setSubmitting(false);
-    }
+  const openForm = (event: ApiEventItem | null) => {
+    setEditingEvent(event);
+    setTenSuKien(event?.tenSuKien ?? '');
+    setLoaiSuKien(event?.loaiSuKien ?? 'Sự kiện vui');
+    setMaNhanVatChinh(event?.maNhanVatChinh ?? '');
+    setMaNguoiChuTri(event?.maNguoiChuTri ?? '');
+    setNgayDienRa(event?.ngayDienRa ?? todayIso());
+    setDiaDiem(event?.diaDiem ?? DEFAULT_PLACE);
+    setGhiChu(event?.ghiChu ?? '');
+    setErrors({});
+    setFormError(null);
+    setFormOpen(true);
   };
 
-  const handleSaveHostEdit = async (e: React.FormEvent) => {
+  const closeForm = useCallback(() => setFormOpen(false), []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingEvent || submitting) return;
+    if (submitting) return;
+    const dateChanged = ngayDienRa !== editingEvent?.ngayDienRa;
+    const problems = collectErrors({
+      tenSuKien: requireText(tenSuKien, 'tên sự kiện'),
+      maNhanVatChinh: requireChoice(maNhanVatChinh, 'nhân vật chính'),
+      maNguoiChuTri: requireChoice(maNguoiChuTri, 'người chủ trì'),
+      ngayDienRa:
+        checkDate(ngayDienRa, 'ngày diễn ra') ??
+        (loaiSuKien === 'Sự kiện vui' && dateChanged && ngayDienRa < todayIso()
+          ? 'Ngày diễn ra sự kiện vui phải từ hôm nay trở đi.'
+          : undefined),
+    });
+    setErrors(problems);
+    setFormError(null);
+    if (Object.keys(problems).length > 0) return;
+
     setSubmitting(true);
     try {
-      const res = await updateEventApi(activeTreeId, editingEvent.maSuKien, {
-        maNguoiChuTri: editHostId,
-        diaDiem: editLocation,
-        ghiChu: editNote,
-      });
-      setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-      if (res.ok) {
-        setEditingEvent(null);
-        await fetchEventsData();
-        void refreshDatabase();
+      const details = { maNguoiChuTri, diaDiem, ghiChu };
+      const identity = { tenSuKien, loaiSuKien, maNhanVatChinh, ngayDienRa };
+      const res = editingEvent
+        ? await updateEventApi(
+            activeTreeId,
+            editingEvent.maSuKien,
+            fromDeathRecord ? details : { ...identity, ...details }
+          )
+        : await createEventApi(activeTreeId, { ...identity, ...details });
+      if (!res.ok) {
+        setErrors(res.fieldErrors ?? {});
+        setFormError(res.message);
+        return;
       }
+      setFormOpen(false);
+      setFeedback({ type: 'success', message: res.message });
+      await fetchEventsData();
+      void refreshDatabase();
     } finally {
       setSubmitting(false);
     }
@@ -227,9 +231,8 @@ export const EventsAnniversaryPage: React.FC = () => {
       : loaiSuKien === 'Mừng thọ'
         ? livingMembers
         : treeMembers;
-  const mainId = mainOptions.some((m) => m.maThanhVien === maNhanVatChinh)
-    ? maNhanVatChinh
-    : (mainOptions[0]?.maThanhVien ?? '');
+  /** Lễ giỗ tạo từ hồ sơ kết thúc: ngày và người được giỗ theo hồ sơ đó, chỉ đổi phần tổ chức. */
+  const fromDeathRecord = Boolean(editingEvent?.maKetThuc);
   const longevityCandidates = upcomingData?.longevityCandidates ?? [];
 
   return (
@@ -237,7 +240,7 @@ export const EventsAnniversaryPage: React.FC = () => {
       <PageHeader
         badge="Văn hóa & Truyền thống"
         title="Lịch Giỗ Âm Lịch & Sự Kiện Mừng Thọ"
-        subtitle="Quản lý tập trung các lễ Giỗ, Mừng thọ và Sự kiện dòng họ; tách bạch Nhân vật chính và Người chủ trì, nhắc lịch tự động trước ngày cúng."
+        subtitle="Quản lý lễ giỗ, mừng thọ và sự kiện vui của dòng họ; tự nhắc trước ngày cúng."
         actions={
           <>
             {editable && (
@@ -251,7 +254,7 @@ export const EventsAnniversaryPage: React.FC = () => {
                 </SecondaryButton>
                 <PrimaryButton
                   icon={<PlusCircle className="h-4 w-4" />}
-                  onClick={() => setShowAddModal(true)}
+                  onClick={() => openForm(null)}
                 >
                   Thêm sự kiện dòng họ
                 </PrimaryButton>
@@ -273,7 +276,7 @@ export const EventsAnniversaryPage: React.FC = () => {
       )}
 
       {loadError && (
-        <div className="mb-6 flex items-center justify-between gap-4 rounded-[2px] border border-[#E05259]/50 bg-[#5C1216]/75 px-4 py-3 text-xs text-[#FFE8E9]">
+        <div className="mb-6 flex items-center justify-between gap-4 rounded-[2px] border border-[#E05259]/50 bg-[#361215] px-4 py-3 text-xs text-[#FFD8DA]">
           <span>{loadError}</span>
           <SecondaryButton
             type="button"
@@ -289,7 +292,7 @@ export const EventsAnniversaryPage: React.FC = () => {
       <div className="no-print mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
         <HeritageCard
           title="Sự Kiện Sắp Tới"
-          subtitle={`Cửa sổ cảnh báo hiện hành: trước ${reminderDays} ngày`}
+          subtitle={`Nhắc trước ${reminderDays} ngày`}
           badge={`${upcomingCount} sự kiện`}
         >
           {upcomingCount === 0 ? (
@@ -304,7 +307,9 @@ export const EventsAnniversaryPage: React.FC = () => {
                   className="flex items-center justify-between gap-2 rounded-[2px] border border-[#D69838]/35 bg-[#2B1F0F]/50 px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <div className="truncate font-semibold text-[#FAF4E6]">{ev.tenSuKien}</div>
+                    <div className="font-semibold [overflow-wrap:anywhere] text-[#FAF4E6]">
+                      {ev.tenSuKien}
+                    </div>
                     <div className="text-[#C8BCA8]">
                       {formatLunarShort(ev.ngayAmLich, ev.thangAmLich)} · DL:{' '}
                       {formatDateVN(solarIso)}
@@ -321,7 +326,7 @@ export const EventsAnniversaryPage: React.FC = () => {
 
         <HeritageCard
           title={`Đạt Mốc Mừng Thọ Năm ${filterYear}`}
-          subtitle="Tự động đối chiếu tuổi các cụ còn sống với bảng mốc mừng thọ"
+          subtitle="So tuổi các cụ còn sống với danh mục mốc mừng thọ"
           badge={`${longevityCandidates.length} cụ`}
         >
           {longevityCandidates.length === 0 ? (
@@ -336,7 +341,7 @@ export const EventsAnniversaryPage: React.FC = () => {
                   className="flex items-center justify-between gap-2 rounded-[2px] border border-[#C9A45C]/25 bg-[#1B1713]/70 px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <div className="truncate font-semibold text-[#FAF4E6]">
+                    <div className="font-semibold [overflow-wrap:anywhere] text-[#FAF4E6]">
                       {c.member.hoTen} ({c.age} tuổi)
                     </div>
                     <div className="text-[#C8BCA8]">{c.milestone.danhHieuMungTho}</div>
@@ -354,8 +359,7 @@ export const EventsAnniversaryPage: React.FC = () => {
       {/* Filter Bar */}
       <HeritageCard className="no-print mb-6">
         <div className="flex flex-wrap items-end gap-4">
-          <div className="w-32">
-            <label className="heritage-label">Năm xem lịch</label>
+          <Field className="w-32" label="Năm xem lịch">
             <select
               value={filterYear}
               onChange={(e) => setFilterYear(Number(e.target.value))}
@@ -367,10 +371,9 @@ export const EventsAnniversaryPage: React.FC = () => {
                 </option>
               ))}
             </select>
-          </div>
+          </Field>
 
-          <div className="w-48">
-            <label className="heritage-label">Loại sự kiện</label>
+          <Field className="w-48" label="Loại sự kiện">
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value as 'all' | LoaiSuKienType)}
@@ -381,10 +384,9 @@ export const EventsAnniversaryPage: React.FC = () => {
               <option value="Mừng thọ">Mừng thọ</option>
               <option value="Sự kiện vui">Sự kiện vui</option>
             </select>
-          </div>
+          </Field>
 
-          <div className="w-44">
-            <label className="heritage-label">Tháng Âm lịch</label>
+          <Field className="w-44" label="Tháng Âm lịch">
             <select
               value={filterMonthAL}
               onChange={(e) => setFilterMonthAL(e.target.value)}
@@ -397,7 +399,7 @@ export const EventsAnniversaryPage: React.FC = () => {
                 </option>
               ))}
             </select>
-          </div>
+          </Field>
 
           <label className="flex cursor-pointer items-center gap-2 rounded-[2px] border border-[#D69838]/45 bg-[#2B1F0F] px-3.5 py-2.5 text-xs font-semibold text-[#F3C56B]">
             <input
@@ -425,9 +427,9 @@ export const EventsAnniversaryPage: React.FC = () => {
               <tr>
                 <th className="px-4 py-3 text-center w-12">STT</th>
                 <th className="px-4 py-3">Loại &amp; Tên Sự Kiện</th>
-                <th className="px-4 py-3">Nhân Vật Chính</th>
-                <th className="px-4 py-3">Người Chủ Trì / Đăng Ký</th>
-                <th className="px-4 py-3">Ngày Diễn Ra (DL / ÂL)</th>
+                <th className="px-4 py-3">Nhân vật chính</th>
+                <th className="px-4 py-3">Người chủ trì</th>
+                <th className="px-4 py-3">Ngày diễn ra</th>
                 <th className="px-4 py-3">Địa điểm &amp; Nhắc lịch</th>
                 {editable && <th className="no-print px-4 py-3 text-right w-36">Thao tác</th>}
               </tr>
@@ -462,7 +464,7 @@ export const EventsAnniversaryPage: React.FC = () => {
                   return (
                     <tr key={ev.maSuKien} className={isUrgent ? 'bg-[#2B2010]/65' : ''}>
                       <td className="px-4 py-3 text-center text-[#9E907C]">{idx + 1}</td>
-                      <td className="px-4 py-3">
+                      <td className="cell-text px-4 py-3">
                         <div className="flex items-center gap-2">
                           <StatusBadge
                             variant={
@@ -478,14 +480,14 @@ export const EventsAnniversaryPage: React.FC = () => {
                             <span>{ev.loaiSuKien}</span>
                           </StatusBadge>
                           {milestone && (
-                            <span className="text-[11px] font-bold text-[#EBD197]">
+                            <span className="text-2xs font-bold text-[#EBD197]">
                               {milestone.tuoiMungTho} tuổi
                             </span>
                           )}
                         </div>
                         <div className="mt-1 font-semibold text-[#FAF4E6]">{ev.tenSuKien}</div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="cell-text px-4 py-3">
                         <div className="font-semibold text-[#FAF4E6]">
                           {mainPerson?.hoTen ?? '—'}
                         </div>
@@ -522,14 +524,9 @@ export const EventsAnniversaryPage: React.FC = () => {
                             <IconButton
                               type="button"
                               variant="neutral"
-                              title="Phân công người chủ trì & địa điểm"
-                              aria-label={`Chỉnh sửa sự kiện ${ev.tenSuKien}`}
-                              onClick={() => {
-                                setEditingEvent(ev);
-                                setEditHostId(ev.maNguoiChuTri);
-                                setEditLocation(ev.diaDiem);
-                                setEditNote(ev.ghiChu);
-                              }}
+                              title={`Sửa sự kiện ${ev.tenSuKien}`}
+                              aria-label={`Sửa sự kiện ${ev.tenSuKien}`}
+                              onClick={() => openForm(ev)}
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </IconButton>
@@ -551,169 +548,125 @@ export const EventsAnniversaryPage: React.FC = () => {
         </div>
       </HeritageCard>
 
-      {/* Add Event Modal */}
       <ModalDialog
-        open={editable && showAddModal}
-        onClose={() => setShowAddModal(false)}
-        title="Đăng Ký Sự Kiện Dòng Họ Mới"
-        subtitle="Tách bạch Nhân vật chính và Người chủ trì tổ chức sự kiện."
+        open={editable && formOpen}
+        onClose={closeForm}
+        title={editingEvent ? 'Sửa Sự Kiện' : 'Thêm Sự Kiện Dòng Họ'}
+        subtitle={
+          fromDeathRecord
+            ? 'Lễ giỗ này theo hồ sơ kết thúc; muốn đổi ngày hãy sửa hồ sơ kết thúc.'
+            : 'Nhân vật chính là người được giỗ hoặc mừng thọ; người chủ trì là người đứng ra tổ chức.'
+        }
         maxWidthClass="max-w-2xl"
       >
-        <form onSubmit={handleAddEvent} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="sm:col-span-2">
-              <label className="heritage-label">Tên sự kiện *</label>
+        {formError && (
+          <FeedbackBanner type="error" message={formError} onClose={() => setFormError(null)} />
+        )}
+        <HeritageForm errors={errors} onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
+            <Field className="sm:col-span-2" label="Tên sự kiện" required error={errors.tenSuKien}>
               <input
                 type="text"
-                required
                 autoFocus
+                disabled={fromDeathRecord}
+                maxLength={200}
                 value={tenSuKien}
                 onChange={(e) => setTenSuKien(e.target.value)}
-                placeholder="Ví dụ: Lễ họp mặt đầu xuân & Trao thưởng khuyến học"
+                placeholder="Ví dụ: Lễ họp mặt đầu xuân"
                 className="heritage-input"
               />
-            </div>
-            <div>
-              <label className="heritage-label">Loại sự kiện *</label>
+            </Field>
+            <Field label="Loại sự kiện" required error={errors.loaiSuKien}>
               <select
+                disabled={fromDeathRecord}
                 value={loaiSuKien}
-                onChange={(e) => setLoaiSuKien(e.target.value as LoaiSuKienType)}
+                onChange={(e) => {
+                  setLoaiSuKien(e.target.value as LoaiSuKienType);
+                  setMaNhanVatChinh('');
+                }}
                 className="heritage-input"
               >
-                <option value="Sự kiện vui">Sự kiện vui (Họp họ / Kỷ niệm)</option>
+                <option value="Sự kiện vui">Sự kiện vui (họp họ, kỷ niệm)</option>
                 <option value="Mừng thọ">Mừng thọ</option>
                 <option value="Giỗ">Giỗ</option>
               </select>
-            </div>
+            </Field>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="heritage-label">Nhân vật chính *</label>
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+            <Field label="Nhân vật chính" required error={errors.maNhanVatChinh}>
               <select
-                required
-                value={mainId}
+                disabled={fromDeathRecord}
+                value={maNhanVatChinh}
                 onChange={(e) => setMaNhanVatChinh(e.target.value)}
                 className="heritage-input"
               >
+                <option value="">— Chọn thành viên —</option>
                 {mainOptions.map((m) => (
                   <option key={m.maThanhVien} value={m.maThanhVien}>
                     {m.hoTen} (Đời {m.doi})
                   </option>
                 ))}
               </select>
-            </div>
-            <div>
-              <label className="heritage-label">Người chủ trì / Đăng ký *</label>
+            </Field>
+            <Field label="Người chủ trì" required error={errors.maNguoiChuTri}>
               <select
                 value={maNguoiChuTri}
                 onChange={(e) => setMaNguoiChuTri(e.target.value)}
                 className="heritage-input"
               >
+                <option value="">— Chọn thành viên —</option>
                 {livingMembers.map((m) => (
                   <option key={m.maThanhVien} value={m.maThanhVien}>
                     {m.hoTen} (Đời {m.doi})
                   </option>
                 ))}
               </select>
-            </div>
+            </Field>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="heritage-label">Ngày diễn ra (Dương lịch) *</label>
-              <input
-                type="date"
-                min={loaiSuKien === 'Sự kiện vui' ? todayIso() : undefined}
-                required
-                value={ngayDienRa}
-                onChange={(e) => setNgayDienRa(e.target.value)}
-                className="heritage-input"
-              />
-            </div>
-            <div>
-              <label className="heritage-label">Địa điểm tổ chức</label>
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+            <Field label="Ngày diễn ra (Dương lịch)" required error={errors.ngayDienRa}>
+              <DateInput disabled={fromDeathRecord} value={ngayDienRa} onChange={setNgayDienRa} />
+            </Field>
+            <Field label="Địa điểm tổ chức" error={errors.diaDiem}>
               <input
                 type="text"
+                maxLength={250}
                 value={diaDiem}
                 onChange={(e) => setDiaDiem(e.target.value)}
                 className="heritage-input"
               />
-            </div>
+            </Field>
           </div>
 
-          <div>
-            <label className="heritage-label">Ghi chú công tác tổ chức</label>
+          <Field label="Ghi chú" error={errors.ghiChu}>
             <input
               type="text"
+              maxLength={500}
               value={ghiChu}
               onChange={(e) => setGhiChu(e.target.value)}
-              placeholder="Phân công chuẩn bị, thành phần tham dự..."
+              placeholder="Phân công chuẩn bị, thành phần tham dự"
               className="heritage-input"
             />
-          </div>
+          </Field>
 
-          <div className="flex justify-end gap-2 border-t border-[#C9A45C]/20 pt-4">
-            <SecondaryButton type="button" onClick={() => setShowAddModal(false)}>
-              Hủy
-            </SecondaryButton>
-            <PrimaryButton type="submit" disabled={submitting} icon={<CalendarHeart className="h-4 w-4" />}>
-              {submitting ? 'Đang lưu...' : 'Lưu sự kiện'}
-            </PrimaryButton>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#C9A45C]/20 pt-4">
+            <RequiredNote />
+            <div className="flex gap-2">
+              <SecondaryButton type="button" onClick={closeForm}>
+                Hủy
+              </SecondaryButton>
+              <PrimaryButton
+                type="submit"
+                saving={submitting}
+                icon={<CalendarHeart className="h-4 w-4" />}
+              >
+                {editingEvent ? 'Lưu thay đổi' : 'Lưu sự kiện'}
+              </PrimaryButton>
+            </div>
           </div>
-        </form>
-      </ModalDialog>
-
-      {/* Edit Host Modal */}
-      <ModalDialog
-        open={Boolean(editingEvent)}
-        onClose={() => setEditingEvent(null)}
-        title="Phân Công Tổ Chức Sự Kiện"
-        subtitle={editingEvent?.tenSuKien}
-        maxWidthClass="max-w-md"
-      >
-        <form onSubmit={handleSaveHostEdit} className="space-y-4">
-          <div>
-            <label className="heritage-label">Người chủ trì / Đăng ký tổ chức</label>
-            <select
-              value={editHostId}
-              onChange={(e) => setEditHostId(e.target.value)}
-              className="heritage-input"
-            >
-              {livingMembers.map((m) => (
-                <option key={m.maThanhVien} value={m.maThanhVien}>
-                  {m.hoTen} (Đời {m.doi})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="heritage-label">Địa điểm cúng / tổ chức</label>
-            <input
-              type="text"
-              value={editLocation}
-              onChange={(e) => setEditLocation(e.target.value)}
-              className="heritage-input"
-            />
-          </div>
-          <div>
-            <label className="heritage-label">Ghi chú</label>
-            <input
-              type="text"
-              value={editNote}
-              onChange={(e) => setEditNote(e.target.value)}
-              className="heritage-input"
-            />
-          </div>
-          <div className="flex justify-end gap-2 border-t border-[#C9A45C]/20 pt-4">
-            <SecondaryButton type="button" onClick={() => setEditingEvent(null)}>
-              Hủy
-            </SecondaryButton>
-            <PrimaryButton type="submit" disabled={submitting}>
-              {submitting ? 'Đang lưu...' : 'Lưu phân công'}
-            </PrimaryButton>
-          </div>
-        </form>
+        </HeritageForm>
       </ModalDialog>
     </div>
   );

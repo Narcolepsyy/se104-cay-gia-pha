@@ -9,12 +9,8 @@ import {
 } from '../utils/treeGraph';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Award,
-  CalendarHeart,
-  Flower2,
   GitBranch,
   GitCompareArrows,
-  Heart,
   Loader2,
   Minus,
   Plus,
@@ -22,13 +18,13 @@ import {
   Search,
   Sparkles,
   UserPlus,
-  X,
 } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { ThanhVien } from '../types/models';
-import { formatDateTimeVN, formatDateVN, formatVND, getYearFromIso } from '../utils/format';
+import { formatDateVN, formatVND, formatVNDShort, getYearFromIso } from '../utils/format';
+import { MemberProfileDrawer } from '../components/MemberProfileDrawer';
 import { formatLunarShort, getNextAnniversaryInfo } from '../utils/lunar';
-import { FeedbackBanner, PrimaryButton, SecondaryButton, StatusBadge } from '../components/ui/Primitives';
+import { FeedbackBanner, PrimaryButton, SecondaryButton } from '../components/ui/Primitives';
 import { BrassCorner, CloudDivider } from '../components/ui/HeritageArt';
 import {
   GenderMarkIcon,
@@ -100,7 +96,7 @@ const ArchivalPlaque: React.FC<{
       onClick={() => onSelect(member)}
       onMouseEnter={() => onHoverChange(member.maThanhVien, member.doi)}
       onMouseLeave={() => onHoverChange(null)}
-      className={`group seal-press relative w-[202px] rounded-[2px] border text-left transition-all duration-200 px-3 py-2.5 plaque-shadow backdrop-blur-xs ${isDimmed ? 'opacity-40 scale-[0.98]' : 'opacity-100'
+      className={`group seal-press relative w-[14.5rem] rounded-[2px] border text-left transition-all duration-200 px-3 py-2.5 plaque-shadow backdrop-blur-xs ${isDimmed ? 'opacity-40 scale-[0.98]' : 'opacity-100'
         } ${cardTone}`}
     >
       {member.doi === 1 && !isSpouse && (
@@ -124,7 +120,7 @@ const ArchivalPlaque: React.FC<{
         </>
       )}
 
-      <div className="flex items-center justify-between gap-1 font-mono text-[9.5px] uppercase tracking-[0.12em]">
+      <div className="flex items-center justify-between gap-1 text-2xs uppercase tracking-[0.12em]">
         <span
           className={
             isSpouse
@@ -149,7 +145,7 @@ const ArchivalPlaque: React.FC<{
               : `ĐỜI ${member.doi}`}
         </span>
         <span
-          className={`inline-flex items-center gap-0.5 ${isLight ? 'text-[#7A6C5C]' : 'text-[#9E907C]'
+          className={`inline-flex items-center gap-0.5 ${isLight ? 'text-[#6B5E50]' : 'text-[#9E907C]'
             }`}
           title={member.gioiTinh}
         >
@@ -168,7 +164,7 @@ const ArchivalPlaque: React.FC<{
         />
         <div className="min-w-0 flex-1">
           <div
-            className={`font-heritage truncate text-[13.5px] font-bold ${isLight
+            className={`font-heritage line-clamp-2 text-[0.9rem] font-bold leading-snug [overflow-wrap:anywhere] ${isLight
               ? 'text-[#1B1714] group-hover:text-[#9B1F24]'
               : 'text-[#FAF4E6] group-hover:text-[#F8E2B0]'
               }`}
@@ -176,7 +172,7 @@ const ArchivalPlaque: React.FC<{
             {member.hoTen}
           </div>
           <div
-            className={`mt-0.5 font-mono text-[10.5px] ${isLight ? 'text-[#5C5043]' : 'text-[#B5A894]'
+            className={`mt-0.5 text-2xs ${isLight ? 'text-[#5C5043]' : 'text-[#B5A894]'
               }`}
           >
             {birthYear} — {deceased ? deathYear || 'Đã mất' : 'Nay'}
@@ -185,15 +181,15 @@ const ArchivalPlaque: React.FC<{
       </div>
 
       <div
-        className={`mt-2 flex items-center justify-between gap-1.5 border-t pt-1.5 text-[10.5px] ${isLight ? 'border-[#E3D7C2]' : 'border-[#C9A45C]/18'
+        className={`mt-2 flex items-center justify-between gap-1.5 border-t pt-1.5 text-2xs ${isLight ? 'border-[#E3D7C2]' : 'border-[#C9A45C]/18'
           }`}
       >
-        <span className={`truncate ${isLight ? 'text-[#6A5E50]' : 'text-[#9E907C]'}`}>
+        <span className={isLight ? 'text-[#6A5E50]' : 'text-[#9E907C]'}>
           {occupationName}
         </span>
         {deceased ? (
           <span
-            className={`inline-flex shrink-0 items-center gap-0.5 font-heritage italic text-[10.5px] ${isLight ? 'text-[#9B1F24]' : 'text-[#EE888D]'
+            className={`inline-flex shrink-0 items-center gap-0.5 font-heritage italic text-2xs ${isLight ? 'text-[#9B1F24]' : 'text-[#EE888D]'
               }`}
           >
             <MemorialLotusIcon size={12} />
@@ -213,6 +209,9 @@ const ArchivalPlaque: React.FC<{
   );
 });
 ArchivalPlaque.displayName = 'ArchivalPlaque';
+
+const MIN_ZOOM = 0.35;
+const MAX_ZOOM = 1.4;
 
 export const DashboardTreePage: React.FC = () => {
   const {
@@ -238,9 +237,7 @@ export const DashboardTreePage: React.FC = () => {
 
   const [searchText, setSearchText] = useState('');
   const [maxGenFilter, setMaxGenFilter] = useState<number | null>(null);
-  const [zoom, setZoom] = useState<number>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 0.54 : 0.75
-  );
+  const [zoom, setZoom] = useState(1);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [hoveredMemberId, setHoveredMemberId] = useState<string | null>(null);
 
@@ -308,28 +305,39 @@ export const DashboardTreePage: React.FC = () => {
     return treeMembers.reduce((mx, m) => Math.max(mx, m.doi), 1);
   }, [effectiveStats.byGeneration, treeMembers]);
 
-  // Game-feel keyboard shortcuts: [ / ] zoom, Esc close drawer
+  const closeProfile = useCallback(() => setSelectedMemberId(null), []);
+
+  // Phím tắt [ và ] để thu phóng phả đồ
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (e.key === 'Escape' && selectedMemberId) {
-        setSelectedMemberId(null);
-        return;
-      }
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === '[') {
         playWoodClick();
-        setZoom((z) => Math.max(0.35, +(z - 0.08).toFixed(2)));
+        setZoom((z) => Math.max(MIN_ZOOM, +(z - 0.08).toFixed(2)));
       } else if (e.key === ']') {
         playWoodClick();
-        setZoom((z) => Math.min(1.4, +(z + 0.08).toFixed(2)));
+        setZoom((z) => Math.min(MAX_ZOOM, +(z + 0.08).toFixed(2)));
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedMemberId]);
+  }, []);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  const fitToFrame = () => {
+    const frame = scrollContainerRef.current;
+    const tree = treeContentRef.current;
+    if (!frame || !tree) return;
+    playWoodClick();
+    const frameStyle = getComputedStyle(frame);
+    const free =
+      frame.clientWidth - parseFloat(frameStyle.paddingLeft) - parseFloat(frameStyle.paddingRight);
+    const treeWidth = tree.getBoundingClientRect().width / zoom;
+    setZoom(Math.min(1, Math.max(MIN_ZOOM, Math.floor((free / treeWidth) * 100) / 100)));
+  };
+
   useEffect(() => {
     if (!activeTreeId || graphLoading || graphError || treeMembers.length === 0) return;
     if (centeredTreeRef.current === activeTreeId) return;
@@ -391,10 +399,6 @@ export const DashboardTreePage: React.FC = () => {
   const occupationById = useMemo(
     () => new Map(db.ngheNghiep.map((n) => [n.maNgheNghiep, n.tenNgheNghiep])),
     [db.ngheNghiep]
-  );
-  const hometownById = useMemo(
-    () => new Map(db.queQuan.map((q) => [q.maQueQuan, q.tenQueQuan])),
-    [db.queQuan]
   );
   const deathByMemberId = useMemo(
     () => new Map(treeDeaths.map((k) => [k.maThanhVien, k])),
@@ -523,9 +527,14 @@ export const DashboardTreePage: React.FC = () => {
     [treeEvents]
   );
 
+  const milestoneAges = db.mocTuoiMungTho.map((m) => m.tuoiMungTho);
+  const longevityRange =
+    milestoneAges.length > 0
+      ? `Từ ${Math.min(...milestoneAges)} đến ${Math.max(...milestoneAges)} tuổi`
+      : 'Chưa có mốc tuổi';
+
   const livingCount = effectiveStats.living;
   const deceasedCount = effectiveStats.deceased;
-  const selectedMember = selectedMemberId ? memberById.get(selectedMemberId) ?? null : null;
 
   const clanShortSeal = useMemo(() => {
     const name = activeTree?.tenCayGiaPha ?? 'Gia Phả';
@@ -645,24 +654,6 @@ export const DashboardTreePage: React.FC = () => {
     );
   };
 
-  const detailInfo = useMemo(() => {
-    if (!selectedMember) return null;
-    const father = selectedMember.maCha ? memberById.get(selectedMember.maCha) : null;
-    const mother = selectedMember.maMe ? memberById.get(selectedMember.maMe) : null;
-    const spouses = (adjacency.spousesById.get(selectedMember.maThanhVien) ?? [])
-      .map((id) => memberById.get(id))
-      .filter((m): m is ThanhVien => !!m);
-    const children = (adjacency.childrenById.get(selectedMember.maThanhVien) ?? [])
-      .map((id) => memberById.get(id))
-      .filter((m): m is ThanhVien => !!m);
-    const achievements = treeAchievements.filter((a) => a.maThanhVien === selectedMember.maThanhVien);
-    const death = deathByMemberId.get(selectedMember.maThanhVien);
-    const gioEvent = treeEvents.find(
-      (e) => e.loaiSuKien === 'Giỗ' && e.maNhanVatChinh === selectedMember.maThanhVien
-    );
-    return { father, mother, spouses, children, achievements, death, gioEvent };
-  }, [selectedMember, memberById, adjacency, treeAchievements, deathByMemberId, treeEvents]);
-
   return (
     <div className={`flex flex-1 flex-col min-w-0 ${isLight ? 'bg-[#F3EDE0]' : 'bg-[#0E1112]'}`}>
       {graphError && (
@@ -690,7 +681,7 @@ export const DashboardTreePage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
             <div
-              className={`hidden h-11 w-11 shrink-0 flex-col items-center justify-center rounded-[2px] border font-heritage text-[9.5px] font-bold leading-tight tracking-wider sm:flex ${isLight
+              className={`hidden h-11 w-11 shrink-0 flex-col items-center justify-center rounded-[2px] border font-heritage text-2xs font-bold leading-tight tracking-wider sm:flex ${isLight
                 ? 'border-[#B58932] bg-[#FFFDF8] text-[#9B1F24]'
                 : 'border-[#D4B16A]/65 bg-gradient-to-b from-[#2A1416] to-[#1A0D0E] text-[#F2DA9F]'
                 }`}
@@ -699,9 +690,9 @@ export const DashboardTreePage: React.FC = () => {
               <span>{clanShortSeal.bottom}</span>
             </div>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase tracking-[0.18em] text-[#D4B16A]">
+              <div className="flex flex-wrap items-center gap-2 text-2xs uppercase tracking-[0.18em] text-[#D4B16A]">
                 <span>LƯU TRỮ PHẢ HỆ · {activeTree?.loaiCay ?? 'HỌ NỘI'}</span>
-                <span className="opacity-45">/</span>
+                <span aria-hidden="true">/</span>
                 <span className="text-[#9E907C]">MÃ CÂY: {activeTree?.maCayGiaPha ?? 'CGP01'}</span>
               </div>
               <h1 className="font-heritage mt-0.5 truncate text-xl font-bold uppercase tracking-tight text-[#FCF7EA] sm:text-2xl">
@@ -737,7 +728,7 @@ export const DashboardTreePage: React.FC = () => {
                 icon={<UserPlus className="h-3.5 w-3.5 text-[#F3D89A]" />}
                 onClick={() => navigate('tiep-nhan')}
               >
-                Tiếp nhận TV
+                Tiếp nhận thành viên
               </PrimaryButton>
             )}
           </div>
@@ -752,14 +743,14 @@ export const DashboardTreePage: React.FC = () => {
           }`}
       >
         <div className="px-5 py-3.5 sm:px-6">
-          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A8C78]">
+          <div className="text-2xs font-semibold uppercase tracking-[0.16em] text-[#9A8C78]">
             01. Tổng số thành viên
           </div>
           <div className="mt-1.5 flex items-baseline gap-2.5">
             <span className="font-heritage text-2xl font-bold text-[#FCF7EA]">
-              {graphLoading ? '—' : String(effectiveStats.total).padStart(2, '0')}
+              {graphLoading ? '—' : effectiveStats.total}
             </span>
-            <span className="text-[11.5px] text-[#ABA08E]">
+            <span className="text-xs text-[#A89B87]">
               {graphLoading
                 ? 'Đang tải...'
                 : `(${livingCount} còn sống · ${deceasedCount} đã mất)`}
@@ -768,14 +759,14 @@ export const DashboardTreePage: React.FC = () => {
         </div>
 
         <div className="px-5 py-3.5 sm:px-6">
-          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A8C78]">
+          <div className="text-2xs font-semibold uppercase tracking-[0.16em] text-[#9A8C78]">
             02. Chiều sâu phả hệ
           </div>
           <div className="mt-1.5 flex items-baseline gap-2.5">
             <span className="font-heritage text-2xl font-bold text-[#FCF7EA]">
               {graphLoading ? '—' : effectiveStats.generations}
             </span>
-            <span className="text-[11.5px] text-[#ABA08E]">
+            <span className="text-xs text-[#A89B87]">
               Thế hệ · {treeAchievements.length} thành tích
             </span>
           </div>
@@ -788,16 +779,15 @@ export const DashboardTreePage: React.FC = () => {
             className={`px-5 py-3.5 text-left transition sm:px-6 ${isLight ? 'hover:bg-[#F3ECE0]' : 'hover:bg-[#1A1613]'
               }`}
           >
-            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A8C78]">
+            <div className="text-2xs font-semibold uppercase tracking-[0.16em] text-[#9A8C78]">
               03. Công quỹ dòng họ
             </div>
             <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               <span className="font-heritage text-xl font-bold text-[#EBD197] sm:text-2xl">
                 {formatVND(fundSummary.balance)}
               </span>
-              <span className="text-[11px] text-[#ABA08E]">
-                Thu {Math.round(fundSummary.totalIn / 1_000_000)}Tr · Chi{' '}
-                {(fundSummary.totalOut / 1_000_000).toFixed(1)}Tr
+              <span className="text-2xs text-[#A89B87]">
+                Thu {formatVNDShort(fundSummary.totalIn)} · Chi {formatVNDShort(fundSummary.totalOut)}
               </span>
             </div>
           </button>
@@ -810,14 +800,14 @@ export const DashboardTreePage: React.FC = () => {
             className={`px-5 py-3.5 text-left transition sm:px-6 ${isLight ? 'hover:bg-[#F3ECE0]' : 'hover:bg-[#1A1613]'
               }`}
           >
-            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A8C78]">
+            <div className="text-2xs font-semibold uppercase tracking-[0.16em] text-[#9A8C78]">
               {showFund ? '04' : '03'}. Lịch giỗ cận kề
             </div>
             <div className="mt-1.5 flex items-baseline gap-2.5">
               <span className="font-heritage text-2xl font-bold text-[#F28E93]">
-                {String(urgentGioCount).padStart(2, '0')}
+                {urgentGioCount}
               </span>
-              <span className="text-[11.5px] text-[#ABA08E]">
+              <span className="text-xs text-[#A89B87]">
                 Ngày giỗ trong {soNgayNhacGio} ngày tới
               </span>
             </div>
@@ -855,13 +845,13 @@ export const DashboardTreePage: React.FC = () => {
 
           {/* Canvas Floating Header Controls */}
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-2">
-            <div className="flex items-center gap-2 font-heritage text-[12px] font-bold uppercase tracking-[0.14em] text-[#E5C682]">
+            <div className="flex items-center gap-2 font-heritage text-xs font-bold uppercase tracking-[0.14em] text-[#E5C682]">
               <span className="h-2 w-2 rotate-45 bg-[#C83238] shadow-[0_0_8px_#C83238]" />
               <span>Phả Đồ Huyết Thống · {activeTree?.tenCayGiaPha}</span>
             </div>
 
             <div
-              className={`flex items-center rounded-[2px] border text-[11px] font-mono backdrop-blur-xs ${isLight
+              className={`flex items-center rounded-[2px] border text-2xs backdrop-blur-xs ${isLight
                 ? 'border-[#C9B38B] bg-[#FAF6EC]/92 text-[#54483C]'
                 : 'border-[#C9A45C]/35 bg-[#151210]/90 text-[#CFC4B2]'
                 }`}
@@ -870,7 +860,7 @@ export const DashboardTreePage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   playWoodClick();
-                  setZoom((z) => Math.max(0.35, +(z - 0.08).toFixed(2)));
+                  setZoom((z) => Math.max(MIN_ZOOM, +(z - 0.08).toFixed(2)));
                 }}
                 className="px-2 py-1 hover:opacity-80"
                 title="Thu nhỏ (Phím [)"
@@ -878,13 +868,13 @@ export const DashboardTreePage: React.FC = () => {
                 <Minus className="h-3 w-3" />
               </button>
               <span className="px-2 py-1 font-semibold text-[#E5C682]">
-                TỈ LỆ {Math.round(zoom * 100)}%
+                Tỉ lệ {Math.round(zoom * 100)}%
               </span>
               <button
                 type="button"
                 onClick={() => {
                   playWoodClick();
-                  setZoom((z) => Math.min(1.4, +(z + 0.08).toFixed(2)));
+                  setZoom((z) => Math.min(MAX_ZOOM, +(z + 0.08).toFixed(2)));
                 }}
                 className={`border-r px-2 py-1 hover:opacity-80 ${isLight ? 'border-[#D9CBB0]' : 'border-[#C9A45C]/25'
                   }`}
@@ -892,13 +882,22 @@ export const DashboardTreePage: React.FC = () => {
               >
                 <Plus className="h-3 w-3" />
               </button>
+              <button
+                type="button"
+                onClick={fitToFrame}
+                className={`border-r px-2.5 py-1 hover:opacity-80 ${isLight ? 'border-[#D9CBB0]' : 'border-[#C9A45C]/25'
+                  }`}
+                title="Thu nhỏ để thấy cả cây"
+              >
+                Xem toàn cây
+              </button>
               <select
                 aria-label="Phạm vi đời hiển thị"
                 value={maxGenFilter === null ? 'all' : String(maxGenFilter)}
                 onChange={(e) =>
                   setMaxGenFilter(e.target.value === 'all' ? null : Number(e.target.value))
                 }
-                className="bg-transparent px-2.5 py-1 font-mono text-[10.5px] uppercase focus:outline-none"
+                className="bg-transparent px-2.5 py-1 text-2xs focus:outline-none"
               >
                 <option value="all" className={isLight ? 'bg-[#FFFDF8] text-[#1B1714]' : 'bg-[#161310] text-[#FAF4E6]'}>
                   Hiển thị: {maxAvailableGen} thế hệ
@@ -945,7 +944,7 @@ export const DashboardTreePage: React.FC = () => {
                   Đang tải sơ đồ gia phả...
                 </p>
                 <p className={`mt-1 text-xs ${isLight ? 'text-[#6A5E50]' : 'text-[#A89B87]'}`}>
-                  Đồng bộ thành viên, liên kết huyết thống và thống kê từ máy chủ API.
+                  Vui lòng chờ trong giây lát.
                 </p>
               </div>
             ) : graphError ? (
@@ -1047,20 +1046,20 @@ export const DashboardTreePage: React.FC = () => {
           {hoveredMember && activeLineageIds && (
             <div className="pointer-events-none absolute bottom-12 left-1/2 z-20 -translate-x-1/2 animate-unfurl">
               <div
-                className={`flex items-center gap-2.5 rounded-[2px] border px-4 py-1.5 text-[11.5px] shadow-xl backdrop-blur-md whitespace-nowrap ${isLight
+                className={`flex items-center gap-2.5 rounded-[2px] border px-4 py-1.5 text-xs shadow-xl backdrop-blur-md whitespace-nowrap ${isLight
                   ? 'border-[#9B1F24]/55 bg-[#FAF6EC]/96 text-[#1B1714]'
                   : 'border-[#E5C682]/60 bg-[#171310]/94 text-[#FAF4E6]'
                   }`}
               >
                 <Sparkles className={`h-3.5 w-3.5 ${isLight ? 'text-[#9B1F24]' : 'text-[#E5C682]'}`} />
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#D4B16A]">
+                <span className="text-2xs uppercase tracking-[0.14em] text-[#D4B16A]">
                   Huyết thống trực hệ:
                 </span>
                 <strong className="font-heritage">{hoveredMember.hoTen}</strong>
                 <span className="opacity-50">·</span>
                 <span>Đời {hoveredMember.doi}</span>
                 <span className="opacity-50">·</span>
-                <span className="font-mono text-[10.5px] text-[#7BD4C2]">
+                <span className="text-2xs text-[#7BD4C2]">
                   {activeLineageIds.size} thân nhân liên kết
                 </span>
               </div>
@@ -1084,11 +1083,11 @@ export const DashboardTreePage: React.FC = () => {
                 {/* Section 1: Lunar Anniversaries */}
                 <div className="p-5">
                   <div className="mb-4 flex items-center justify-between gap-2">
-                    <h2 className="flex items-center gap-1.5 font-heritage text-[13px] font-bold uppercase tracking-[0.12em] text-[#FCF7EA]">
+                    <h2 className="flex items-center gap-1.5 font-heritage text-[0.87rem] font-bold uppercase tracking-[0.12em] text-[#FCF7EA]">
                       <MemorialLotusIcon size={16} className={isLight ? 'text-[#9B1F24]' : 'text-[#E05259]'} />
                       <span>Lịch Giỗ Âm Lịch</span>
                     </h2>
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#D4B16A]">
+                    <span className="text-2xs uppercase tracking-wider text-[#D4B16A]">
                       Nhắc {soNgayNhacGio} ngày
                     </span>
                   </div>
@@ -1106,29 +1105,29 @@ export const DashboardTreePage: React.FC = () => {
                               }`}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-heritage text-[12.5px] font-bold text-[#F2969B]">
+                              <span className="font-heritage text-[0.835rem] font-bold text-[#F2969B]">
                                 {formatLunarShort(event.ngayAmLich, event.thangAmLich)}
                               </span>
                               <span
-                                className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-medium ${isUrgent
+                                className={`rounded-[2px] border px-1.5 py-0.5 text-2xs font-medium ${isUrgent
                                   ? isLight
                                     ? 'animate-incense-pulse border-[#9B1F24]/50 bg-[#FCEEEF] text-[#9B1F24]'
                                     : 'animate-incense-pulse border-[#E5A93C]/65 bg-[#33220E] text-[#F5CB76]'
                                   : isLight
-                                    ? 'border-[#D8CBB2] text-[#7A6C5C]'
+                                    ? 'border-[#D8CBB2] text-[#6A5E50]'
                                     : 'border-[#C9A45C]/25 text-[#9E907C]'
                                   }`}
                               >
                                 {daysRemaining === 0 ? 'Hôm nay' : `Còn ${daysRemaining} ngày`}
                               </span>
                             </div>
-                            <div className="font-heritage mt-1 text-[13.5px] font-bold text-[#FAF4E6]">
+                            <div className="font-heritage mt-1 text-[0.9rem] font-bold text-[#FAF4E6]">
                               Giỗ {member?.hoTen ?? event.tenSuKien}
                             </div>
-                            <div className="mt-0.5 text-[11.5px] text-[#B5A894]">
+                            <div className="mt-0.5 text-xs text-[#B5A894]">
                               Dương lịch: {formatDateVN(solarIso)} · {event.diaDiem}
                             </div>
-                            <div className="mt-0.5 font-mono text-[10.5px] text-[#8E816F]">
+                            <div className="mt-0.5 text-2xs text-[#8E816F]">
                               Chủ trì: {host?.hoTen ?? 'Chưa phân công'}
                             </div>
                           </div>
@@ -1141,7 +1140,7 @@ export const DashboardTreePage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => navigate('su-kien')}
-                      className={`mt-4 w-full rounded-[2px] border py-1.5 text-center font-mono text-[10.5px] uppercase tracking-[0.14em] transition ${isLight
+                      className={`mt-4 w-full rounded-[2px] border py-1.5 text-center text-2xs uppercase tracking-[0.14em] transition ${isLight
                         ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#5C5043] hover:border-[#9B1F24] hover:text-[#9B1F24]'
                         : 'border-[#C9A45C]/30 bg-[#1B1713] text-[#D9C8AA] hover:border-[#E5C682] hover:text-[#FFF8EB]'
                         }`}
@@ -1154,12 +1153,12 @@ export const DashboardTreePage: React.FC = () => {
                 {/* Section 2: Longevity Celebration */}
                 <div className="p-5">
                   <div className="mb-3 flex items-center justify-between gap-2">
-                    <h2 className="flex items-center gap-1.5 font-heritage text-[13px] font-bold uppercase tracking-[0.12em] text-[#FCF7EA]">
+                    <h2 className="flex items-center gap-1.5 font-heritage text-[0.87rem] font-bold uppercase tracking-[0.12em] text-[#FCF7EA]">
                       <LongevityMedallionIcon size={16} className="text-[#E5C682]" />
                       <span>Lễ Mừng Thọ</span>
                     </h2>
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#D4B16A]">
-                      70–100 tuổi
+                    <span className="text-2xs uppercase tracking-wider text-[#D4B16A]">
+                      {longevityRange}
                     </span>
                   </div>
 
@@ -1175,15 +1174,15 @@ export const DashboardTreePage: React.FC = () => {
                             key={ev.maSuKien}
                             className="rounded-[2px] border border-[#C9A45C]/35 bg-[#221A10]/80 p-3.5"
                           >
-                            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#EBD197]">
+                            <div className="text-2xs font-semibold uppercase tracking-[0.14em] text-[#EBD197]">
                               {milestone
                                 ? `${milestone.danhHieuMungTho} · ${milestone.tuoiMungTho} tuổi`
                                 : 'Mừng thọ đầu xuân'}
                             </div>
-                            <div className="font-heritage mt-1 text-[14px] font-bold text-[#FAF4E6]">
+                            <div className="font-heritage mt-1 text-[0.935rem] font-bold text-[#FAF4E6]">
                               {person?.hoTen ?? ev.tenSuKien}
                             </div>
-                            <p className="mt-1 text-[11.5px] leading-relaxed text-[#BFB3A0]">
+                            <p className="mt-1 text-xs leading-relaxed text-[#BFB3A0]">
                               Dự kiến tổ chức ngày {formatDateVN(ev.ngayDienRa)} (
                               {formatLunarShort(ev.ngayAmLich, ev.thangAmLich)}) tại {ev.diaDiem}.
                             </p>
@@ -1199,7 +1198,7 @@ export const DashboardTreePage: React.FC = () => {
             {/* Section 3: Family Chronicle Quote + Dual-Realm Ancestral Hall Vignette */}
             {activeTree?.moTaLoiBat && (
               <div className="p-5">
-                <h2 className="font-heritage mb-2 text-[13px] font-bold uppercase tracking-[0.12em] text-[#FCF7EA]">
+                <h2 className="font-heritage mb-2 text-[0.87rem] font-bold uppercase tracking-[0.12em] text-[#FCF7EA]">
                   Lời Bạt &amp; Gia Huấn
                 </h2>
                 <CloudDivider className="mb-3" />
@@ -1214,10 +1213,10 @@ export const DashboardTreePage: React.FC = () => {
                       }`}
                   />
                 </div>
-                <blockquote className="border-l-2 border-[#52AC9C] pl-3.5 font-heritage italic text-[12px] leading-relaxed text-[#C8BCA8]">
+                <blockquote className="border-l-2 border-[#52AC9C] pl-3.5 font-heritage italic text-xs leading-relaxed text-[#C8BCA8]">
                   “{activeTree.moTaLoiBat}”
                 </blockquote>
-                <div className="mt-2.5 text-right font-mono text-[10px] uppercase tracking-[0.14em] text-[#9E907C]">
+                <div className="mt-2.5 text-right text-2xs uppercase tracking-[0.14em] text-[#9E907C]">
                   — {activeTree.tenCayGiaPha}
                 </div>
               </div>
@@ -1225,9 +1224,9 @@ export const DashboardTreePage: React.FC = () => {
           </div>
 
           <div
-            className={`border-t px-5 py-2.5 text-center font-mono text-[10px] uppercase tracking-[0.16em] ${isLight
-              ? 'border-[#E2D6BF] text-[#8A7B68]'
-              : 'border-[#C9A45C]/18 text-[#857868]'
+            className={`border-t px-5 py-2.5 text-center text-2xs uppercase tracking-[0.16em] ${isLight
+              ? 'border-[#E2D6BF] text-[#6B5E50]'
+              : 'border-[#C9A45C]/18 text-[#9E907C]'
               }`}
           >
             Thư Tàng Gia Phả Việt
@@ -1235,276 +1234,12 @@ export const DashboardTreePage: React.FC = () => {
         </aside>
       </div>
 
-      {/* Dual-Realm Slide-Over Profile Dossier Drawer */}
-      {selectedMember && detailInfo && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-[2px]"
-            onClick={() => setSelectedMemberId(null)}
-          />
-          <aside
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Hồ sơ thành viên ${selectedMember.hoTen}`}
-            className="lacquer-panel relative z-10 flex h-full w-full max-w-md flex-col border-l border-[#C9A45C]/40 shadow-2xl"
-          >
-            <div
-              className={`flex items-start justify-between border-b px-6 py-4 ${isLight
-                ? 'border-[#DCD0B8] bg-[#F2EADA]'
-                : 'border-[#C9A45C]/22 bg-[#110E0C]'
-                }`}
-            >
-              <div className="flex items-start gap-3.5">
-                <AncestralAvatar
-                  hoTen={selectedMember.hoTen}
-                  gioiTinh={selectedMember.gioiTinh}
-                  trangThai={selectedMember.trangThai}
-                  doi={selectedMember.doi}
-                  size="lg"
-                />
-                <div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <StatusBadge variant="crimson">Đời {selectedMember.doi}</StatusBadge>
-                    <StatusBadge
-                      variant={selectedMember.trangThai === 'Còn sống' ? 'living' : 'deceased'}
-                    >
-                      {selectedMember.trangThai}
-                    </StatusBadge>
-                    <span className="font-mono text-xs text-[#9E907C]">
-                      {selectedMember.maThanhVien}
-                    </span>
-                  </div>
-                  <h3 className="font-heritage mt-1.5 text-xl font-bold text-[#FCF7EA]">
-                    {selectedMember.hoTen}
-                  </h3>
-                  <p className="text-xs text-[#B5A894]">
-                    {selectedMember.gioiTinh} · {occupationById.get(selectedMember.maNgheNghiep)}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="Đóng hồ sơ thành viên"
-                onClick={() => setSelectedMemberId(null)}
-                className="p-1 text-[#A89B87] hover:text-[#FAF4E6]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-              <div className="grid grid-cols-2 gap-3 rounded-[2px] border border-[#C9A45C]/25 bg-[#0F0D0B]/80 p-4 text-xs">
-                <div>
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-[#9A8C78]">
-                    Ngày giờ sinh
-                  </span>
-                  <div className="mt-0.5 font-semibold text-[#FAF4E6]">
-                    {formatDateTimeVN(selectedMember.ngayGioSinh)}
-                  </div>
-                </div>
-                <div>
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-[#9A8C78]">
-                    Quê quán
-                  </span>
-                  <div className="mt-0.5 font-semibold text-[#FAF4E6]">
-                    {hometownById.get(selectedMember.maQueQuan) ?? '—'}
-                  </div>
-                </div>
-                <div className="col-span-2">
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-[#9A8C78]">
-                    Địa chỉ cư trú
-                  </span>
-                  <div className="mt-0.5 font-semibold text-[#FAF4E6]">
-                    {selectedMember.diaChi || 'Chưa cập nhật'}
-                  </div>
-                </div>
-              </div>
-
-              {detailInfo.death && (
-                <div className="rounded-[2px] border border-[#B3232A]/45 border-l-2 border-l-[#E05259] bg-[#261214]/85 p-4 text-xs text-[#E8D8D8] space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-heritage font-bold text-[#FAF4E6]">
-                    <Flower2 className="h-3.5 w-3.5 text-[#E05259]" /> Hồ sơ qua đời &amp; ngày giỗ
-                  </div>
-                  <div>
-                    Ngày giờ mất (DL): <strong>{formatDateTimeVN(detailInfo.death.ngayGioMat)}</strong>
-                  </div>
-                  {detailInfo.gioEvent && (
-                    <div>
-                      Ngày giỗ Âm lịch:{' '}
-                      <strong className="text-[#F2969B]">
-                        {formatLunarShort(
-                          detailInfo.gioEvent.ngayAmLich,
-                          detailInfo.gioEvent.thangAmLich
-                        )}
-                      </strong>
-                    </div>
-                  )}
-                  <div>
-                    Nguyên nhân:{' '}
-                    {db.nguyenNhanMat.find((n) => n.maNguyenNhan === detailInfo.death?.maNguyenNhan)
-                      ?.tenNguyenNhan ?? '—'}
-                  </div>
-                  <div>
-                    Nơi an táng:{' '}
-                    {db.diaDiemMaiTang.find((d) => d.maDiaDiem === detailInfo.death?.maDiaDiem)
-                      ?.tenDiaDiem ?? '—'}
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <h4 className="font-mono mb-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#C9B282]">
-                  Quan hệ huyết thống &amp; hôn nhân
-                </h4>
-                <div className="rounded-[2px] border border-[#C9A45C]/25 divide-y divide-[#C9A45C]/15 text-xs bg-[#100E0C]/85">
-                  <div className="flex justify-between gap-3 px-3.5 py-2.5">
-                    <span className="text-[#9E907C]">Cha / Mẹ:</span>
-                    <span className="font-semibold text-right text-[#FAF4E6]">
-                      {detailInfo.father || detailInfo.mother
-                        ? [detailInfo.father?.hoTen, detailInfo.mother?.hoTen]
-                          .filter(Boolean)
-                          .join(' & ')
-                        : selectedMember.doi === 1
-                          ? 'Thủy tổ Đời 1'
-                          : 'Thành viên kết hôn'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-3 px-3.5 py-2.5">
-                    <span className="text-[#9E907C]">Vợ / Chồng:</span>
-                    <span className="font-semibold text-right text-[#FAF4E6]">
-                      {detailInfo.spouses.length > 0
-                        ? detailInfo.spouses.map((s) => s.hoTen).join(', ')
-                        : 'Chưa ghi nhận'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-3 px-3.5 py-2.5">
-                    <span className="text-[#9E907C]">Con cái ({detailInfo.children.length}):</span>
-                    <span className="font-semibold text-right text-[#FAF4E6]">
-                      {detailInfo.children.length > 0
-                        ? detailInfo.children.map((c) => c.hoTen).join(', ')
-                        : 'Chưa có'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="font-mono mb-2 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#C9B282]">
-                  Thành tích đã ghi nhận ({detailInfo.achievements.length})
-                </h4>
-                {detailInfo.achievements.length === 0 ? (
-                  <p className="text-xs text-[#918473]">Chưa có hồ sơ thành tích.</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {detailInfo.achievements.map((a) => {
-                      const type = db.loaiThanhTich.find(
-                        (t) => t.maLoaiThanhTich === a.maLoaiThanhTich
-                      );
-                      return (
-                        <li
-                          key={a.maGhiNhan}
-                          className="rounded-[2px] border border-[#C9A45C]/25 border-l-2 border-l-[#E5C682] bg-[#161310] p-2.5 text-xs"
-                        >
-                          <div className="font-semibold text-[#EBD197]">
-                            {type?.tenLoaiThanhTich}
-                          </div>
-                          <div className="mt-0.5 text-[#FAF4E6]">{a.noiDungThanhTich}</div>
-                          <div className="mt-1 font-mono text-[10.5px] text-[#9A8C78]">
-                            {formatDateVN(a.ngayPhatSinh)}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            </div>
-
-            <div
-              className={`border-t p-4 space-y-2 ${isLight
-                ? 'border-[#DCD0B8] bg-[#F2EADA]'
-                : 'border-[#C9A45C]/22 bg-[#110E0C]'
-                }`}
-            >
-              {(canWrite('tiep-nhan') || canWrite('thanh-tich') || canWrite('ket-thuc')) && (
-                <div className="grid grid-cols-2 gap-2">
-                  {canWrite('tiep-nhan') && (
-                    <>
-                      <PrimaryButton
-                        className="text-xs py-2"
-                        icon={<UserPlus className="h-3.5 w-3.5" />}
-                        onClick={() =>
-                          navigate('tiep-nhan', {
-                            screen: 'tiep-nhan',
-                            memberId: selectedMember.maThanhVien,
-                            relationCode: 'LQH01',
-                          })
-                        }
-                      >
-                        + Thêm Con
-                      </PrimaryButton>
-                      <SecondaryButton
-                        className="text-xs py-2"
-                        icon={<Heart className="h-3.5 w-3.5 text-[#E05259]" />}
-                        onClick={() =>
-                          navigate('tiep-nhan', {
-                            screen: 'tiep-nhan',
-                            memberId: selectedMember.maThanhVien,
-                            relationCode: 'LQH02',
-                          })
-                        }
-                      >
-                        + Vợ/Chồng
-                      </SecondaryButton>
-                    </>
-                  )}
-                  {canWrite('thanh-tich') && (
-                    <SecondaryButton
-                      className="text-xs py-2"
-                      icon={<Award className="h-3.5 w-3.5 text-[#E5C682]" />}
-                      onClick={() =>
-                        navigate('thanh-tich', {
-                          screen: 'thanh-tich',
-                          memberId: selectedMember.maThanhVien,
-                        })
-                      }
-                    >
-                      Ghi thành tích
-                    </SecondaryButton>
-                  )}
-                  {canWrite('ket-thuc') && selectedMember.trangThai === 'Còn sống' && (
-                    <SecondaryButton
-                      className="text-xs py-2"
-                      icon={<CalendarHeart className="h-3.5 w-3.5 text-[#B5A894]" />}
-                      onClick={() =>
-                        navigate('ket-thuc', {
-                          screen: 'ket-thuc',
-                          memberId: selectedMember.maThanhVien,
-                        })
-                      }
-                    >
-                      Ghi kết thúc
-                    </SecondaryButton>
-                  )}
-                </div>
-              )}
-              {canAccess('xung-ho') && (
-                <SecondaryButton
-                  className="w-full text-xs py-2"
-                  icon={<GitCompareArrows className="h-3.5 w-3.5 text-[#E5C682]" />}
-                  onClick={() =>
-                    navigate('xung-ho', {
-                      screen: 'xung-ho',
-                      memberId: selectedMember.maThanhVien,
-                    })
-                  }
-                >
-                  Tra cứu xưng hô hai chiều
-                </SecondaryButton>
-              )}
-            </div>
-          </aside>
-        </div>
+      {selectedMemberId && (
+        <MemberProfileDrawer
+          memberId={selectedMemberId}
+          onClose={closeProfile}
+          onOpenMember={setSelectedMemberId}
+        />
       )}
     </div>
   );

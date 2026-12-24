@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  Lock,
-  Pencil,
-  Unlock,
-  UserCheck,
-  UserPlus,
-} from 'lucide-react';
+import { Lock, Pencil, Unlock, UserCheck, UserPlus } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { ChucNang, ScreenId, TrangThaiTaiKhoan } from '../types/models';
 import { formatDateVN } from '../utils/format';
+import {
+  checkNewPassword,
+  collectErrors,
+  requireChoice,
+  requireText,
+  type FieldErrors,
+} from '../utils/validate';
+import { Field, HeritageForm, RequiredNote } from '../components/ui/Field';
 import {
   createAccountApi,
   getRolesMatrixApi,
@@ -31,7 +33,13 @@ import {
   StatusBadge,
 } from '../components/ui/Primitives';
 
-const GUEST_BLOCKED = new Set<ScreenId>(['tiep-nhan', 'thanh-tich', 'ket-thuc', 'quy-dinh', 'tai-khoan']);
+const GUEST_BLOCKED = new Set<ScreenId>([
+  'tiep-nhan',
+  'thanh-tich',
+  'ket-thuc',
+  'quy-dinh',
+  'tai-khoan',
+]);
 
 export const AccountsRbacPage: React.FC = () => {
   const { db, refreshDatabase, syncRolePermissions } = useGenealogy();
@@ -53,6 +61,7 @@ export const AccountsRbacPage: React.FC = () => {
   const [maThanhVien, setMaThanhVien] = useState<string>('');
   const [maNhomQuyen, setMaNhomQuyen] = useState('NQ_MEMBER');
   const [trangThai, setTrangThai] = useState<TrangThaiTaiKhoan>('Kích hoạt');
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [modalError, setModalError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
@@ -88,9 +97,14 @@ export const AccountsRbacPage: React.FC = () => {
     setMatKhau('');
     setHoTenHienThi('');
     setMaThanhVien('');
-    setMaNhomQuyen(roles.find((r) => r.maNhomQuyen === 'NQ_MEMBER')?.maNhomQuyen ?? roles[0]?.maNhomQuyen ?? 'NQ_MEMBER');
+    setMaNhomQuyen(
+      roles.find((r) => r.maNhomQuyen === 'NQ_MEMBER')?.maNhomQuyen ??
+        roles[0]?.maNhomQuyen ??
+        'NQ_MEMBER'
+    );
     setTrangThai('Kích hoạt');
     setModalError(null);
+    setErrors({});
     setModalOpen(true);
   };
 
@@ -103,18 +117,27 @@ export const AccountsRbacPage: React.FC = () => {
     setMaNhomQuyen(tk.maNhomQuyen);
     setTrangThai(tk.trangThai);
     setModalError(null);
+    setErrors({});
     setModalOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (savingAccount) return;
+    const problems = collectErrors({
+      tenDangNhap: requireText(tenDangNhap, 'tên đăng nhập'),
+      matKhau: isEdit && !matKhau ? undefined : checkNewPassword(matKhau),
+      maThanhVien:
+        maNhomQuyen === 'NQ_MEMBER' ? requireChoice(maThanhVien, 'thành viên liên kết') : undefined,
+    });
+    setErrors(problems);
     setModalError(null);
+    if (Object.keys(problems).length > 0) return;
     setSavingAccount(true);
     try {
       const res = isEdit
         ? await updateAccountApi(tenDangNhap, {
-            ...(matKhau.trim() ? { matKhau } : {}),
+            ...(matKhau ? { matKhau } : {}),
             maThanhVien: maThanhVien || null,
             maNhomQuyen,
             trangThai,
@@ -129,6 +152,7 @@ export const AccountsRbacPage: React.FC = () => {
             hoTenHienThi,
           });
       if (!res.ok) {
+        setErrors(res.fieldErrors ?? {});
         setModalError(res.message);
         return;
       }
@@ -153,7 +177,9 @@ export const AccountsRbacPage: React.FC = () => {
       }
       setFeedback({ type: 'success', message: res.message });
       setAccounts((prev) =>
-        prev.map((row) => (row.tenDangNhap === tk.tenDangNhap ? (res.data ?? { ...row, trangThai: nextStatus }) : row))
+        prev.map((row) =>
+          row.tenDangNhap === tk.tenDangNhap ? (res.data ?? { ...row, trangThai: nextStatus }) : row
+        )
       );
       void refreshDatabase();
     } finally {
@@ -227,9 +253,13 @@ export const AccountsRbacPage: React.FC = () => {
       )}
 
       {loadError && (
-        <div className="mb-6 flex items-center justify-between gap-4 rounded-[2px] border border-[#E05259]/50 bg-[#5C1216]/75 px-4 py-3 text-xs text-[#FFE8E9]">
+        <div className="mb-6 flex items-center justify-between gap-4 rounded-[2px] border border-[#E05259]/50 bg-[#361215] px-4 py-3 text-xs text-[#FFD8DA]">
           <span>{loadError}</span>
-          <SecondaryButton type="button" onClick={() => void loadData()} className="py-1 px-3 text-xs">
+          <SecondaryButton
+            type="button"
+            onClick={() => void loadData()}
+            className="py-1 px-3 text-xs"
+          >
             Thử lại
           </SecondaryButton>
         </div>
@@ -259,7 +289,7 @@ export const AccountsRbacPage: React.FC = () => {
               {loading ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-sm text-[#A89B87]">
-                    Đang tải danh sách tài khoản từ máy chủ...
+                    Đang tải danh sách tài khoản ...
                   </td>
                 </tr>
               ) : accounts.length === 0 ? (
@@ -310,7 +340,9 @@ export const AccountsRbacPage: React.FC = () => {
                           {roleName}
                         </StatusBadge>
                       </td>
-                      <td className="px-4 py-3 text-xs text-[#B5A894]">{formatDateVN(tk.ngayTao)}</td>
+                      <td className="px-4 py-3 text-xs text-[#B5A894]">
+                        {formatDateVN(tk.ngayTao)}
+                      </td>
                       <td className="px-4 py-3">
                         <StatusBadge variant={tk.trangThai === 'Kích hoạt' ? 'living' : 'deceased'}>
                           {tk.trangThai}
@@ -332,7 +364,11 @@ export const AccountsRbacPage: React.FC = () => {
                               type="button"
                               variant={tk.trangThai === 'Kích hoạt' ? 'danger' : 'neutral'}
                               disabled={updatingStatusUser === tk.tenDangNhap}
-                              title={tk.trangThai === 'Kích hoạt' ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+                              title={
+                                tk.trangThai === 'Kích hoạt'
+                                  ? 'Khóa tài khoản'
+                                  : 'Mở khóa tài khoản'
+                              }
                               aria-label={
                                 tk.trangThai === 'Kích hoạt'
                                   ? `Khóa tài khoản ${tk.tenDangNhap}`
@@ -363,7 +399,7 @@ export const AccountsRbacPage: React.FC = () => {
         <HeritageCard
           className="xl:col-span-8"
           title="Ma Trận Phân Quyền Chức Năng"
-          subtitle="Bật hoặc tắt quyền truy cập từng màn hình cho các nhóm người dùng trực tiếp trên CSDL."
+          subtitle="Đánh dấu để cho phép, bỏ đánh dấu để chặn từng màn hình; thay đổi được lưu ngay."
           bodyClassName="p-0"
         >
           <div className="overflow-x-auto">
@@ -381,7 +417,10 @@ export const AccountsRbacPage: React.FC = () => {
               <tbody>
                 {loading ? (
                   <tr>
-                    <td colSpan={Math.max(roles.length + 1, 2)} className="px-4 py-8 text-center text-sm text-[#A89B87]">
+                    <td
+                      colSpan={Math.max(roles.length + 1, 2)}
+                      className="px-4 py-8 text-center text-sm text-[#A89B87]"
+                    >
                       Đang tải ma trận phân quyền...
                     </td>
                   </tr>
@@ -401,7 +440,9 @@ export const AccountsRbacPage: React.FC = () => {
                               checked={checked}
                               disabled={
                                 updatingPermKey === permKey ||
-                                (role.maNhomQuyen === 'NQ_GUEST' && !checked && GUEST_BLOCKED.has(cn.maChucNang))
+                                (role.maNhomQuyen === 'NQ_GUEST' &&
+                                  !checked &&
+                                  GUEST_BLOCKED.has(cn.maChucNang))
                               }
                               title={
                                 role.maNhomQuyen === 'NQ_GUEST' && GUEST_BLOCKED.has(cn.maChucNang)
@@ -437,53 +478,62 @@ export const AccountsRbacPage: React.FC = () => {
         {modalError && (
           <FeedbackBanner type="error" message={modalError} onClose={() => setModalError(null)} />
         )}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="heritage-label">Tên đăng nhập *</label>
+        <HeritageForm errors={errors} onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+            <Field
+              label="Tên đăng nhập"
+              required
+              error={errors.tenDangNhap}
+              hint="Chữ không dấu, số, dấu chấm hoặc gạch; không có khoảng trắng."
+            >
               <input
                 type="text"
-                required
                 readOnly={isEdit}
+                maxLength={50}
                 value={tenDangNhap}
                 onChange={(e) => setTenDangNhap(e.target.value)}
-                placeholder="vd: nguyenminhan"
-                className="heritage-input font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="heritage-label">
-                {isEdit ? 'Mật khẩu mới' : 'Mật khẩu khởi tạo *'}
-              </label>
-              <input
-                type="password"
-                required={!isEdit}
-                value={matKhau}
-                onChange={(e) => setMatKhau(e.target.value)}
-                placeholder={isEdit ? 'Để trống nếu giữ nguyên' : 'Tối thiểu 6 ký tự'}
+                placeholder="Ví dụ: nguyenminhan"
                 className="heritage-input"
               />
-            </div>
+            </Field>
+
+            <Field
+              label={isEdit ? 'Mật khẩu mới' : 'Mật khẩu'}
+              required={!isEdit}
+              error={errors.matKhau}
+              hint={isEdit ? 'Để trống nếu giữ nguyên.' : 'Ít nhất 6 ký tự.'}
+            >
+              <input
+                type="password"
+                autoComplete="new-password"
+                maxLength={72}
+                value={matKhau}
+                onChange={(e) => setMatKhau(e.target.value)}
+                className="heritage-input"
+              />
+            </Field>
           </div>
 
-          <div>
-            <label className="heritage-label">Tên hiển thị</label>
+          <Field
+            label="Tên hiển thị"
+            error={errors.hoTenHienThi}
+            hint="Để trống thì lấy theo tên thành viên liên kết."
+          >
             <input
               type="text"
+              maxLength={100}
               value={hoTenHienThi}
               onChange={(e) => setHoTenHienThi(e.target.value)}
-              placeholder="Tự lấy theo tên thành viên nếu để trống"
               className="heritage-input"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label className="heritage-label">
-              Thành viên phả hệ liên kết{maNhomQuyen === 'NQ_MEMBER' ? ' *' : ''}
-            </label>
+          <Field
+            label="Thành viên liên kết"
+            required={maNhomQuyen === 'NQ_MEMBER'}
+            error={errors.maThanhVien}
+          >
             <select
-              required={maNhomQuyen === 'NQ_MEMBER'}
               value={maThanhVien}
               onChange={(e) => setMaThanhVien(e.target.value)}
               className="heritage-input"
@@ -495,11 +545,10 @@ export const AccountsRbacPage: React.FC = () => {
                 </option>
               ))}
             </select>
-          </div>
+          </Field>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="heritage-label">Nhóm quyền *</label>
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+            <Field label="Nhóm quyền" required error={errors.maNhomQuyen}>
               <select
                 value={maNhomQuyen}
                 onChange={(e) => setMaNhomQuyen(e.target.value)}
@@ -511,10 +560,9 @@ export const AccountsRbacPage: React.FC = () => {
                   </option>
                 ))}
               </select>
-            </div>
+            </Field>
 
-            <div>
-              <label className="heritage-label">Trạng thái *</label>
+            <Field label="Trạng thái" required error={errors.trangThai}>
               <select
                 value={trangThai}
                 onChange={(e) => setTrangThai(e.target.value as TrangThaiTaiKhoan)}
@@ -523,18 +571,25 @@ export const AccountsRbacPage: React.FC = () => {
                 <option value="Kích hoạt">Kích hoạt</option>
                 <option value="Khóa">Khóa</option>
               </select>
-            </div>
+            </Field>
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-[#C9A45C]/20 pt-4">
-            <SecondaryButton type="button" onClick={() => setModalOpen(false)}>
-              Hủy
-            </SecondaryButton>
-            <PrimaryButton type="submit" disabled={savingAccount} icon={<UserCheck className="h-4 w-4" />}>
-              {savingAccount ? 'Đang lưu...' : isEdit ? 'Lưu thay đổi' : 'Tạo tài khoản'}
-            </PrimaryButton>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#C9A45C]/20 pt-4">
+            <RequiredNote />
+            <div className="flex gap-2">
+              <SecondaryButton type="button" onClick={() => setModalOpen(false)}>
+                Hủy
+              </SecondaryButton>
+              <PrimaryButton
+                type="submit"
+                saving={savingAccount}
+                icon={<UserCheck className="h-4 w-4" />}
+              >
+                {isEdit ? 'Lưu thay đổi' : 'Tạo tài khoản'}
+              </PrimaryButton>
+            </div>
           </div>
-        </form>
+        </HeritageForm>
       </ModalDialog>
     </div>
   );
