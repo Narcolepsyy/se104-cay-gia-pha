@@ -27,17 +27,19 @@ API chạy mặc định tại `http://localhost:4000/api`.
 | `npm run db:reset` | Xóa CSDL, chạy lại migration và seed |
 | `npm test` | Chạy kiểm thử tự động |
 
-Kiểm thử tích hợp chỉ chạy với CSDL SQLite dùng riêng cho test. Tạo một file test mới, áp dụng schema và seed trước khi chạy:
+Mỗi file kiểm thử tích hợp tự tạo một CSDL tạm từ migration và dữ liệu mẫu, nên chỉ cần chạy `npm test`, không đụng tới `dev.db`.
 
-```powershell
-$env:DATABASE_URL = "file:./local-disposable-test.db"
-$env:QLCGP_TEST_DB_DISPOSABLE = "1"
-npx prisma db push
-npm run db:seed
-npm test
-```
+`db:seed` xóa dữ liệu trong CSDL được chỉ định. Các thao tác ghi yêu cầu đăng nhập bằng `/api/auth/login` và gửi JWT trong header `Authorization: Bearer <token>`.
 
-`db:seed` xóa dữ liệu trong CSDL được chỉ định; chỉ dùng các lệnh trên với file test riêng. API mới gồm báo cáo năm (`/api/trees/:treeId/reports/*`), danh mục và tham số (`/api/settings/*`), quỹ (`/api/trees/:treeId/fund/*`). Các thao tác ghi danh mục và quỹ yêu cầu đăng nhập bằng `/api/auth/login` và gửi JWT trong header `Authorization: Bearer <token>`.
+Route tách theo phân hệ trong `src/routes/`: thành viên, thành tích, kết thúc, quỹ, danh mục và tham số, sự kiện, báo cáo, xưng hô, cây, tài khoản, sao lưu.
+
+## Quy tắc dữ liệu cần biết
+
+- Tham số (`/api/settings/params`) có ngày áp dụng; đổi giá trị thì ngày áp dụng là hôm nay, phiếu và hồ sơ cũ không tính lại. Chỉ sửa, không xóa.
+- Phiếu chi khen thưởng gửi `achievementId`; mỗi thành tích chỉ được thưởng một lần và không xóa được khi đã thưởng.
+- Số dư quỹ được kiểm tra theo từng ngày, cả khi lập phiếu chi lẫn khi xóa phiếu thu.
+- Xóa hồ sơ kết thúc thì thành viên trở lại "Còn sống" và lễ giỗ tự tạo bị xóa theo.
+- Chỉ xóa được cây gia phả không còn dữ liệu.
 
 ## Sao lưu và khôi phục
 

@@ -1,6 +1,6 @@
 # Các lỗi đã gặp và cách sửa
 
-Bản ghi của đợt sửa ngày 24/12/2026, bắt đầu từ commit `5816444` của repo gốc. Yêu cầu đối chiếu là báo cáo SE104 Nhóm 16 (YC1–YC11, BM1–BM11, QĐ1–QĐ11).
+Bản ghi của hai đợt sửa ngày 24/12/2026: đợt 1 (mục 1 đến 3) bắt đầu từ commit `5816444` của repo gốc, đợt 2 (mục 4) từ commit `4c457aa`, theo bản chấm thử dựa trên tiêu chí giảng viên. Yêu cầu đối chiếu là báo cáo SE104 Nhóm 16 (YC1–YC11, BM1–BM11, QĐ1–QĐ11).
 
 ## 1. Bốn lỗi ưu tiên
 
@@ -23,10 +23,10 @@ Bản ghi của đợt sửa ngày 24/12/2026, bắt đầu từ commit `5816444
 | YC6 | Danh mục nhận tên trùng; đổi được loại Thu/Chi của mục đã có phiếu; chưa in được danh mục | Chặn trùng và đổi loại; thêm nút in |
 | YC7 | Lập giỗ cho người còn sống, mừng thọ sai tuổi; sự kiện vui ở quá khứ; chỉ nhắc giỗ | Kiểm tra theo từng loại sự kiện; nhắc cả mừng thọ và sự kiện vui |
 | YC7 | Rà soát mừng thọ phải bấm tay | Máy chủ tự rà soát trong 30 ngày trước mùng 4 Tết |
-| YC8 | Chi khen thưởng và phúng viếng vượt định mức; hai phiếu chi gửi cùng lúc làm âm quỹ | Áp định mức QĐ8; ghi quỹ lần lượt |
+| YC8 | Chi khen thưởng và phúng viếng vượt định mức; hai phiếu chi gửi cùng lúc làm âm quỹ | Áp định mức QĐ8; ghi quỹ lần lượt; mỗi thành tích chỉ được thưởng một lần (đợt 2) |
 | YC8 | Thiếu phiếu in BM8.1, BM8.2 | Mỗi dòng trong sổ quỹ có nút in phiếu |
 | YC9 | Con trai của bà cô bên nội bị gọi là "Cậu" | Sửa thành "Chú" |
-| YC10 | Tên cây trùng; không giới hạn số cây; quản trị viên sửa được cây của người khác; xóa cây còn dữ liệu không hỏi lại | Chặn trùng; tham số số cây tối đa (mặc định 20); phân quyền theo chủ sở hữu; phải gõ lại tên cây mới xóa được |
+| YC10 | Tên cây trùng; không giới hạn số cây; quản trị viên sửa được cây của người khác; xóa cây còn dữ liệu không hỏi lại | Chặn trùng; tham số số cây tối đa (mặc định 20); phân quyền theo chủ sở hữu; chỉ xóa được cây rỗng (đợt 2) |
 | YC10 | BM10 thiếu quyền của người dùng trên từng cây | Thêm cột "Quyền" |
 | YC11 | Cấp quyền nhập liệu cho nhóm Thành viên nhưng máy chủ vẫn chặn; nhóm Khách được cấp quyền ghi; tài khoản Thành viên không cần liên kết | Quyền được cấp có hiệu lực thật; Khách chỉ xem; bắt buộc liên kết |
 | YC11 | Đăng nhập sai không giới hạn; chưa có sao lưu tự động | Tạm chặn sau 10 lần sai trong 15 phút; tự sao lưu mỗi 24 giờ, giữ 14 bản |
@@ -38,13 +38,52 @@ Bản ghi của đợt sửa ngày 24/12/2026, bắt đầu từ commit `5816444
 - **Test xưng hô so máy chủ với bản sao thuật toán ở giao diện.** Bản sao này không còn dùng nên đã xóa. Test giữ nguyên 20 cặp; tổ tiên chung mong đợi được lấy từ bản sao cũ và ghi cố định trong test.
 - **Khách thấy "Chưa có lịch giỗ" trên trang phả đồ** sau khi dữ liệu được lọc, dù thật ra là không có quyền xem. Các khung này giờ ẩn với người không có quyền.
 
-## 4. Lưu ý khi nâng cấp
+## 4. Đợt 2: sửa theo tiêu chí giảng viên
+
+| Mã | Lỗi | Nguyên nhân | Cách sửa |
+| :--- | :--- | :--- | :--- |
+| F01 | Sửa mục trong danh mục lại sinh ra mục mới, hoặc số tiền trống thành 0 | Giao diện quên gửi mã mục nên máy chủ hiểu là thêm mới; số sai bị ép về 0 | Sửa ngay trên dòng cho cả 8 danh mục, giữ nguyên mã; số âm hoặc trống bị báo lỗi |
+| F02 | Hồ sơ thành viên không cho biết quá trình hoạt động | Bảng kết quả không có thao tác chọn; ngăn hồ sơ không đọc sự kiện và phiếu quỹ | Hồ sơ dùng chung có dòng thời gian (sinh, kết hôn, con, thành tích, sự kiện, phiếu), tổng thu chi và nút in |
+| F03 | Tham số không có ngày áp dụng | Bảng THAMSO chỉ có tên và giá trị | Migration thêm ngày áp dụng, giá trị trước, người sửa; mỗi tham số có ô giá trị mới riêng |
+| F04 | Bấm đúp thì lưu hai lần | Nút không khóa khi đang gửi | Nút dùng chung mờ đi và ghi "Đang lưu..." đến khi có kết quả |
+| F05 | Lưu được con sinh sau khi mẹ mất, cha mẹ hoặc cô dâu chú rể quá nhỏ tuổi | Chỉ so ngày sinh của con với ngày sinh cha mẹ | Con không sinh sau ngày mẹ mất, không quá 10 tháng sau ngày cha mất; tuổi tối thiểu là tham số sửa được |
+| F06 | Ghi nhầm người mất thì không sửa, không xóa được; ngày mất mâu thuẫn dữ liệu cũ | Máy chủ chỉ so ngày sinh, ngày cưới; màn hình không có cột thao tác | Thêm sửa và xóa; xóa thì trở lại "Còn sống" và lễ giỗ tự tạo mất theo trong cùng giao dịch |
+| F07 | Một thành tích thưởng được nhiều lần | Phiếu chi không trỏ tới thành tích | Thêm khóa ngoại và ràng buộc duy nhất; không xóa được thành tích đã thưởng |
+| F08 | In báo cáo bị cắt dòng, thiếu tên cây và tiêu đề | Khung cuộn cao 420 px không được gỡ khi in | Bản in riêng: đủ dòng, lặp tiêu đề cột, có tên cây, giai đoạn, BM5.1 và BM5.2 |
+| F09 | Báo lỗi bằng tiếng Anh của trình duyệt, không rõ ô nào sai | Dùng kiểm tra của trình duyệt; nhiều trang bỏ qua lỗi theo ô mà máy chủ gửi về | `Field` và `HeritageForm` dùng chung: chữ đỏ dưới ô, con trỏ nhảy vào ô sai đầu tiên |
+| F10 | Dấu * bắt buộc lúc có lúc không, không có chú thích | Mỗi trang tự viết nhãn | Nhãn dùng chung, có dòng "* bắt buộc nhập" |
+| F11 | Nhận tên "12345", "!!!" | Chỉ kiểm tra khác rỗng | Tên phải có chữ cái; chỉ nhận dấu cách, dấu nháy, gạch nối, dấu chấm |
+| F12 | Mã mới là chuỗi ngẫu nhiên | Phiếu và thành tích dùng `randomUUID`; mã danh mục đệm cố định 3 chữ số | Mã tăng dần theo mẫu cũ (PT006, TT009), cấp trong giao dịch nên không trùng |
+| F13 | Bấm Sửa, Xóa mà như không phản ứng | Form và thông báo nằm ngoài tầm nhìn | Tự cuộn tới form, đặt con trỏ; thông báo dính ở đầu màn hình |
+| F14 | Tải lại hoặc bấm Back thì về trang chủ | Màn hình chỉ lưu trong bộ nhớ | Mỗi màn hình có địa chỉ riêng (History API); địa chỉ không có quyền thì báo rõ |
+| F15 | Hiện từ kỹ thuật như API, CSDL, HTTP | Thông báo viết cho lập trình viên | Viết lại thông báo; ngày trong thông báo là dd/mm/yyyy |
+| F16 | Menu bị cắt chữ, phím tắt lộn xộn | Sắp theo bảng chữ cái của mã; nhãn bị cắt | Sắp theo nghiệp vụ, phím Alt+1 đến Alt+0 tăng dần, nhãn được xuống dòng |
+| F17 | Xóa được cả cây đang có dữ liệu | Có đường xóa cưỡng bức | Bỏ đường này; chỉ xóa được cây rỗng, thông báo nêu số thành viên, sự kiện, phiếu |
+| F18 | Vừa ghi kết thúc xong, hồ sơ chưa có ngày mất, ngày giỗ | Giao diện chỉ đổi trạng thái thành viên | Cập nhật cả hồ sơ kết thúc và sự kiện sau khi lưu |
+| F19 | Báo cáo lỗi vẫn hiện bảng số 0; ô năm trống tự thành số | Ép kiểu khi đang gõ; giữ bảng cũ khi lỗi | Ô trống vẫn trống và báo lỗi; giới hạn 200 năm, từ 1800; lỗi thì không hiện bảng |
+| F20 | Ô ngày hiện mm/dd/yyyy trên trình duyệt tiếng Anh | Dùng ô ngày của trình duyệt | `DateInput` luôn là dd/mm/yyyy, giờ 24h, có lịch tiếng Việt |
+| F21 | Phiếu có trước ngày sinh; chi vượt số dư tại ngày chi | Chỉ so với số dư hiện tại | Tính số dư theo từng ngày, cả khi xóa phiếu thu; ngày phiếu không trước ngày sinh |
+| F22 | Thành tích sau ngày mất; hai lễ giỗ cho một người | Thiếu kiểm tra | Chặn ở máy chủ; form mở ra chưa chọn thành viên |
+| F23 | Chữ lớn vẫn còn chữ 10 px; chữ mờ trên nền sáng | Cỡ chữ đặt bằng px | Đổi sang rem, chữ lớn không dưới 13 px, tương phản từ 4,5:1; phả đồ mở ở tỉ lệ 100% |
+| F24 | Tra cứu, xưng hô nhập sai thì hiện kết quả cũ hoặc im lặng | Không kiểm tra điều kiện lọc | Báo lỗi cạnh ô, ẩn kết quả cũ; in được phiếu BM9 |
+| F25 | Nhãn "70–100 tuổi" và năm trên nút viết cứng | Hằng số trong giao diện | Lấy từ danh mục mốc tuổi và năm hiện tại |
+| F26 | Trang đăng nhập điền sẵn mật khẩu, hiện "0 cuốn phả", chữ khó hiểu | Dữ liệu chưa tải khi chưa đăng nhập | Ô trống, nút "Đăng nhập", tài khoản dùng thử tách riêng; hết phiên có thông báo |
+| F27 | Tên dài không dấu cách làm vỡ bảng | Không giới hạn, không ngắt chữ | Tối đa 100 ký tự, ngắt chữ trong bảng và thông báo |
+| F28 | Ký hiệu tiền, nút, màu ô không thống nhất | Mỗi trang định dạng riêng | Dùng chung hàm định dạng tiền "đ", nút và màu cho cả hai nền |
+| F29 | Mật khẩu toàn dấu cách được nhận | Chỉ đếm số ký tự | Chặn ở giao diện và máy chủ |
+| F30 | File xuất báo cáo lệch cột so với BM5 | BM5.2 thừa cột mã, thiếu STT; BM5.1 không có dòng tổng | Cột trùng BM5.1, BM5.2, có dòng tổng, mở bằng Excel đúng dấu |
+| F31 | Một file route chứa nhiều phân hệ | Gom chung từ đầu | Tách route quỹ, thành tích, kết thúc, danh mục; đường dẫn giữ nguyên |
+
+Các kỳ vọng test cũ đã đổi vì trái quy định mới: xóa cây còn dữ liệu nay luôn trả về 409; phiếu khen thưởng gửi mã thành tích thay cho mã loại; con trong một dữ liệu mẫu được dời năm sinh vì cha mẹ quá nhỏ tuổi. Test tự tạo CSDL riêng từ migration và dữ liệu mẫu, không đọc `dev.db`.
+
+## 5. Lưu ý khi nâng cấp
 
 - Chạy `npm run db:migrate` trong `backend/` (Docker tự chạy). Migration sẽ dừng nếu dữ liệu cũ vi phạm ràng buộc, chẳng hạn phiếu có số tiền bằng 0.
 - File sao lưu tải về không chứa mật khẩu. Khi khôi phục, tài khoản đang có trên máy chủ giữ mật khẩu hiện tại; tài khoản không còn trên máy chủ bị khóa cho đến khi được đặt mật khẩu mới.
+- File sao lưu tạo trước đợt 2 vẫn khôi phục được: tham số nhận ngày áp dụng mặc định 01/01/2025, phiếu thưởng cũ được gắn với thành tích khi khớp duy nhất theo người nhận và định mức.
 - Bản sao lưu trên máy chủ nằm trong `BACKUP_DIR` và có chứa mật khẩu đã băm, nên không đưa thư mục này lên Git.
 
-## 5. Chưa làm
+## 6. Chưa làm
 
 - Báo cáo ghi ASP.NET và SQL Server, còn code dùng Express và SQLite. Nhóm cần chọn sửa báo cáo hay sửa code.
 - Chưa lưu ảnh chân dung thành viên.
