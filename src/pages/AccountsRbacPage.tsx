@@ -317,7 +317,7 @@ export const AccountsRbacPage: React.FC = () => {
                         </div>
                         <div className="text-xs text-[#A89B87]">{tk.hoTenHienThi}</div>
                       </td>
-                      <td className="px-4 py-3 text-xs text-[#D4C8B4]">
+                      <td className="cell-text px-4 py-3 text-xs text-[#D4C8B4]">
                         {linkedMember ? (
                           <span>
                             <strong className="text-[#FAF4E6]">{linkedMember.maThanhVien}</strong> –{' '}

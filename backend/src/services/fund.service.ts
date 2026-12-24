@@ -292,7 +292,7 @@ export async function deleteReceipt(treeId: string, id: string) {
     if (!item) throw new AppError('Không tìm thấy phiếu thu.', 404);
     if ((await getAvailable(prisma, treeId, item.ngayThu)) < toMoney(item.soTienThu)) {
       throw new AppError(
-        `Không thể xóa phiếu thu ${id} vì sổ quỹ sẽ bị âm từ ngày ${formatDateVn(item.ngayThu)} trở đi.`,
+        `Không thể xóa phiếu thu ${id} vì các khoản chi từ ngày ${formatDateVn(item.ngayThu)} sẽ vượt số dư quỹ.`,
         409
       );
     }

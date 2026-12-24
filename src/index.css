@@ -442,8 +442,16 @@ html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
     color: #C9B282;
   }
   .archival-table .cell-text {
-    min-width: 9rem;
+    min-width: 9.5rem;
     overflow-wrap: anywhere;
+  }
+  @media (min-width: 1024px) {
+    .archival-table .cell-text {
+      min-width: 6.5rem;
+    }
+    html.text-elderly .archival-table :is(th, td) {
+      padding-inline: 0.6rem;
+    }
   }
   .archival-table tbody tr {
     border-bottom: 1px solid rgba(201, 164, 92, 0.12);

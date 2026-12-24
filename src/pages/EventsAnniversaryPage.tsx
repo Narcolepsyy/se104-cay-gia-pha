@@ -426,11 +426,11 @@ export const EventsAnniversaryPage: React.FC = () => {
             <thead>
               <tr>
                 <th className="px-4 py-3 text-center w-12">STT</th>
-                <th className="px-4 py-3">Loại &amp; Tên Sự Kiện</th>
+                <th className="px-4 py-3">Sự kiện</th>
                 <th className="px-4 py-3">Nhân vật chính</th>
                 <th className="px-4 py-3">Người chủ trì</th>
                 <th className="px-4 py-3">Ngày diễn ra</th>
-                <th className="px-4 py-3">Địa điểm &amp; Nhắc lịch</th>
+                <th className="px-4 py-3">Địa điểm và nhắc lịch</th>
                 {editable && <th className="no-print px-4 py-3 text-right w-36">Thao tác</th>}
               </tr>
             </thead>
@@ -465,7 +465,7 @@ export const EventsAnniversaryPage: React.FC = () => {
                     <tr key={ev.maSuKien} className={isUrgent ? 'bg-[#2B2010]/65' : ''}>
                       <td className="px-4 py-3 text-center text-[#9E907C]">{idx + 1}</td>
                       <td className="cell-text px-4 py-3">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap">
                           <StatusBadge
                             variant={
                               ev.loaiSuKien === 'Giỗ'
