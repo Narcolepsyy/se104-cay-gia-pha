@@ -53,11 +53,11 @@ const AppWorkspace: React.FC = () => {
           {failed ? 'Chưa tải được dữ liệu gia phả' : 'Đang tải dữ liệu gia phả...'}
         </div>
         <div
-          className={`font-mono text-[11px] uppercase tracking-[0.14em] ${
-            isLight ? 'text-[#7A6C5C]' : 'text-[#A89B87]'
+          className={`text-2xs uppercase tracking-[0.14em] ${
+            isLight ? 'text-[#6A5E50]' : 'text-[#A89B87]'
           }`}
         >
-          {failed ? dbError : 'Đồng bộ dữ liệu từ máy chủ CSDL'}
+          {failed ? dbError : 'Vui lòng chờ trong giây lát'}
         </div>
         {failed && (
           <div className="flex gap-2">
@@ -78,7 +78,7 @@ const AppWorkspace: React.FC = () => {
       return (
         <FeedbackBanner
           type="error"
-          message="Tài khoản hiện tại không có quyền truy cập chức năng này."
+          message="Tài khoản của bạn không có quyền mở màn hình này. Hãy chọn chức năng khác ở mục lục hoặc đăng nhập bằng tài khoản quản lý."
         />
       );
     }
@@ -98,11 +98,11 @@ const AppWorkspace: React.FC = () => {
       case 'tiep-nhan':
         return <AdmitMemberPage />;
       case 'thanh-tich':
-        return <AchievementPage />;
+        return <AchievementPage key={activeTree?.maCayGiaPha} />;
       case 'tra-cuu':
         return <MemberSearchPage />;
       case 'ket-thuc':
-        return <RecordDeathPage />;
+        return <RecordDeathPage key={activeTree?.maCayGiaPha} />;
       case 'bao-cao':
         return <AnnualReportPage />;
       case 'quy-dinh':
@@ -110,7 +110,7 @@ const AppWorkspace: React.FC = () => {
       case 'su-kien':
         return <EventsAnniversaryPage />;
       case 'quy-dong-ho':
-        return <ClanFundPage />;
+        return <ClanFundPage key={activeTree?.maCayGiaPha} />;
       case 'xung-ho':
         return <KinshipLookupPage />;
       case 'da-pha-he':

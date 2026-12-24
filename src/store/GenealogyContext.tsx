@@ -34,9 +34,11 @@ import {
   setAuthToken,
 } from '../services/apiClient';
 import { fetchBootstrapApi } from '../services/bootstrapApi';
+import { pathOfScreen, screenOfPath } from '../utils/screens';
 
 const LEGACY_DB_KEY = 'giaphaviet_db_v2';
 const THEME_STORAGE_KEY = 'giaphaviet_theme_v2';
+const LARGE_TEXT_STORAGE_KEY = 'giaphaviet_large_text';
 const SOUND_STORAGE_KEY = 'giaphaviet_sound_v1';
 const ACTIVE_TREE_KEY = 'giaphaviet_active_tree_v1';
 
@@ -60,6 +62,8 @@ interface GenealogyContextValue {
   refreshDatabase: () => Promise<void>;
   currentUser: TaiKhoan | null;
   authLoading: boolean;
+  /** Lý do phiên trước kết thúc, hiện ở trang đăng nhập. */
+  sessionNotice: string | null;
   authPermissions: ScreenId[] | null;
   activeTreeId: string;
   activeTree: CayGiaPha | undefined;
@@ -101,9 +105,12 @@ interface GenealogyContextValue {
   upsertMemberLocal: (member: ThanhVien) => void;
   removeMemberLocal: (maThanhVien: string) => void;
   replaceTreeMembersLocal: (treeId: string, members: ThanhVien[]) => void;
-  replaceTreeAchievementsLocal: (treeId: string, members: ThanhVien[], achievements: GhiNhanThanhTich[], types: GenealogyDatabase['loaiThanhTich']) => void;
-  replaceSettingsLocal: (settings: Pick<GenealogyDatabase, 'loaiQuanHe' | 'queQuan' | 'ngheNghiep' | 'loaiThanhTich' | 'nguyenNhanMat' | 'diaDiemMaiTang' | 'mocTuoiMungTho' | 'loaiThuChi' | 'thamSo'>) => void;
+  upsertAchievementLocal: (achievement: GhiNhanThanhTich) => void;
+  removeAchievementLocal: (maGhiNhan: string) => void;
+  replaceSettingsLocal: (settings: Partial<Pick<GenealogyDatabase, 'loaiQuanHe' | 'queQuan' | 'ngheNghiep' | 'loaiThanhTich' | 'nguyenNhanMat' | 'diaDiemMaiTang' | 'mocTuoiMungTho' | 'loaiThuChi' | 'thamSo'>>) => void;
   replaceTreeFundLocal: (treeId: string, receipts: PhieuThuQuy[], expenses: PhieuChiQuy[]) => void;
+  /** Ghi, sửa (record) hoặc xóa (null) hồ sơ kết thúc của một người, kèm lễ giỗ của người đó. */
+  replaceDeathLocal: (member: ThanhVien, record: { death: KetThuc; event: SuKien } | null) => void;
 }
 
 const GenealogyContext = createContext<GenealogyContextValue | null>(null);
@@ -167,6 +174,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
     return null;
   });
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(() => Boolean(getAuthToken()));
   const [authPermissions, setAuthPermissions] = useState<ScreenId[] | null>(() => {
     try {
@@ -187,9 +195,17 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return 'CGP01';
     }
   });
-  const [activeScreen, setActiveScreen] = useState<ScreenId>('dashboard');
+  const [activeScreen, setActiveScreen] = useState<ScreenId>(
+    () => screenOfPath(window.location.pathname) ?? 'dashboard'
+  );
   const [prefill, setPrefill] = useState<QuickLinkPrefill | null>(null);
-  const [largeText, setLargeText] = useState<boolean>(false);
+  const [largeText, setLargeText] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(LARGE_TEXT_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [theme, setThemeState] = useState<ThemeMode>(() => {
     try {
       const saved = localStorage.getItem(THEME_STORAGE_KEY);
@@ -218,8 +234,33 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, []);
 
+  // Mỗi màn hình có địa chỉ riêng nên tải lại trang và nút Quay lại, Tiến tới đều đúng chỗ
+  useEffect(() => {
+    if (!screenOfPath(window.location.pathname)) {
+      window.history.replaceState(null, '', pathOfScreen('dashboard'));
+    }
+    const onPopState = () => {
+      setPrefill(null);
+      setActiveScreen(screenOfPath(window.location.pathname) ?? 'dashboard');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const openScreen = (screen: ScreenId) => {
+    if (screenOfPath(window.location.pathname) !== screen) {
+      window.history.pushState(null, '', pathOfScreen(screen));
+    }
+    setActiveScreen(screen);
+  };
+
   useEffect(() => {
     document.documentElement.classList.toggle('text-elderly', largeText);
+    try {
+      localStorage.setItem(LARGE_TEXT_STORAGE_KEY, String(largeText));
+    } catch {
+      // ignore
+    }
   }, [largeText]);
 
   useEffect(() => {
@@ -301,8 +342,9 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setDbLoading(false);
   }, []);
 
-  const logout = () => {
+  const endSession = (notice: string | null) => {
     clearAuthToken();
+    setSessionNotice(notice);
     sessionRef.current += 1;
     setDb(EMPTY_DB);
     setDbLoaded(false);
@@ -317,8 +359,12 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } catch {
       // ignore
     }
-    setActiveScreen('dashboard');
     setPrefill(null);
+  };
+
+  const logout = () => {
+    endSession(null);
+    openScreen('dashboard');
   };
 
   const syncRolePermissions = (maNhomQuyen: string, permissions: ScreenId[]) => {
@@ -341,7 +387,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   useEffect(() => {
     registerUnauthorizedHandler(() => {
-      logout();
+      endSession('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
     });
     return () => registerUnauthorizedHandler(null);
   }, []);
@@ -377,8 +423,8 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ],
         }));
         void refreshDatabase();
-      } else if (res.status === 401 || res.status === 403) {
-        logout();
+      } else if (res.status === 403) {
+        endSession(res.message);
       }
       setAuthLoading(false);
     })();
@@ -407,7 +453,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (!canAccess(screen)) return;
     playWoodClick();
     setPrefill(nextPrefill ?? null);
-    setActiveScreen(screen);
+    openScreen(screen);
   };
 
   const clearPrefill = () => setPrefill(null);
@@ -442,7 +488,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         })),
       ],
     }));
-    setActiveScreen(permissions.includes('dashboard') ? 'dashboard' : (permissions[0] ?? 'dashboard'));
+    setSessionNotice(null);
     void refreshDatabase();
     return safeUser;
   };
@@ -493,7 +539,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } else {
       playWarningThud();
     }
-    return { ok: res.ok, message: res.message };
+    return { ok: res.ok, message: res.message, fieldErrors: res.fieldErrors };
   };
 
   // Filtered views for active tree
@@ -576,9 +622,40 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ],
     }));
   };
-  const replaceTreeAchievementsLocal: GenealogyContextValue['replaceTreeAchievementsLocal'] = (treeId, members, achievements, types) => setDb((prev) => { const ids = new Set([...prev.thanhVien.filter((m) => m.maCayGiaPha === treeId), ...members].map((m) => m.maThanhVien)); return { ...prev, thanhVien: [...prev.thanhVien.filter((m) => m.maCayGiaPha !== treeId), ...members], ghiNhanThanhTich: [...prev.ghiNhanThanhTich.filter((a) => !ids.has(a.maThanhVien)), ...achievements], loaiThanhTich: types }; });
+
+  const removeAchievementLocal = (maGhiNhan: string) =>
+    setDb((prev) => ({
+      ...prev,
+      ghiNhanThanhTich: prev.ghiNhanThanhTich.filter((a) => a.maGhiNhan !== maGhiNhan),
+    }));
+
+  const upsertAchievementLocal = (achievement: GhiNhanThanhTich) =>
+    setDb((prev) => ({
+      ...prev,
+      ghiNhanThanhTich: [
+        achievement,
+        ...prev.ghiNhanThanhTich.filter((a) => a.maGhiNhan !== achievement.maGhiNhan),
+      ],
+    }));
+
   const replaceSettingsLocal: GenealogyContextValue['replaceSettingsLocal'] = settings => setDb(prev => ({ ...prev, ...settings }));
   const replaceTreeFundLocal: GenealogyContextValue['replaceTreeFundLocal'] = (treeId, receipts, expenses) => setDb(prev => ({ ...prev, phieuThuQuy: [...prev.phieuThuQuy.filter(r => r.maCayGiaPha !== treeId), ...receipts], phieuChiQuy: [...prev.phieuChiQuy.filter(r => r.maCayGiaPha !== treeId), ...expenses] }));
+
+  const replaceDeathLocal: GenealogyContextValue['replaceDeathLocal'] = (member, record) => {
+    const { maThanhVien } = member;
+    setDb((prev) => ({
+      ...prev,
+      thanhVien: prev.thanhVien.map((m) => (m.maThanhVien === maThanhVien ? member : m)),
+      ketThuc: [
+        ...prev.ketThuc.filter((k) => k.maThanhVien !== maThanhVien),
+        ...(record ? [record.death] : []),
+      ],
+      suKien: [
+        ...prev.suKien.filter((e) => e.loaiSuKien !== 'Giỗ' || e.maNhanVatChinh !== maThanhVien),
+        ...(record ? [record.event] : []),
+      ],
+    }));
+  };
 
   const value: GenealogyContextValue = {
     db,
@@ -588,6 +665,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     refreshDatabase,
     currentUser,
     authLoading,
+    sessionNotice,
     authPermissions,
     activeTreeId: resolvedTreeId,
     activeTree,
@@ -622,9 +700,11 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     upsertMemberLocal,
     removeMemberLocal,
     replaceTreeMembersLocal,
-    replaceTreeAchievementsLocal,
+    upsertAchievementLocal,
+    removeAchievementLocal,
     replaceSettingsLocal,
     replaceTreeFundLocal,
+    replaceDeathLocal,
   };
 
   return <GenealogyContext.Provider value={value}>{children}</GenealogyContext.Provider>;

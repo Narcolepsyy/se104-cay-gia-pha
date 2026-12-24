@@ -99,11 +99,11 @@ export interface ApiRequestResult<T> extends ActionResult<T> {
 
 function getErrorTitle(status: number): string {
   if (status === 0) return 'Mất kết nối máy chủ';
-  if (status === 401) return 'Phiên đăng nhập hết hạn';
+  if (status === 401) return 'Phiên đăng nhập đã hết hạn';
   if (status === 403) return 'Không đủ quyền truy cập';
   if (status === 404) return 'Không tìm thấy dữ liệu';
   if (status === 409) return 'Xung đột dữ liệu';
-  if (status >= 500) return 'Lỗi máy chủ API';
+  if (status >= 500) return 'Máy chủ gặp lỗi';
   return 'Thao tác không thành công';
 }
 
@@ -176,14 +176,6 @@ export async function apiRequest<T>(
         }
       }
       clearAuthToken();
-      if (!silent) {
-        emitApiToast({
-          type: 'error',
-          status: 401,
-          title: getErrorTitle(401),
-          message: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
-        });
-      }
       unauthorizedHandler?.();
       return {
         ok: false,
@@ -198,14 +190,14 @@ export async function apiRequest<T>(
             ok: json.ok,
             message:
               json.message ??
-              (json.ok ? 'Thành công.' : `Yêu cầu thất bại (HTTP ${res.status}).`),
+              (json.ok ? 'Thành công.' : 'Thao tác không thành công. Vui lòng thử lại.'),
             data: json.data,
             status: res.status,
           }
         : !res.ok
           ? {
               ok: false,
-              message: `Lỗi máy chủ API (HTTP ${res.status}).`,
+              message: 'Máy chủ đang gặp lỗi. Vui lòng thử lại sau ít phút.',
               status: res.status,
             }
           : {
@@ -235,7 +227,7 @@ export async function apiRequest<T>(
       };
     }
     const networkMsg =
-      'Không thể kết nối máy chủ API. Vui lòng kiểm tra backend đang chạy tại cổng 4000.';
+      'Không kết nối được với máy chủ. Vui lòng kiểm tra đường truyền rồi thử lại.';
     if (!silent) {
       emitApiToast({
         type: 'error',

@@ -6,7 +6,8 @@ import type {
   TaiKhoan,
   TrangThaiTaiKhoan,
 } from '../types/models';
-import { apiClient, apiRequest } from './apiClient';
+import { apiClient } from './apiClient';
+import { requestJson } from './memberApi';
 
 export interface ApiAccount extends Omit<TaiKhoan, 'matKhauHash'> {
   matKhauHash?: string;
@@ -72,7 +73,7 @@ export function refreshTokenApi() {
 }
 
 export function changePasswordApi(matKhauCu: string, matKhauMoi: string) {
-  return apiRequest<{ tenDangNhap: string }>('/auth/change-password', {
+  return requestJson<{ tenDangNhap: string }>('/auth/change-password', {
     method: 'PUT',
     body: JSON.stringify({ matKhauCu, matKhauMoi }),
   });
@@ -88,7 +89,7 @@ export function listAccountsApi(params?: {
   if (params?.maNhomQuyen) qs.set('maNhomQuyen', params.maNhomQuyen);
   if (params?.trangThai) qs.set('trangThai', params.trangThai);
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
-  return apiRequest<ApiAccount[]>(`/accounts${suffix}`);
+  return requestJson<ApiAccount[]>(`/accounts${suffix}`);
 }
 
 export function createAccountApi(input: {
@@ -99,7 +100,7 @@ export function createAccountApi(input: {
   trangThai: TrangThaiTaiKhoan;
   hoTenHienThi?: string;
 }) {
-  return apiRequest<ApiAccount>('/accounts', {
+  return requestJson<ApiAccount>('/accounts', {
     method: 'POST',
     body: JSON.stringify(input),
   });
@@ -115,37 +116,37 @@ export function updateAccountApi(
     hoTenHienThi?: string;
   }
 ) {
-  return apiRequest<ApiAccount>(`/accounts/${encodeURIComponent(username)}`, {
+  return requestJson<ApiAccount>(`/accounts/${encodeURIComponent(username)}`, {
     method: 'PUT',
     body: JSON.stringify(input),
   });
 }
 
 export function updateAccountStatusApi(username: string, trangThai: TrangThaiTaiKhoan) {
-  return apiRequest<ApiAccount>(`/accounts/${encodeURIComponent(username)}/status`, {
+  return requestJson<ApiAccount>(`/accounts/${encodeURIComponent(username)}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ trangThai }),
   });
 }
 
 export function deleteAccountApi(username: string) {
-  return apiRequest<{ tenDangNhap: string }>(`/accounts/${encodeURIComponent(username)}`, {
+  return requestJson<{ tenDangNhap: string }>(`/accounts/${encodeURIComponent(username)}`, {
     method: 'DELETE',
   });
 }
 
 export function getRolesMatrixApi() {
-  return apiRequest<RolesMatrixPayload>('/roles');
+  return requestJson<RolesMatrixPayload>('/roles');
 }
 
 export function getRolePermissionsApi(roleId: string) {
-  return apiRequest<{ role: NhomNguoiDung; permissions: ScreenId[]; allFunctions: ChucNang[] }>(
+  return requestJson<{ role: NhomNguoiDung; permissions: ScreenId[]; allFunctions: ChucNang[] }>(
     `/roles/${encodeURIComponent(roleId)}/permissions`
   );
 }
 
 export function updateRolePermissionsApi(roleId: string, permissions: ScreenId[]) {
-  return apiRequest<{ role: NhomNguoiDung; permissions: ScreenId[] }>(
+  return requestJson<{ role: NhomNguoiDung; permissions: ScreenId[] }>(
     `/roles/${encodeURIComponent(roleId)}/permissions`,
     {
       method: 'PUT',

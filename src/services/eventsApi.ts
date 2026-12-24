@@ -1,5 +1,5 @@
 import type { LoaiSuKienType, MocTuoiMungTho, SuKien } from '../types/models';
-import { apiRequest } from './apiClient';
+import { requestJson } from './memberApi';
 
 export interface EventMemberBrief {
   maThanhVien: string;
@@ -84,7 +84,7 @@ export function listEventsApi(
   if (params?.onlyUpcoming) qs.set('onlyUpcoming', 'true');
   if (params?.asOf) qs.set('asOf', params.asOf);
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
-  return apiRequest<EventsListPayload>(
+  return requestJson<EventsListPayload>(
     `/trees/${encodeURIComponent(treeId)}/events${suffix}`,
     { signal }
   );
@@ -100,7 +100,7 @@ export function getUpcomingEventsApi(
   if (params?.asOf) qs.set('asOf', params.asOf);
   if (params?.withinDays) qs.set('withinDays', String(params.withinDays));
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
-  return apiRequest<UpcomingEventsPayload>(
+  return requestJson<UpcomingEventsPayload>(
     `/trees/${encodeURIComponent(treeId)}/events/upcoming${suffix}`,
     { signal }
   );
@@ -121,7 +121,7 @@ export function createEventApi(
     ghiChu?: string;
   }
 ) {
-  return apiRequest<ApiEventItem>(`/trees/${encodeURIComponent(treeId)}/events`, {
+  return requestJson<ApiEventItem>(`/trees/${encodeURIComponent(treeId)}/events`, {
     method: 'POST',
     body: JSON.stringify(input),
   });
@@ -140,7 +140,7 @@ export function updateEventApi(
     ghiChu?: string;
   }
 ) {
-  return apiRequest<ApiEventItem>(
+  return requestJson<ApiEventItem>(
     `/trees/${encodeURIComponent(treeId)}/events/${encodeURIComponent(eventId)}`,
     {
       method: 'PUT',
@@ -150,7 +150,7 @@ export function updateEventApi(
 }
 
 export function deleteEventApi(treeId: string, eventId: string) {
-  return apiRequest<{ maSuKien: string }>(
+  return requestJson<{ maSuKien: string }>(
     `/trees/${encodeURIComponent(treeId)}/events/${encodeURIComponent(eventId)}`,
     {
       method: 'DELETE',
@@ -159,7 +159,7 @@ export function deleteEventApi(treeId: string, eventId: string) {
 }
 
 export function scanLongevityEventsApi(treeId: string, year: number) {
-  return apiRequest<{
+  return requestJson<{
     year: number;
     createdCount: number;
     createdEvents: ApiEventItem[];

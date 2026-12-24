@@ -158,6 +158,7 @@ export interface PhieuChiQuy {
   soTienChi: number;
   maThuQuy: string;
   ghiChu: string;
+  maGhiNhan: string | null; // FK -> GHINHANTHANHTICH, chỉ có ở phiếu khen thưởng (QĐ8)
 }
 
 // 17. LOAITHUCHI
@@ -202,9 +203,22 @@ export interface PhanQuyen {
 
 // 22. THAMSO
 export interface ThamSo {
-  tenThamSo: 'SoNgayNhacGioTruoc' | 'DinhMucPhungVieng' | 'SoCayGiaPhaToiDa';
+  tenThamSo:
+    | 'SoNgayNhacGioTruoc'
+    | 'DinhMucPhungVieng'
+    | 'SoCayGiaPhaToiDa'
+    | 'TuoiLamChaMeToiThieu'
+    | 'TuoiKetHonToiThieu';
   giaTri: number;
   moTa: string;
+  ngayApDung: string; // YYYY-MM-DD
+  giaTriCu: number | null;
+  nguoiCapNhat: string | null;
+  // Nhãn, đơn vị và giới hạn do máy chủ gửi kèm
+  nhan: string;
+  donVi: string;
+  toiThieu: number;
+  toiDa: number;
 }
 
 // 23. QUYTACXUNGHO
@@ -260,6 +274,7 @@ export interface ActionResult<T = undefined> {
   ok: boolean;
   message: string;
   data?: T;
+  fieldErrors?: Record<string, string>;
 }
 
 export interface QuickLinkPrefill {
@@ -267,9 +282,6 @@ export interface QuickLinkPrefill {
   memberId?: string;
   relationCode?: string;
   achievementId?: string;
-  fundTab?: 'thu' | 'chi';
-  fundReasonCode?: string;
-  fundAmount?: number;
-  fundNote?: string;
-  fundAwardType?: string;
+  /** Mở phiếu chi phúng viếng; phiếu chi khen thưởng thì chỉ cần achievementId. */
+  condolence?: boolean;
 }

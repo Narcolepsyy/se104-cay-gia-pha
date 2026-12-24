@@ -20,6 +20,8 @@ import { useGenealogy } from '../../store/GenealogyContext';
 import type { ScreenId } from '../../types/models';
 import { todayIso } from '../../utils/format';
 import { solarIsoToLunar } from '../../utils/lunar';
+import { checkNewPassword, collectErrors, type FieldErrors } from '../../utils/validate';
+import { Field, HeritageForm, RequiredNote } from '../ui/Field';
 import {
   FeedbackBanner,
   HeritageSeal,
@@ -89,25 +91,28 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwdErrors, setPwdErrors] = useState<FieldErrors>({});
   const [pwdSubmitting, setPwdSubmitting] = useState(false);
-  const [pwdFeedback, setPwdFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
-    null
-  );
+  const [pwdFeedback, setPwdFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const handleChangePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pwdSubmitting) return;
+    const problems = collectErrors({
+      matKhauCu: currentPassword ? undefined : 'Vui lòng nhập mật khẩu hiện tại.',
+      matKhauMoi: checkNewPassword(newPassword),
+      xacNhan: newPassword === confirmPassword ? undefined : 'Mật khẩu nhập lại không khớp.',
+    });
+    setPwdErrors(problems);
     setPwdFeedback(null);
-    if (newPassword.length < 6) {
-      setPwdFeedback({ type: 'error', message: 'Mật khẩu mới phải có tối thiểu 6 ký tự.' });
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPwdFeedback({ type: 'error', message: 'Mật khẩu xác nhận không khớp.' });
-      return;
-    }
+    if (Object.keys(problems).length > 0) return;
     setPwdSubmitting(true);
     try {
       const res = await changePassword(currentPassword, newPassword);
+      setPwdErrors(res.fieldErrors ?? {});
       setPwdFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
       if (res.ok) {
         setCurrentPassword('');
@@ -165,23 +170,23 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         isLight ? 'bg-[#FAF6EC] text-[#1B1714]' : 'bg-[#13100E] text-[#F5EFE2]'
       }`}
     >
-      <div className="flex-1 overflow-y-auto px-4 py-5">
+      <div className="flex-1 overflow-y-auto px-3 py-4">
         <div
-          className={`flex items-center gap-3 border-b pb-4 ${
+          className={`flex items-center gap-3 border-b pb-3 ${
             isLight ? 'border-[#D9CBB0]' : 'border-[#C9A45C]/22'
           }`}
         >
           <HeritageSeal labelTop="GIA" labelBottom="PHẢ" size="sm" solid />
           <div className="min-w-0">
             <div
-              className={`font-heritage text-[13.5px] font-bold uppercase tracking-[0.06em] leading-tight whitespace-nowrap ${
+              className={`font-heritage text-[0.9rem] font-bold uppercase tracking-[0.06em] leading-tight whitespace-nowrap ${
                 isLight ? 'text-[#1B1714]' : 'text-[#FCF7EA]'
               }`}
             >
               Thư Tàng Gia Phả
             </div>
             <div
-              className={`mt-0.5 font-mono text-[9.5px] uppercase tracking-[0.16em] whitespace-nowrap ${
+              className={`mt-0.5 text-2xs uppercase tracking-[0.12em] whitespace-nowrap ${
                 isLight ? 'text-[#245C52]' : 'text-[#D4B16A]'
               }`}
             >
@@ -190,7 +195,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         </div>
 
-        <nav className="mt-5 space-y-5">
+        <nav className="mt-3 space-y-3">
           {MENU_GROUPS.map((group) => {
             const items = db.chucNang.filter(
               (cn) => cn.nhomMenu === group.key && canAccess(cn.maChucNang)
@@ -200,16 +205,16 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             return (
               <div key={group.key}>
                 <div
-                  className={`mb-2 flex items-center gap-1.5 px-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] ${
-                    isLight ? 'text-[#7A6C5C]' : 'text-[#8E816F]'
+                  className={`mb-0.5 flex items-center gap-1.5 px-2 text-2xs font-semibold uppercase tracking-[0.12em] ${
+                    isLight ? 'text-[#6A5E50]' : 'text-[#A89B87]'
                   }`}
                 >
-                  <span className={isLight ? 'text-[#9A742B]' : 'text-[#D4B16A]'}>
+                  <span className={isLight ? 'text-[#7D5814]' : 'text-[#D4B16A]'}>
                     {group.numeral}.
                   </span>
                   <span>{group.label}</span>
                 </div>
-                <ul className="space-y-0.5">
+                <ul>
                   {items.map((item) => {
                     const isActive = activeScreen === item.maChucNang;
                     return (
@@ -220,7 +225,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                             navigate(item.maChucNang);
                             setMobileOpen(false);
                           }}
-                          className={`group brush-link flex w-full items-center gap-2.5 rounded-[2px] px-2.5 py-2 text-left text-[12.5px] transition ${
+                          className={`group brush-link flex w-full items-center gap-2.5 rounded-[2px] py-[0.4rem] pl-2 pr-1 text-left text-[0.8rem] transition ${
                             isLight
                               ? isActive
                                 ? 'border-l-2 border-[#9B1F24] bg-gradient-to-r from-[#9B1F24]/12 via-[#C9A45C]/10 to-transparent font-heritage font-bold text-[#9B1F24]'
@@ -241,13 +246,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                                   : 'bg-[#6E5C42] group-hover:bg-[#D4B16A]'
                             }`}
                           />
-                          <span className="truncate flex-1">{item.tenChucNang}</span>
+                          <span className="flex-1 leading-snug">{item.tenChucNang}</span>
                           {MENU_HOTKEYS[item.maChucNang] && (
                             <kbd
-                              className={`hidden shrink-0 rounded-[2px] border px-1 py-0.5 font-mono text-[9px] xl:inline-block ${
+                              className={`hidden shrink-0 rounded-[2px] border px-1 text-2xs xl:inline-block ${
                                 isLight
-                                  ? 'border-[#D9CBB0] bg-[#F5EFE2] text-[#7A6C5C]'
-                                  : 'border-[#C9A45C]/25 bg-[#0E0C0A] text-[#8E816F]'
+                                  ? 'border-[#D9CBB0] bg-[#F5EFE2] text-[#6A5E50]'
+                                  : 'border-[#C9A45C]/25 bg-[#0E0C0A] text-[#A89B87]'
                               }`}
                               title={`Phím tắt Alt+${MENU_HOTKEYS[item.maChucNang]}`}
                             >
@@ -266,37 +271,40 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       </div>
 
       <div
-        className={`border-t px-4 py-3.5 text-[11px] ${
+        className={`border-t px-4 py-2.5 text-2xs ${
           isLight ? 'border-[#D9CBB0] bg-[#F2EADA]' : 'border-[#C9A45C]/20 bg-[#0E0C0A]'
         }`}
       >
         <div
-          className={`font-heritage italic font-medium truncate ${
+          className={`font-heritage italic font-medium [overflow-wrap:anywhere] ${
             isLight ? 'text-[#1B1714]' : 'text-[#FAF4E6]'
           }`}
         >
           {currentUser?.hoTenHienThi || currentUser?.tenDangNhap}
         </div>
-        <div className="mt-1 flex items-center justify-between gap-2">
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <div
-            className={`flex min-w-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] ${
+            className={`flex min-w-0 items-center gap-1.5 text-2xs uppercase tracking-[0.1em] ${
               isLight ? 'text-[#245C52]' : 'text-[#7BD4C2]'
             }`}
           >
-            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${isLight ? 'bg-[#245C52]' : 'bg-[#52AC9C]'}`} />
-            <span className="truncate">{roleObj?.tenNhomQuyen ?? 'Người dùng'}</span>
+            <span
+              className={`h-1.5 w-1.5 shrink-0 rounded-full ${isLight ? 'bg-[#245C52]' : 'bg-[#52AC9C]'}`}
+            />
+            <span>{roleObj?.tenNhomQuyen ?? 'Người dùng'}</span>
           </div>
           {currentUser && currentUser.maNhomQuyen !== 'NQ_GUEST' && (
             <button
               type="button"
               onClick={() => {
                 setPwdFeedback(null);
+                setPwdErrors({});
                 setCurrentPassword('');
                 setNewPassword('');
                 setConfirmPassword('');
                 setPwdModalOpen(true);
               }}
-              className={`shrink-0 inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 font-mono text-[9.5px] transition ${
+              className={`shrink-0 inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-2xs transition ${
                 isLight
                   ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#6B4B13] hover:border-[#9B1F24] hover:text-[#9B1F24]'
                   : 'border-[#C9A45C]/30 bg-[#1B1713] text-[#E5C682] hover:border-[#E5C682]'
@@ -304,7 +312,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               title="Đổi mật khẩu tài khoản"
             >
               <KeyRound className="h-3 w-3" />
-              <span>Đổi MK</span>
+              <span>Đổi mật khẩu</span>
             </button>
           )}
         </div>
@@ -322,7 +330,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     >
       {/* Desktop Navigation Rail */}
       <aside
-        className={`no-print hidden w-[256px] shrink-0 border-r lg:block sticky top-0 h-screen ${
+        className={`no-print hidden w-[17rem] shrink-0 border-r lg:block sticky top-0 h-screen ${
           isLight ? 'border-[#D9CBB0]' : 'border-[#C9A45C]/22'
         }`}
       >
@@ -345,7 +353,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               type="button"
               onClick={() => setMobileOpen(false)}
               className={`absolute right-3 top-3 p-1.5 ${
-                isLight ? 'text-[#5A4E42] hover:text-[#9B1F24]' : 'text-[#BFB3A0] hover:text-[#FAF4E6]'
+                isLight
+                  ? 'text-[#5A4E42] hover:text-[#9B1F24]'
+                  : 'text-[#BFB3A0] hover:text-[#FAF4E6]'
               }`}
               aria-label="Đóng mục lục"
             >
@@ -361,9 +371,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         {/* Top Game-HUD Utility Bar */}
         <header
           className={`no-print sticky top-0 z-30 border-b backdrop-blur-md transition-colors ${
-            isLight
-              ? 'border-[#D9CBB0] bg-[#FAF6EC]/94'
-              : 'border-[#C9A45C]/22 bg-[#14110F]/94'
+            isLight ? 'border-[#D9CBB0] bg-[#FAF6EC]/94' : 'border-[#C9A45C]/22 bg-[#14110F]/94'
           }`}
         >
           <div className="silk-border-strip h-[2px] w-full" />
@@ -384,8 +392,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
               <div className="flex items-center gap-2 min-w-0">
                 <span
-                  className={`hidden font-mono text-[10px] uppercase tracking-[0.16em] sm:inline ${
-                    isLight ? 'text-[#7A6C5C]' : 'text-[#9A8C78]'
+                  className={`hidden text-2xs uppercase tracking-[0.16em] sm:inline ${
+                    isLight ? 'text-[#6A5E50]' : 'text-[#A89B87]'
                   }`}
                 >
                   Cuốn phả:
@@ -395,7 +403,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     aria-label="Chọn cây gia phả hiện hành"
                     value={activeTreeId}
                     onChange={(e) => setActiveTreeId(e.target.value)}
-                    className={`w-full appearance-none truncate rounded-[2px] border py-1 pl-2.5 pr-7 font-heritage text-[12.5px] font-semibold transition focus:outline-none sm:text-[13px] ${
+                    className={`w-full appearance-none truncate rounded-[2px] border py-1 pl-2.5 pr-7 font-heritage text-[0.835rem] font-semibold transition focus:outline-none sm:text-[0.87rem] ${
                       isLight
                         ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#9B1F24] hover:border-[#9B1F24]'
                         : 'border-[#C9A45C]/40 bg-[#0D0B09] text-[#F2DA9F] hover:border-[#E5C682]'
@@ -405,7 +413,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       <option
                         key={tree.maCayGiaPha}
                         value={tree.maCayGiaPha}
-                        className={isLight ? 'bg-[#FFFDF8] text-[#1B1714]' : 'bg-[#161310] text-[#FAF4E6]'}
+                        className={
+                          isLight ? 'bg-[#FFFDF8] text-[#1B1714]' : 'bg-[#161310] text-[#FAF4E6]'
+                        }
                       >
                         {tree.tenCayGiaPha} ({tree.loaiCay})
                       </option>
@@ -423,7 +433,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               {todayLunarShort && (
                 <span
-                  className={`hidden items-center gap-1.5 rounded-[2px] border px-2.5 py-1 font-mono text-[10.5px] xl:inline-flex ${
+                  className={`hidden items-center gap-1.5 rounded-[2px] border px-2.5 py-1 text-2xs xl:inline-flex ${
                     isLight
                       ? 'border-[#D4C3A3] bg-[#FFFDF8] text-[#7D5814]'
                       : 'border-[#C9A45C]/25 bg-[#0E0C0A] text-[#E5C682]'
@@ -438,16 +448,20 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <button
                 type="button"
                 onClick={toggleTheme}
-                title="Chuyển đổi giao diện Bạch Nhật (Sáng) / Dạ Đăng (Tối) · Phím tắt: T"
-                aria-label={isLight ? 'Chuyển sang giao diện Dạ Đăng (Tối)' : 'Chuyển sang giao diện Bạch Nhật (Sáng)'}
-                className={`seal-press inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11.5px] font-medium transition sm:px-2.5 ${
+                title="Đổi giao diện sáng / tối (phím T)"
+                aria-label={isLight ? 'Chuyển sang giao diện tối' : 'Chuyển sang giao diện sáng'}
+                className={`seal-press inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-xs font-medium transition sm:px-2.5 ${
                   isLight
                     ? 'border-[#C5AF86] bg-[#FFFDF8] text-[#735112] hover:border-[#9B1F24] hover:text-[#9B1F24]'
                     : 'border-[#C9A45C]/35 bg-[#1B1713] text-[#EED398] hover:border-[#E5C682] hover:text-[#FFF8EB]'
                 }`}
               >
-                {isLight ? <Sun className="h-3.5 w-3.5 text-[#B87C18]" /> : <Moon className="h-3.5 w-3.5 text-[#E5C682]" />}
-                <span className="hidden md:inline">{isLight ? 'Bạch Nhật' : 'Dạ Đăng'}</span>
+                {isLight ? (
+                  <Sun className="h-3.5 w-3.5 text-[#B87C18]" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5 text-[#E5C682]" />
+                )}
+                <span className="hidden md:inline">{isLight ? 'Nền sáng' : 'Nền tối'}</span>
               </button>
 
               {/* Classical Sound Toggle */}
@@ -462,14 +476,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     : 'border-[#C9A45C]/30 bg-[#1B1713] text-[#D4C8B4] hover:border-[#E5C682] hover:text-[#FAF4E6]'
                 }`}
               >
-                {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-60" />}
+                {soundEnabled ? (
+                  <Volume2 className="h-3.5 w-3.5" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5 opacity-60" />
+                )}
               </button>
 
               <button
                 type="button"
                 onClick={() => setLargeText(!largeText)}
                 title="Chuyển đổi cỡ chữ lớn dễ đọc cho người lớn tuổi"
-                className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11.5px] font-medium transition sm:px-2.5 ${
+                className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-xs font-medium transition sm:px-2.5 ${
                   largeText
                     ? isLight
                       ? 'border-[#245C52] bg-[#E6F2EE] text-[#1D5248]'
@@ -480,13 +498,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 }`}
               >
                 <Type className="h-3.5 w-3.5" />
-                <span className="hidden lg:inline">{largeText ? 'Chữ lớn: Bật' : 'Cỡ chữ lớn'}</span>
+                <span className="hidden lg:inline">
+                  {largeText ? 'Chữ lớn: Bật' : 'Cỡ chữ lớn'}
+                </span>
               </button>
 
               <button
                 type="button"
                 onClick={logout}
-                className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11.5px] font-medium transition sm:px-2.5 ${
+                className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-xs font-medium transition sm:px-2.5 ${
                   isLight
                     ? 'border-[#DFB5B8] bg-[#FFFDF8] text-[#9B1F24] hover:bg-[#9B1F24] hover:text-white'
                     : 'border-[#B3232A]/55 bg-[#2A1214]/80 text-[#F4A6AA] hover:bg-[#9B1F24] hover:text-[#FFF8EB]'
@@ -499,18 +519,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </div>
         </header>
 
-        {/* Live DB Sync Indicator & Error Banner */}
+        {/* Vạch báo đang tải và băng lỗi kết nối */}
         {dbLoading && (
-          <div
-            role="status"
-            className={`no-print flex items-center justify-center gap-2 border-b px-4 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] ${
-              isLight
-                ? 'border-[#C9B38B] bg-[#FFF8E8] text-[#7A5616]'
-                : 'border-[#C9A45C]/30 bg-[#1B160F] text-[#E8CF96]'
-            }`}
-          >
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#E5A93C]" />
-            <span>Đang đồng bộ dữ liệu gia phả từ CSDL...</span>
+          <div role="status" className="no-print pointer-events-none sticky top-0 z-30 h-0">
+            <span className="data-loading-bar" />
+            <span className="sr-only">Đang tải dữ liệu</span>
           </div>
         )}
         {!dbLoading && dbError && (
@@ -526,20 +539,23 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <button
               type="button"
               onClick={() => void refreshDatabase()}
-              className={`shrink-0 rounded-[2px] border px-2.5 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] transition ${
+              className={`shrink-0 rounded-[2px] border px-2.5 py-1 text-2xs font-semibold uppercase tracking-[0.08em] transition ${
                 isLight
                   ? 'border-[#9B1F24] bg-[#FFFDF8] text-[#9B1F24] hover:bg-[#9B1F24] hover:text-white'
                   : 'border-[#E5C682]/60 bg-[#1B1713] text-[#F5DC9F] hover:bg-[#9B1F24] hover:text-white'
               }`}
             >
-              Tải lại từ CSDL
+              Tải lại
             </button>
           </div>
         )}
 
         {/* Main Workspace */}
         {isTreeScreen ? (
-          <main key={activeScreen} className="animate-unfurl flex-1 flex flex-col min-w-0 pb-16 lg:pb-0">
+          <main
+            key={activeScreen}
+            className="animate-unfurl flex-1 flex flex-col min-w-0 pb-16 lg:pb-0"
+          >
             {children}
           </main>
         ) : (
@@ -555,15 +571,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <nav
           aria-label="Điều hướng nhanh di động"
           className={`no-print fixed bottom-0 left-0 right-0 z-40 border-t backdrop-blur-md lg:hidden ${
-            isLight
-              ? 'border-[#D5C4A6] bg-[#FAF6EC]/96'
-              : 'border-[#C9A45C]/25 bg-[#13100E]/96'
+            isLight ? 'border-[#D5C4A6] bg-[#FAF6EC]/96' : 'border-[#C9A45C]/25 bg-[#13100E]/96'
           }`}
         >
           <div className="silk-border-strip h-[2px] w-full" />
           <div
             className="grid"
-            style={{ gridTemplateColumns: `repeat(${visibleMobileTabs.length + 1}, minmax(0, 1fr))` }}
+            style={{
+              gridTemplateColumns: `repeat(${visibleMobileTabs.length + 1}, minmax(0, 1fr))`,
+            }}
           >
             {visibleMobileTabs.map((tab) => {
               const active = activeScreen === tab.id;
@@ -572,7 +588,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   key={tab.id}
                   type="button"
                   onClick={() => navigate(tab.id)}
-                  className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition ${
+                  className={`flex flex-col items-center justify-center gap-0.5 py-2 text-2xs font-medium transition ${
                     isLight
                       ? active
                         ? 'border-t-2 border-[#9B1F24] bg-[#EFE7D7] font-bold text-[#9B1F24]'
@@ -583,14 +599,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   }`}
                 >
                   {tab.icon}
-                  <span className="truncate max-w-full px-1">{tab.label}</span>
+                  <span className="max-w-full text-center leading-tight">{tab.label}</span>
                 </button>
               );
             })}
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className={`flex flex-col items-center justify-center gap-0.5 border-t-2 border-transparent py-2 text-[10px] font-medium ${
+              className={`flex flex-col items-center justify-center gap-0.5 border-t-2 border-transparent py-2 text-2xs font-medium ${
                 isLight ? 'text-[#5E5144]' : 'text-[#A89B87]'
               }`}
             >
@@ -615,54 +631,57 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             onClose={() => setPwdFeedback(null)}
           />
         )}
-        <form onSubmit={handleChangePasswordSubmit} className="space-y-4">
-          <div>
-            <label className="heritage-label">Mật khẩu hiện tại *</label>
+        <HeritageForm
+          errors={pwdErrors}
+          onSubmit={handleChangePasswordSubmit}
+          className="space-y-4"
+        >
+          <Field label="Mật khẩu hiện tại" required error={pwdErrors.matKhauCu}>
             <input
               type="password"
-              required
+              maxLength={72}
               autoComplete="current-password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               className="heritage-input"
-              placeholder="Nhập mật khẩu đang dùng"
             />
-          </div>
-          <div>
-            <label className="heritage-label">Mật khẩu mới *</label>
+          </Field>
+          <Field label="Mật khẩu mới" required error={pwdErrors.matKhauMoi} hint="Ít nhất 6 ký tự.">
             <input
               type="password"
-              required
-              minLength={6}
+              maxLength={72}
               autoComplete="new-password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               className="heritage-input"
-              placeholder="Tối thiểu 6 ký tự"
             />
-          </div>
-          <div>
-            <label className="heritage-label">Xác nhận mật khẩu mới *</label>
+          </Field>
+          <Field label="Nhập lại mật khẩu mới" required error={pwdErrors.xacNhan}>
             <input
               type="password"
-              required
-              minLength={6}
+              maxLength={72}
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               className="heritage-input"
-              placeholder="Nhập lại mật khẩu mới"
             />
+          </Field>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#C9A45C]/20 pt-4">
+            <RequiredNote />
+            <div className="flex gap-2">
+              <SecondaryButton type="button" onClick={() => setPwdModalOpen(false)}>
+                Đóng
+              </SecondaryButton>
+              <PrimaryButton
+                type="submit"
+                saving={pwdSubmitting}
+                icon={<KeyRound className="h-4 w-4" />}
+              >
+                Đổi mật khẩu
+              </PrimaryButton>
+            </div>
           </div>
-          <div className="flex justify-end gap-2 border-t border-[#C9A45C]/20 pt-4">
-            <SecondaryButton type="button" onClick={() => setPwdModalOpen(false)}>
-              Đóng
-            </SecondaryButton>
-            <PrimaryButton type="submit" disabled={pwdSubmitting} icon={<KeyRound className="h-4 w-4" />}>
-              {pwdSubmitting ? 'Đang lưu...' : 'Cập nhật mật khẩu'}
-            </PrimaryButton>
-          </div>
-        </form>
+        </HeritageForm>
       </ModalDialog>
     </div>
   );
