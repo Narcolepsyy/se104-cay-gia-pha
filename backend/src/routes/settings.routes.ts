@@ -47,7 +47,7 @@ settingsRouter.post(
   requireAuth,
   requireWritePermission('quy-dinh'),
   asyncHandler(async (req, res) => {
-    sendOk(res, 'Đã thêm mục danh mục.', await saveCatalogItem(String(req.params.catalog), req.body), 201);
+    sendOk(res, 'Đã thêm vào danh mục.', await saveCatalogItem(String(req.params.catalog), req.body), 201);
   })
 );
 
@@ -58,7 +58,7 @@ settingsRouter.put(
   asyncHandler(async (req, res) => {
     sendOk(
       res,
-      'Đã cập nhật mục danh mục.',
+      'Đã lưu danh mục.',
       await saveCatalogItem(String(req.params.catalog), req.body, String(req.params.id))
     );
   })
@@ -71,7 +71,7 @@ settingsRouter.delete(
   asyncHandler(async (req, res) => {
     sendOk(
       res,
-      'Đã xóa mục danh mục.',
+      'Đã xóa khỏi danh mục.',
       await deleteCatalogItem(String(req.params.catalog), String(req.params.id))
     );
   })
