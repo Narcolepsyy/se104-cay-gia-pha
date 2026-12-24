@@ -60,6 +60,7 @@ export interface UpcomingEventsPayload {
   soNgayNhacGioTruoc: number;
   milestones: MocTuoiMungTho[];
   upcomingAnniversaries: ApiEventItem[];
+  upcomingCelebrations: Array<ApiEventItem & { daysRemaining: number }>;
   longevityCandidates: LongevityCandidate[];
 }
 

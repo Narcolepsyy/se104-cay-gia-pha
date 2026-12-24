@@ -225,6 +225,7 @@ export const DashboardTreePage: React.FC = () => {
     soNgayNhacGio,
     navigate,
     canAccess,
+    canWrite,
     theme,
   } = useGenealogy();
 
@@ -246,6 +247,9 @@ export const DashboardTreePage: React.FC = () => {
   const requestIdRef = useRef(0);
   const centeredTreeRef = useRef<string | null>(null);
 
+  const showFund = canAccess('quy-dong-ho') && Boolean(activeTree?.thuocQuanLy);
+  const statCount = 2 + Number(showFund) + Number(canAccess('su-kien'));
+  const statColumns = { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-4' }[statCount];
   const activeTreeId = activeTree?.maCayGiaPha ?? null;
 
   useEffect(() => {
@@ -727,7 +731,7 @@ export const DashboardTreePage: React.FC = () => {
                 Tra cứu xưng hô
               </SecondaryButton>
             )}
-            {canAccess('tiep-nhan') && (
+            {canWrite('tiep-nhan') && (
               <PrimaryButton
                 className="py-1.5 text-xs"
                 icon={<UserPlus className="h-3.5 w-3.5 text-[#F3D89A]" />}
@@ -742,7 +746,7 @@ export const DashboardTreePage: React.FC = () => {
 
       {/* Hairline-Divided 4-Column Telemetry Strip */}
       <section
-        className={`grid grid-cols-2 border-b divide-y sm:grid-cols-4 sm:divide-y-0 sm:divide-x ${isLight
+        className={`grid grid-cols-2 border-b divide-y ${statColumns} sm:divide-y-0 sm:divide-x ${isLight
           ? 'border-[#D9CBB0] bg-[#FBF8F1] divide-[#E2D6BF]'
           : 'border-[#C9A45C]/20 bg-[#12100E] divide-[#C9A45C]/15'
           }`}
@@ -777,44 +781,48 @@ export const DashboardTreePage: React.FC = () => {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => canAccess('quy-dong-ho') && navigate('quy-dong-ho')}
-          className={`px-5 py-3.5 text-left transition sm:px-6 ${isLight ? 'hover:bg-[#F3ECE0]' : 'hover:bg-[#1A1613]'
-            }`}
-        >
-          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A8C78]">
-            03. Công quỹ dòng họ
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <span className="font-heritage text-xl font-bold text-[#EBD197] sm:text-2xl">
-              {formatVND(fundSummary.balance)}
-            </span>
-            <span className="text-[11px] text-[#ABA08E]">
-              Thu {Math.round(fundSummary.totalIn / 1_000_000)}Tr · Chi{' '}
-              {(fundSummary.totalOut / 1_000_000).toFixed(1)}Tr
-            </span>
-          </div>
-        </button>
+        {showFund && (
+          <button
+            type="button"
+            onClick={() => navigate('quy-dong-ho')}
+            className={`px-5 py-3.5 text-left transition sm:px-6 ${isLight ? 'hover:bg-[#F3ECE0]' : 'hover:bg-[#1A1613]'
+              }`}
+          >
+            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A8C78]">
+              03. Công quỹ dòng họ
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <span className="font-heritage text-xl font-bold text-[#EBD197] sm:text-2xl">
+                {formatVND(fundSummary.balance)}
+              </span>
+              <span className="text-[11px] text-[#ABA08E]">
+                Thu {Math.round(fundSummary.totalIn / 1_000_000)}Tr · Chi{' '}
+                {(fundSummary.totalOut / 1_000_000).toFixed(1)}Tr
+              </span>
+            </div>
+          </button>
+        )}
 
-        <button
-          type="button"
-          onClick={() => canAccess('su-kien') && navigate('su-kien')}
-          className={`px-5 py-3.5 text-left transition sm:px-6 ${isLight ? 'hover:bg-[#F3ECE0]' : 'hover:bg-[#1A1613]'
-            }`}
-        >
-          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A8C78]">
-            04. Lịch giỗ cận kề
-          </div>
-          <div className="mt-1.5 flex items-baseline gap-2.5">
-            <span className="font-heritage text-2xl font-bold text-[#F28E93]">
-              {String(urgentGioCount).padStart(2, '0')}
-            </span>
-            <span className="text-[11.5px] text-[#ABA08E]">
-              Ngày giỗ trong {soNgayNhacGio} ngày tới
-            </span>
-          </div>
-        </button>
+        {canAccess('su-kien') && (
+          <button
+            type="button"
+            onClick={() => navigate('su-kien')}
+            className={`px-5 py-3.5 text-left transition sm:px-6 ${isLight ? 'hover:bg-[#F3ECE0]' : 'hover:bg-[#1A1613]'
+              }`}
+          >
+            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A8C78]">
+              {showFund ? '04' : '03'}. Lịch giỗ cận kề
+            </div>
+            <div className="mt-1.5 flex items-baseline gap-2.5">
+              <span className="font-heritage text-2xl font-bold text-[#F28E93]">
+                {String(urgentGioCount).padStart(2, '0')}
+              </span>
+              <span className="text-[11.5px] text-[#ABA08E]">
+                Ngày giỗ trong {soNgayNhacGio} ngày tới
+              </span>
+            </div>
+          </button>
+        )}
       </section>
 
       {/* Main Split Exhibition Workspace */}
@@ -969,7 +977,7 @@ export const DashboardTreePage: React.FC = () => {
                 <p className={`mt-1 text-xs ${isLight ? 'text-[#6A5E50]' : 'text-[#A89B87]'}`}>
                   Khởi tạo Thủy tổ (Đời 1) tại mục Tiếp nhận thành viên.
                 </p>
-                {canAccess('tiep-nhan') && (
+                {canWrite('tiep-nhan') && (
                   <PrimaryButton
                     className="mt-4"
                     icon={<UserPlus className="h-4 w-4" />}
@@ -1071,118 +1079,122 @@ export const DashboardTreePage: React.FC = () => {
             }`}
         >
           <div className={isLight ? 'divide-y divide-[#E2D6BF]' : 'divide-y divide-[#C9A45C]/18'}>
-            {/* Section 1: Lunar Anniversaries */}
-            <div className="p-5">
-              <div className="mb-4 flex items-center justify-between gap-2">
-                <h2 className="flex items-center gap-1.5 font-heritage text-[13px] font-bold uppercase tracking-[0.12em] text-[#FCF7EA]">
-                  <MemorialLotusIcon size={16} className={isLight ? 'text-[#9B1F24]' : 'text-[#E05259]'} />
-                  <span>Lịch Giỗ Âm Lịch</span>
-                </h2>
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#D4B16A]">
-                  Nhắc {soNgayNhacGio} ngày
-                </span>
-              </div>
+            {canAccess('su-kien') && (
+              <>
+                {/* Section 1: Lunar Anniversaries */}
+                <div className="p-5">
+                  <div className="mb-4 flex items-center justify-between gap-2">
+                    <h2 className="flex items-center gap-1.5 font-heritage text-[13px] font-bold uppercase tracking-[0.12em] text-[#FCF7EA]">
+                      <MemorialLotusIcon size={16} className={isLight ? 'text-[#9B1F24]' : 'text-[#E05259]'} />
+                      <span>Lịch Giỗ Âm Lịch</span>
+                    </h2>
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#D4B16A]">
+                      Nhắc {soNgayNhacGio} ngày
+                    </span>
+                  </div>
 
-              {upcomingGio.length === 0 ? (
-                <p className="text-xs text-[#918473]">Chưa có lịch giỗ trong phả hệ.</p>
-              ) : (
-                <div className="space-y-4">
-                  {upcomingGio.slice(0, 4).map(({ event, member, host, solarIso, daysRemaining }) => {
-                    const isUrgent = daysRemaining <= soNgayNhacGio;
-                    return (
-                      <div
-                        key={event.maSuKien}
-                        className={`pb-3 border-b last:border-b-0 last:pb-0 ${isLight ? 'border-[#E8DEC9]' : 'border-[#C9A45C]/14'
-                          }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-heritage text-[12.5px] font-bold text-[#F2969B]">
-                            {formatLunarShort(event.ngayAmLich, event.thangAmLich)}
-                          </span>
-                          <span
-                            className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-medium ${isUrgent
-                              ? isLight
-                                ? 'animate-incense-pulse border-[#9B1F24]/50 bg-[#FCEEEF] text-[#9B1F24]'
-                                : 'animate-incense-pulse border-[#E5A93C]/65 bg-[#33220E] text-[#F5CB76]'
-                              : isLight
-                                ? 'border-[#D8CBB2] text-[#7A6C5C]'
-                                : 'border-[#C9A45C]/25 text-[#9E907C]'
+                  {upcomingGio.length === 0 ? (
+                    <p className="text-xs text-[#918473]">Chưa có lịch giỗ trong phả hệ.</p>
+                  ) : (
+                    <div className="space-y-4">
+                      {upcomingGio.slice(0, 4).map(({ event, member, host, solarIso, daysRemaining }) => {
+                        const isUrgent = daysRemaining <= soNgayNhacGio;
+                        return (
+                          <div
+                            key={event.maSuKien}
+                            className={`pb-3 border-b last:border-b-0 last:pb-0 ${isLight ? 'border-[#E8DEC9]' : 'border-[#C9A45C]/14'
                               }`}
                           >
-                            {daysRemaining === 0 ? 'Hôm nay' : `Còn ${daysRemaining} ngày`}
-                          </span>
-                        </div>
-                        <div className="font-heritage mt-1 text-[13.5px] font-bold text-[#FAF4E6]">
-                          Giỗ {member?.hoTen ?? event.tenSuKien}
-                        </div>
-                        <div className="mt-0.5 text-[11.5px] text-[#B5A894]">
-                          Dương lịch: {formatDateVN(solarIso)} · {event.diaDiem}
-                        </div>
-                        <div className="mt-0.5 font-mono text-[10.5px] text-[#8E816F]">
-                          Chủ trì: {host?.hoTen ?? 'Chưa phân công'}
-                        </div>
-                      </div>
-                    );
-                  })}
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-heritage text-[12.5px] font-bold text-[#F2969B]">
+                                {formatLunarShort(event.ngayAmLich, event.thangAmLich)}
+                              </span>
+                              <span
+                                className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-medium ${isUrgent
+                                  ? isLight
+                                    ? 'animate-incense-pulse border-[#9B1F24]/50 bg-[#FCEEEF] text-[#9B1F24]'
+                                    : 'animate-incense-pulse border-[#E5A93C]/65 bg-[#33220E] text-[#F5CB76]'
+                                  : isLight
+                                    ? 'border-[#D8CBB2] text-[#7A6C5C]'
+                                    : 'border-[#C9A45C]/25 text-[#9E907C]'
+                                  }`}
+                              >
+                                {daysRemaining === 0 ? 'Hôm nay' : `Còn ${daysRemaining} ngày`}
+                              </span>
+                            </div>
+                            <div className="font-heritage mt-1 text-[13.5px] font-bold text-[#FAF4E6]">
+                              Giỗ {member?.hoTen ?? event.tenSuKien}
+                            </div>
+                            <div className="mt-0.5 text-[11.5px] text-[#B5A894]">
+                              Dương lịch: {formatDateVN(solarIso)} · {event.diaDiem}
+                            </div>
+                            <div className="mt-0.5 font-mono text-[10.5px] text-[#8E816F]">
+                              Chủ trì: {host?.hoTen ?? 'Chưa phân công'}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {canAccess('su-kien') && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('su-kien')}
+                      className={`mt-4 w-full rounded-[2px] border py-1.5 text-center font-mono text-[10.5px] uppercase tracking-[0.14em] transition ${isLight
+                        ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#5C5043] hover:border-[#9B1F24] hover:text-[#9B1F24]'
+                        : 'border-[#C9A45C]/30 bg-[#1B1713] text-[#D9C8AA] hover:border-[#E5C682] hover:text-[#FFF8EB]'
+                        }`}
+                    >
+                      Xem toàn bộ lịch sự kiện
+                    </button>
+                  )}
                 </div>
-              )}
 
-              {canAccess('su-kien') && (
-                <button
-                  type="button"
-                  onClick={() => navigate('su-kien')}
-                  className={`mt-4 w-full rounded-[2px] border py-1.5 text-center font-mono text-[10.5px] uppercase tracking-[0.14em] transition ${isLight
-                    ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#5C5043] hover:border-[#9B1F24] hover:text-[#9B1F24]'
-                    : 'border-[#C9A45C]/30 bg-[#1B1713] text-[#D9C8AA] hover:border-[#E5C682] hover:text-[#FFF8EB]'
-                    }`}
-                >
-                  Xem toàn bộ lịch sự kiện
-                </button>
-              )}
-            </div>
+                {/* Section 2: Longevity Celebration */}
+                <div className="p-5">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <h2 className="flex items-center gap-1.5 font-heritage text-[13px] font-bold uppercase tracking-[0.12em] text-[#FCF7EA]">
+                      <LongevityMedallionIcon size={16} className="text-[#E5C682]" />
+                      <span>Lễ Mừng Thọ</span>
+                    </h2>
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#D4B16A]">
+                      70–100 tuổi
+                    </span>
+                  </div>
 
-            {/* Section 2: Longevity Celebration */}
-            <div className="p-5">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="flex items-center gap-1.5 font-heritage text-[13px] font-bold uppercase tracking-[0.12em] text-[#FCF7EA]">
-                  <LongevityMedallionIcon size={16} className="text-[#E5C682]" />
-                  <span>Lễ Mừng Thọ</span>
-                </h2>
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#D4B16A]">
-                  70–100 tuổi
-                </span>
-              </div>
-
-              {longevityEvents.length === 0 ? (
-                <p className="text-xs text-[#918473]">Chưa có cụ chạm mốc mừng thọ năm nay.</p>
-              ) : (
-                <div className="space-y-2.5">
-                  {longevityEvents.slice(0, 2).map((ev) => {
-                    const person = memberById.get(ev.maNhanVatChinh);
-                    const milestone = db.mocTuoiMungTho.find((m) => m.maMocTuoi === ev.maMocTuoi);
-                    return (
-                      <div
-                        key={ev.maSuKien}
-                        className="rounded-[2px] border border-[#C9A45C]/35 bg-[#221A10]/80 p-3.5"
-                      >
-                        <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#EBD197]">
-                          {milestone
-                            ? `${milestone.danhHieuMungTho} · ${milestone.tuoiMungTho} tuổi`
-                            : 'Mừng thọ đầu xuân'}
-                        </div>
-                        <div className="font-heritage mt-1 text-[14px] font-bold text-[#FAF4E6]">
-                          {person?.hoTen ?? ev.tenSuKien}
-                        </div>
-                        <p className="mt-1 text-[11.5px] leading-relaxed text-[#BFB3A0]">
-                          Dự kiến tổ chức ngày {formatDateVN(ev.ngayDienRa)} (
-                          {formatLunarShort(ev.ngayAmLich, ev.thangAmLich)}) tại {ev.diaDiem}.
-                        </p>
-                      </div>
-                    );
-                  })}
+                  {longevityEvents.length === 0 ? (
+                    <p className="text-xs text-[#918473]">Chưa có cụ chạm mốc mừng thọ năm nay.</p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {longevityEvents.slice(0, 2).map((ev) => {
+                        const person = memberById.get(ev.maNhanVatChinh);
+                        const milestone = db.mocTuoiMungTho.find((m) => m.maMocTuoi === ev.maMocTuoi);
+                        return (
+                          <div
+                            key={ev.maSuKien}
+                            className="rounded-[2px] border border-[#C9A45C]/35 bg-[#221A10]/80 p-3.5"
+                          >
+                            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#EBD197]">
+                              {milestone
+                                ? `${milestone.danhHieuMungTho} · ${milestone.tuoiMungTho} tuổi`
+                                : 'Mừng thọ đầu xuân'}
+                            </div>
+                            <div className="font-heritage mt-1 text-[14px] font-bold text-[#FAF4E6]">
+                              {person?.hoTen ?? ev.tenSuKien}
+                            </div>
+                            <p className="mt-1 text-[11.5px] leading-relaxed text-[#BFB3A0]">
+                              Dự kiến tổ chức ngày {formatDateVN(ev.ngayDienRa)} (
+                              {formatLunarShort(ev.ngayAmLich, ev.thangAmLich)}) tại {ev.diaDiem}.
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              </>
+            )}
 
             {/* Section 3: Family Chronicle Quote + Dual-Realm Ancestral Hall Vignette */}
             {activeTree?.moTaLoiBat && (
@@ -1414,9 +1426,9 @@ export const DashboardTreePage: React.FC = () => {
                 : 'border-[#C9A45C]/22 bg-[#110E0C]'
                 }`}
             >
-              {(canAccess('tiep-nhan') || canAccess('thanh-tich') || canAccess('ket-thuc')) && (
+              {(canWrite('tiep-nhan') || canWrite('thanh-tich') || canWrite('ket-thuc')) && (
                 <div className="grid grid-cols-2 gap-2">
-                  {canAccess('tiep-nhan') && (
+                  {canWrite('tiep-nhan') && (
                     <>
                       <PrimaryButton
                         className="text-xs py-2"
@@ -1446,7 +1458,7 @@ export const DashboardTreePage: React.FC = () => {
                       </SecondaryButton>
                     </>
                   )}
-                  {canAccess('thanh-tich') && (
+                  {canWrite('thanh-tich') && (
                     <SecondaryButton
                       className="text-xs py-2"
                       icon={<Award className="h-3.5 w-3.5 text-[#E5C682]" />}
@@ -1460,7 +1472,7 @@ export const DashboardTreePage: React.FC = () => {
                       Ghi thành tích
                     </SecondaryButton>
                   )}
-                  {canAccess('ket-thuc') && selectedMember.trangThai === 'Còn sống' && (
+                  {canWrite('ket-thuc') && selectedMember.trangThai === 'Còn sống' && (
                     <SecondaryButton
                       className="text-xs py-2"
                       icon={<CalendarHeart className="h-3.5 w-3.5 text-[#B5A894]" />}

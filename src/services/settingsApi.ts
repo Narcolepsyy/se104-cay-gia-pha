@@ -8,5 +8,5 @@ export const saveCatalogApi = (catalog: CatalogKey, payload: Record<string, unkn
   requestJson(`/settings/catalogs/${catalog}${id ? `/${encodeURIComponent(id)}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) });
 export const deleteCatalogApi = (catalog: CatalogKey, id: string) =>
   requestJson(`/settings/catalogs/${catalog}/${encodeURIComponent(id)}`, { method: 'DELETE' });
-export const updateParamsApi = (days: number, amount: number) =>
-  requestJson('/settings/params', { method: 'PUT', body: JSON.stringify({ SoNgayNhacGioTruoc: days, DinhMucPhungVieng: amount }) });
+export const updateParamsApi = (days: number, amount: number, maxTrees: number) =>
+  requestJson('/settings/params', { method: 'PUT', body: JSON.stringify({ SoNgayNhacGioTruoc: days, DinhMucPhungVieng: amount, SoCayGiaPhaToiDa: maxTrees }) });

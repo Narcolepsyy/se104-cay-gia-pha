@@ -23,7 +23,7 @@ API chạy mặc định tại `http://localhost:4000/api`.
 | `npm run build` | Biên dịch TypeScript sang `dist/` |
 | `npm run db:generate` | Sinh Prisma Client từ `prisma/schema.prisma` |
 | `npm run db:migrate` | Chạy Prisma migration |
-| `npm run db:seed` | Nạp dữ liệu mẫu 23 bảng (đồng bộ `src/data/seedData.ts`) |
+| `npm run db:seed` | Nạp dữ liệu mẫu 23 bảng |
 | `npm run db:reset` | Xóa CSDL, chạy lại migration và seed |
 | `npm test` | Chạy kiểm thử tự động |
 
@@ -38,6 +38,10 @@ npm test
 ```
 
 `db:seed` xóa dữ liệu trong CSDL được chỉ định; chỉ dùng các lệnh trên với file test riêng. API mới gồm báo cáo năm (`/api/trees/:treeId/reports/*`), danh mục và tham số (`/api/settings/*`), quỹ (`/api/trees/:treeId/fund/*`). Các thao tác ghi danh mục và quỹ yêu cầu đăng nhập bằng `/api/auth/login` và gửi JWT trong header `Authorization: Bearer <token>`.
+
+## Sao lưu và khôi phục
+
+Máy chủ tự sao lưu vào `BACKUP_DIR` (mặc định `./backups`) mỗi `BACKUP_INTERVAL_HOURS` giờ (mặc định 24) và giữ 14 bản tự động gần nhất. Người có quyền `tai-khoan` quản lý bản sao lưu ở màn hình Tài khoản & phân quyền, hoặc qua `/api/backups` và `/api/backup/restore`.
 
 ## Chuẩn Response (`ActionResult<T>`)
 

@@ -14,14 +14,34 @@ import { ClanFundPage } from './pages/ClanFundPage';
 import { KinshipLookupPage } from './pages/KinshipLookupPage';
 import { MultiTreePage } from './pages/MultiTreePage';
 import { AccountsRbacPage } from './pages/AccountsRbacPage';
-import { FeedbackBanner, HeritageSeal } from './components/ui/Primitives';
+import { FeedbackBanner, HeritageSeal, PrimaryButton, SecondaryButton } from './components/ui/Primitives';
+import type { ScreenId } from './types/models';
 import { ToastContainer } from './components/ui/ToastContainer';
 
-const AppWorkspace: React.FC = () => {
-  const { currentUser, authLoading, activeScreen, canAccess, theme } = useGenealogy();
+/** Nhập hồ sơ và sổ quỹ chỉ dành cho người quản lý cây. */
+const TREE_WRITE_SCREENS: ScreenId[] = ['tiep-nhan', 'thanh-tich', 'ket-thuc', 'quy-dong-ho'];
 
-  if (authLoading && !currentUser) {
-    const isLight = theme === 'light';
+const AppWorkspace: React.FC = () => {
+  const {
+    currentUser,
+    authLoading,
+    activeScreen,
+    activeTree,
+    canAccess,
+    theme,
+    dbLoaded,
+    dbError,
+    refreshDatabase,
+    logout,
+  } = useGenealogy();
+  const isLight = theme === 'light';
+
+  if (!currentUser && !authLoading) {
+    return <LoginPage />;
+  }
+
+  if (!currentUser || !dbLoaded) {
+    const failed = Boolean(currentUser && dbError);
     return (
       <div
         className={`flex min-h-screen flex-col items-center justify-center gap-4 px-4 ${
@@ -30,21 +50,27 @@ const AppWorkspace: React.FC = () => {
       >
         <HeritageSeal labelTop="GIA" labelBottom="PHẢ" size="md" solid />
         <div className="font-heritage text-base font-bold tracking-wide">
-          Đang khôi phục phiên làm việc...
+          {failed ? 'Chưa tải được dữ liệu gia phả' : 'Đang tải dữ liệu gia phả...'}
         </div>
         <div
           className={`font-mono text-[11px] uppercase tracking-[0.14em] ${
             isLight ? 'text-[#7A6C5C]' : 'text-[#A89B87]'
           }`}
         >
-          Đồng bộ dữ liệu từ máy chủ CSDL
+          {failed ? dbError : 'Đồng bộ dữ liệu từ máy chủ CSDL'}
         </div>
+        {failed && (
+          <div className="flex gap-2">
+            <PrimaryButton type="button" onClick={() => void refreshDatabase()}>
+              Thử lại
+            </PrimaryButton>
+            <SecondaryButton type="button" onClick={logout}>
+              Đăng xuất
+            </SecondaryButton>
+          </div>
+        )}
       </div>
     );
-  }
-
-  if (!currentUser) {
-    return <LoginPage />;
   }
 
   const renderScreen = () => {
@@ -53,6 +79,15 @@ const AppWorkspace: React.FC = () => {
         <FeedbackBanner
           type="error"
           message="Tài khoản hiện tại không có quyền truy cập chức năng này."
+        />
+      );
+    }
+
+    if (TREE_WRITE_SCREENS.includes(activeScreen) && activeTree && !activeTree.thuocQuanLy) {
+      return (
+        <FeedbackBanner
+          type="error"
+          message={`Bạn chỉ được xem phả đồ của "${activeTree.tenCayGiaPha}". Hãy chọn cây do bạn quản lý để dùng chức năng này.`}
         />
       );
     }

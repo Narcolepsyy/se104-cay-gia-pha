@@ -15,6 +15,10 @@ export interface CayGiaPha {
   nguoiTao: string; // FK -> TAIKHOAN.tenDangNhap
   ngayTao: string; // YYYY-MM-DD
   moTaLoiBat: string;
+  // Quyền của người đang đăng nhập trên cây này, do máy chủ tính (BM10)
+  quyen?: 'Chủ sở hữu' | 'Quản trị hệ thống' | 'Được biên tập' | 'Chỉ xem';
+  thuocQuanLy?: boolean;
+  laChuSoHuu?: boolean;
 }
 
 // 2. THANHVIEN
@@ -198,7 +202,7 @@ export interface PhanQuyen {
 
 // 22. THAMSO
 export interface ThamSo {
-  tenThamSo: 'SoNgayNhacGioTruoc' | 'DinhMucPhungVieng';
+  tenThamSo: 'SoNgayNhacGioTruoc' | 'DinhMucPhungVieng' | 'SoCayGiaPhaToiDa';
   giaTri: number;
   moTa: string;
 }
@@ -267,4 +271,5 @@ export interface QuickLinkPrefill {
   fundReasonCode?: string;
   fundAmount?: number;
   fundNote?: string;
+  fundAwardType?: string;
 }

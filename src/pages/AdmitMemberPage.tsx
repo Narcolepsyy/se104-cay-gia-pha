@@ -32,6 +32,8 @@ interface FeedbackState {
   details?: string[];
 }
 
+const PAGE_SIZE = 50;
+
 export const AdmitMemberPage: React.FC = () => {
   const {
     db,
@@ -395,7 +397,31 @@ export const AdmitMemberPage: React.FC = () => {
     setDiaChi('');
   };
 
-  const displayedMembers = useMemo(() => [...membersInTree].reverse(), [membersInTree]);
+  // Cây lớn có hàng nghìn hồ sơ: chỉ dựng một trang bảng, và chỉ dựng lại danh sách chọn khi dữ liệu đổi
+  const [listQuery, setListQuery] = useState('');
+  const [listPage, setListPage] = useState(1);
+  const matchedMembers = useMemo(() => {
+    const query = listQuery.trim().toLocaleLowerCase('vi');
+    const newestFirst = [...membersInTree].reverse();
+    if (!query) return newestFirst;
+    return newestFirst.filter(
+      (m) =>
+        m.hoTen.toLocaleLowerCase('vi').includes(query) || m.maThanhVien.toLowerCase().includes(query)
+    );
+  }, [membersInTree, listQuery]);
+  const pageCount = Math.max(1, Math.ceil(matchedMembers.length / PAGE_SIZE));
+  const currentPage = Math.min(listPage, pageCount);
+  const displayedMembers = matchedMembers.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const anchorOptions = useMemo(
+    () =>
+      availableAnchors.map((m) => (
+        <option key={m.maThanhVien} value={m.maThanhVien}>
+          {m.maThanhVien} – {m.hoTen} (Đời {m.doi})
+        </option>
+      )),
+    [availableAnchors]
+  );
+  const managedTrees = db.cayGiaPha.filter((c) => c.thuocQuanLy);
   const memberMap = useMemo(() => new Map(membersInTree.map((m) => [m.maThanhVien, m])), [membersInTree]);
 
   return (
@@ -429,7 +455,7 @@ export const AdmitMemberPage: React.FC = () => {
       {apiConnected === false && (
         <FeedbackBanner
           type="info"
-          message="Chưa kết nối được máy chủ API (http://localhost:4000). Dữ liệu hiển thị hiện là bản lưu cục bộ; thao tác Lưu/Sửa/Xóa sẽ báo lỗi chi tiết nếu backend chưa khởi chạy."
+          message="Mất kết nối máy chủ. Danh sách đang hiển thị có thể đã cũ và chưa lưu được thay đổi mới."
         />
       )}
 
@@ -481,7 +507,7 @@ export const AdmitMemberPage: React.FC = () => {
                 }}
                 className="heritage-input"
               >
-                {db.cayGiaPha.map((c) => (
+                {managedTrees.map((c) => (
                   <option key={c.maCayGiaPha} value={c.maCayGiaPha}>
                     {c.tenCayGiaPha}
                   </option>
@@ -515,11 +541,7 @@ export const AdmitMemberPage: React.FC = () => {
                 ) : (
                   <>
                     <option value="">— Chọn thành viên cũ —</option>
-                    {availableAnchors.map((m) => (
-                      <option key={m.maThanhVien} value={m.maThanhVien}>
-                        {m.maThanhVien} – {m.hoTen} (Đời {m.doi})
-                      </option>
-                    ))}
+                    {anchorOptions}
                   </>
                 )}
               </select>
@@ -759,7 +781,7 @@ export const AdmitMemberPage: React.FC = () => {
         subtitle={
           isSyncing
             ? 'Đang đồng bộ danh sách thành viên từ API...'
-            : `Hiển thị ${displayedMembers.length} hồ sơ của cây gia phả đang chọn`
+            : `Hiển thị ${displayedMembers.length} trên ${matchedMembers.length} hồ sơ của cây gia phả đang chọn`
         }
         headerRight={
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4B16A]">
@@ -768,6 +790,42 @@ export const AdmitMemberPage: React.FC = () => {
         }
         bodyClassName="p-0"
       >
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <input
+            type="search"
+            aria-label="Lọc danh sách thành viên"
+            placeholder="Lọc theo họ tên hoặc mã"
+            value={listQuery}
+            onChange={(e) => {
+              setListQuery(e.target.value);
+              setListPage(1);
+            }}
+            className="heritage-input max-w-xs"
+          />
+          {pageCount > 1 && (
+            <div className="flex items-center gap-2 text-xs text-[#C8BCA8]">
+              <SecondaryButton
+                type="button"
+                disabled={currentPage === 1}
+                onClick={() => setListPage(currentPage - 1)}
+                className="px-3 py-1 text-xs"
+              >
+                Trước
+              </SecondaryButton>
+              <span>
+                Trang {currentPage}/{pageCount}
+              </span>
+              <SecondaryButton
+                type="button"
+                disabled={currentPage === pageCount}
+                onClick={() => setListPage(currentPage + 1)}
+                className="px-3 py-1 text-xs"
+              >
+                Sau
+              </SecondaryButton>
+            </div>
+          )}
+        </div>
         <div className="overflow-x-auto">
           <table className="archival-table">
             <thead>

@@ -24,6 +24,7 @@ Frontend prototype & design system for **Hệ Thống Quản Lý Cây Gia Phả*
 - **Accessibility**: Elderly large-text mode (`15px` → `17px`), `prefers-reduced-motion`, and monochrome academic `@media print`.
 - **Handcrafted Motion & Sound**: 60fps `AmbientInkCanvas`, 5 bespoke CSS keyframe animations, and zero-dependency Web Audio pentatonic sound cues (`gameAudio.ts`).
 - **Design Specification**: See [`DESIGN.md`](./DESIGN.md).
+- **Bugs found and how they were fixed**: See [`docs/LOI_DA_GAP.md`](./docs/LOI_DA_GAP.md).
 
 ## Getting Started
 

@@ -1,7 +1,7 @@
 import type { PhieuChiQuy, PhieuThuQuy } from '../types/models';
 import { requestJson } from './memberApi';
 
-export type FundPayload = { memberId: string; reasonId: string; date: string; amount: number; note: string };
+export type FundPayload = { memberId: string; reasonId: string; date: string; amount: number; note: string; achievementTypeId?: string };
 const base = (treeId: string) => `/trees/${encodeURIComponent(treeId)}/fund`;
 export const fetchFundReceipts = (treeId: string, signal?: AbortSignal) => requestJson<PhieuThuQuy[]>(`${base(treeId)}/receipts`, { signal });
 export const fetchFundDisbursements = (treeId: string, signal?: AbortSignal) => requestJson<PhieuChiQuy[]>(`${base(treeId)}/disbursements`, { signal });

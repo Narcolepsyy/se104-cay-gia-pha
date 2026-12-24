@@ -51,7 +51,7 @@ const parentsDisplay = (m: MemberSearchItem): string => {
 };
 
 export const MemberSearchPage: React.FC = () => {
-  const { db, activeTree, treeMembers, navigate, canAccess, isAdmin } = useGenealogy();
+  const { db, activeTree, treeMembers, navigate, canAccess, canWrite } = useGenealogy();
   const treeId = activeTree?.maCayGiaPha;
 
   const [keyword, setKeyword] = useState('');
@@ -515,7 +515,7 @@ export const MemberSearchPage: React.FC = () => {
                               <GitCompareArrows className="h-3.5 w-3.5" />
                             </IconButton>
                           )}
-                          {isAdmin && canAccess('thanh-tich') && (
+                          {canWrite('thanh-tich') && (
                             <IconButton
                               type="button"
                               variant="neutral"

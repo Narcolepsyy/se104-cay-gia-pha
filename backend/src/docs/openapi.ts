@@ -104,7 +104,7 @@ export const openApiSpec = {
     '/bootstrap': {
       get: {
         tags: ['Integration'],
-        summary: 'Tải toàn bộ dữ liệu 23 bảng đã ẩn matKhauHash để khởi tạo trạng thái Frontend',
+        summary: 'Tải dữ liệu khởi tạo cho Frontend, lọc theo quyền và cây của tài khoản',
         security: [{ bearerAuth: [] }],
         responses: {
           '200': { description: 'Snapshot CSDL 23 bảng dạng GenealogyDatabase' },
@@ -120,6 +120,65 @@ export const openApiSpec = {
         responses: {
           '200': { description: 'Dữ liệu sao lưu gồm exportedAt, schemaVersion, database' },
           '401': { description: 'Chưa xác thực' },
+          '403': { description: 'Không đủ quyền' },
+        },
+      },
+    },
+    '/backup/restore': {
+      post: {
+        tags: ['Integration'],
+        summary: 'Khôi phục dữ liệu từ file sao lưu (RBAC: tai-khoan)',
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object' } } } },
+        responses: {
+          '200': { description: 'Đã khôi phục' },
+          '400': { description: 'File sao lưu không hợp lệ, dữ liệu giữ nguyên' },
+          '403': { description: 'Không đủ quyền' },
+        },
+      },
+    },
+    '/backups': {
+      get: {
+        tags: ['Integration'],
+        summary: 'Danh sách bản sao lưu trên máy chủ (RBAC: tai-khoan)',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Danh sách bản sao lưu' },
+          '403': { description: 'Không đủ quyền' },
+        },
+      },
+      post: {
+        tags: ['Integration'],
+        summary: 'Tạo bản sao lưu trên máy chủ (RBAC: tai-khoan)',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '201': { description: 'Đã tạo bản sao lưu' },
+          '403': { description: 'Không đủ quyền' },
+        },
+      },
+    },
+    '/backups/{fileName}': {
+      get: {
+        tags: ['Integration'],
+        summary: 'Tải một bản sao lưu, không kèm mật khẩu (RBAC: tai-khoan)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'fileName', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Nội dung bản sao lưu' },
+          '404': { description: 'Không tìm thấy bản sao lưu' },
+          '403': { description: 'Không đủ quyền' },
+        },
+      },
+    },
+    '/backups/{fileName}/restore': {
+      post: {
+        tags: ['Integration'],
+        summary: 'Khôi phục từ bản sao lưu trên máy chủ (RBAC: tai-khoan)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'fileName', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Đã khôi phục' },
+          '404': { description: 'Không tìm thấy bản sao lưu' },
           '403': { description: 'Không đủ quyền' },
         },
       },

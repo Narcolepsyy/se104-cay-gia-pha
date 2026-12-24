@@ -47,3 +47,19 @@ export async function listManagedTreeIds(auth: AuthContext): Promise<Set<string>
       .map((tree) => tree.maCayGiaPha)
   );
 }
+
+/** BM10: quyền của người đang đăng nhập trên từng cây. */
+export type TreeRole = 'Chủ sở hữu' | 'Quản trị hệ thống' | 'Được biên tập' | 'Chỉ xem';
+
+export function describeTreeAccess(
+  auth: AuthContext,
+  managedTreeIds: Set<string>,
+  tree: { maCayGiaPha: string; nguoiTao: string }
+): { quyen: TreeRole; thuocQuanLy: boolean; laChuSoHuu: boolean } {
+  const editor = auth.maNhomQuyen !== 'NQ_MEMBER' && auth.maNhomQuyen !== 'NQ_GUEST';
+  const managed = managedTreeIds.has(tree.maCayGiaPha);
+  let quyen: TreeRole = managed && editor ? 'Được biên tập' : 'Chỉ xem';
+  if (auth.tenDangNhap === ROOT_ADMIN) quyen = 'Quản trị hệ thống';
+  if (tree.nguoiTao === auth.tenDangNhap) quyen = 'Chủ sở hữu';
+  return { quyen, thuocQuanLy: managed, laChuSoHuu: editor && isTreeOwner(auth, tree) };
+}

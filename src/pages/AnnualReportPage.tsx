@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BarChart3, Download, Printer } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
-import { downloadCsv, getYearFromIso } from '../utils/format';
+import { downloadCsv } from '../utils/format';
 import {
   FeedbackBanner,
   HeritageCard,
@@ -13,7 +13,7 @@ import { BrassCorner } from '../components/ui/HeritageArt';
 import { fetchAchievementsReport, fetchDemographicsReport, type AchievementReportRow, type DemographicsRow } from '../services/reportApi';
 
 export const AnnualReportPage: React.FC = () => {
-  const { db, activeTree, treeMembers, treeDeaths, treeAchievements } = useGenealogy();
+  const { activeTree } = useGenealogy();
   const currentYear = new Date().getFullYear();
 
   const [fromYear, setFromYear] = useState(2020);
@@ -59,18 +59,8 @@ export const AnnualReportPage: React.FC = () => {
   };
 
   const bm51Rows = useMemo(() => {
-    if (serverDemographics) return serverDemographics.map(r => ({ nam: r.nam, sinh: r.soLuongSinh, ketHon: r.soLuongKetHon, mat: r.soLuongMat }));
-    const rows: Array<{ nam: number; sinh: number; ketHon: number; mat: number }> = [];
-    for (let y = appliedRange.from; y <= appliedRange.to; y++) {
-      const sinh = treeMembers.filter((m) => getYearFromIso(m.ngayGioSinh) === y).length;
-      const ketHon = treeMembers.filter(
-        (m) => m.maLoaiQuanHe === 'LQH02' && getYearFromIso(m.ngayPhatSinh) === y
-      ).length;
-      const mat = treeDeaths.filter((k) => getYearFromIso(k.ngayGioMat) === y).length;
-      rows.push({ nam: y, sinh, ketHon, mat });
-    }
-    return rows;
-  }, [appliedRange, treeMembers, treeDeaths, serverDemographics]);
+    return (serverDemographics ?? []).map(r => ({ nam: r.nam, sinh: r.soLuongSinh, ketHon: r.soLuongKetHon, mat: r.soLuongMat }));
+  }, [serverDemographics]);
 
   const bm51Totals = useMemo(
     () =>
@@ -91,31 +81,14 @@ export const AnnualReportPage: React.FC = () => {
   );
 
   const bm52Rows = useMemo(() => {
-    if (serverAchievements) {
-      const counts = new Map<string, { ma: string; ten: string; soLuong: number }>();
-      for (const row of serverAchievements) {
-        const current = counts.get(row.maLoaiThanhTich) ?? { ma: row.maLoaiThanhTich, ten: row.tenLoaiThanhTich, soLuong: 0 };
-        current.soLuong += row.soLuong;
-        counts.set(row.maLoaiThanhTich, current);
-      }
-      return [...counts.values()].filter(r => r.soLuong > 0).sort((a, b) => b.soLuong - a.soLuong);
+    const counts = new Map<string, { ma: string; ten: string; soLuong: number }>();
+    for (const row of serverAchievements ?? []) {
+      const current = counts.get(row.maLoaiThanhTich) ?? { ma: row.maLoaiThanhTich, ten: row.tenLoaiThanhTich, soLuong: 0 };
+      current.soLuong += row.soLuong;
+      counts.set(row.maLoaiThanhTich, current);
     }
-    const counts = new Map<string, number>();
-    for (const a of treeAchievements) {
-      const y = getYearFromIso(a.ngayPhatSinh);
-      if (y >= appliedRange.from && y <= appliedRange.to) {
-        counts.set(a.maLoaiThanhTich, (counts.get(a.maLoaiThanhTich) ?? 0) + 1);
-      }
-    }
-    return db.loaiThanhTich
-      .map((ltt) => ({
-        ma: ltt.maLoaiThanhTich,
-        ten: ltt.tenLoaiThanhTich,
-        soLuong: counts.get(ltt.maLoaiThanhTich) ?? 0,
-      }))
-      .filter((r) => r.soLuong > 0)
-      .sort((a, b) => b.soLuong - a.soLuong);
-  }, [appliedRange, treeAchievements, db.loaiThanhTich, serverAchievements]);
+    return [...counts.values()].filter((r) => r.soLuong > 0).sort((a, b) => b.soLuong - a.soLuong);
+  }, [serverAchievements]);
 
   const totalAchievements = bm52Rows.reduce((acc, r) => acc + r.soLuong, 0);
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -12,6 +13,7 @@ import { formatDateVN, formatVND, todayIso } from '../utils/format';
 import {
   FeedbackBanner,
   HeritageCard,
+  IconButton,
   InlineDeleteConfirm,
   PageHeader,
   PrimaryButton,
@@ -30,14 +32,16 @@ export const ClanFundPage: React.FC = () => {
     treeMembers,
     treeReceipts,
     treeExpenses,
+    treeAchievements,
     fundSummary,
     dinhMucPhungVieng,
     prefill,
     clearPrefill,
-    isAdmin,
+    canWrite,
     replaceTreeFundLocal,
   } = useGenealogy();
 
+  const editable = canWrite('quy-dong-ho');
   const [voucherType, setVoucherType] = useState<'thu' | 'chi'>('thu');
   const [ledgerFilter, setLedgerFilter] = useState<'all' | 'thu' | 'chi'>('all');
 
@@ -94,6 +98,7 @@ export const ClanFundPage: React.FC = () => {
       if (prefill.fundReasonCode) setMaLoaiThuChi(prefill.fundReasonCode);
       if (prefill.fundAmount) setSoTien(String(prefill.fundAmount));
       if (prefill.fundNote) setGhiChu(prefill.fundNote);
+      if (prefill.fundAwardType) setSelectedAwardType(prefill.fundAwardType);
       clearPrefill();
     }
   }, [prefill, clearPrefill]);
@@ -135,12 +140,29 @@ export const ClanFundPage: React.FC = () => {
   }, [currentUser, db.thanhVien, treeMembers]);
 
   const numericAmount = Number(soTien) || 0;
+  const isReward =
+    voucherType === 'chi' &&
+    (maLoaiThuChi === 'LTC04' ||
+      Boolean(
+        chiReasons
+          .find((l) => l.maLoaiThuChi === maLoaiThuChi)
+          ?.tenLoaiThuChi.toLowerCase()
+          .includes('khen thưởng')
+      ));
+  /** QĐ8: chỉ thưởng theo thành tích đã ghi nhận của chính người nhận. */
+  const awardOptions = useMemo(() => {
+    const earned = new Set(
+      treeAchievements.filter((a) => a.maThanhVien === maThanhVienGD).map((a) => a.maLoaiThanhTich)
+    );
+    return db.loaiThanhTich.filter((t) => earned.has(t.maLoaiThanhTich));
+  }, [treeAchievements, maThanhVienGD, db.loaiThanhTich]);
+  const awardType = awardOptions.find((t) => t.maLoaiThanhTich === selectedAwardType);
   const wouldOverdraft = voucherType === 'chi' && numericAmount > fundSummary.balance;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeTree) return;
-    const payload = { memberId: maThanhVienGD, reasonId: maLoaiThuChi, date: ngayGD, amount: numericAmount, note: ghiChu };
+    const payload = { memberId: maThanhVienGD, reasonId: maLoaiThuChi, date: ngayGD, amount: numericAmount, note: ghiChu, achievementTypeId: isReward ? awardType?.maLoaiThanhTich : undefined };
     if (voucherType === 'thu') {
       const res = await createFundReceipt(activeTree.maCayGiaPha, payload);
       setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
@@ -185,8 +207,52 @@ export const ClanFundPage: React.FC = () => {
       .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
   }, [treeReceipts, treeExpenses, ledgerFilter]);
 
+  type LedgerRow = (typeof ledgerRows)[number];
+  const [voucher, setVoucher] = useState<LedgerRow | null>(null);
+  const printVoucher = (row: LedgerRow) => {
+    flushSync(() => setVoucher(row));
+    window.print();
+    setVoucher(null);
+  };
+  const nameOf = (id: string) => db.thanhVien.find((m) => m.maThanhVien === id)?.hoTen ?? id;
+
   return (
     <div>
+      {voucher && (
+        <section className="print-sheet hidden print:block">
+          <h1 className="print-title">
+            {voucher.type === 'thu' ? 'PHIẾU THU QUỸ DÒNG HỌ' : 'PHIẾU CHI QUỸ DÒNG HỌ'}
+          </h1>
+          <p className="print-subtitle">{activeTree?.tenCayGiaPha}</p>
+          <p className="print-criteria">Số phiếu: {voucher.id}</p>
+          <table className="print-table">
+            <tbody>
+              <tr>
+                <td>
+                  {voucher.type === 'thu' ? 'Người đóng góp' : 'Người nhận'}: {nameOf(voucher.memberId)}
+                </td>
+                <td>
+                  {voucher.type === 'thu' ? 'Ngày thu' : 'Ngày chi'}: {formatDateVN(voucher.date)}
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  {voucher.type === 'thu' ? 'Nội dung thu' : 'Lý do chi'}:{' '}
+                  {db.loaiThuChi.find((l) => l.maLoaiThuChi === voucher.reasonId)?.tenLoaiThuChi}
+                </td>
+                <td>
+                  {voucher.type === 'thu' ? 'Số tiền thu' : 'Số tiền chi'}: {formatVND(voucher.amount)}
+                </td>
+              </tr>
+              <tr>
+                <td>Thủ quỹ: {nameOf(voucher.thuQuyId)}</td>
+                <td>Ghi chú: {voucher.note}</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      )}
+      <div className={voucher ? 'print:hidden' : undefined}>
       <PageHeader
         badge="Tài chính dòng họ"
         title="Quản Lý Thu Chi Quỹ Dòng Họ"
@@ -255,7 +321,7 @@ export const ClanFundPage: React.FC = () => {
       )}
 
       {/* Voucher Form (Admin / Thủ quỹ only) */}
-      {isAdmin && (
+      {editable && (
         <HeritageCard
           className="no-print mb-6"
           title={
@@ -351,24 +417,24 @@ export const ClanFundPage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-12 items-end">
-              {voucherType === 'chi' && (
+              {isReward && (
                 <div className="md:col-span-4">
-                  <label className="heritage-label">Gợi ý định mức khen thưởng</label>
+                  <label className="heritage-label">Thành tích được thưởng *</label>
                   <select
-                    value={selectedAwardType}
+                    required
+                    value={awardType?.maLoaiThanhTich ?? ''}
                     onChange={(e) => {
                       const code = e.target.value;
                       setSelectedAwardType(code);
                       const found = db.loaiThanhTich.find((t) => t.maLoaiThanhTich === code);
                       if (found) {
                         setSoTien(String(found.dinhMucKhenThuong));
-                        setGhiChu(`Khen thưởng: ${found.tenLoaiThanhTich}`);
                       }
                     }}
                     className="heritage-input"
                   >
-                    <option value="">— Chọn loại thành tích để điền nhanh —</option>
-                    {db.loaiThanhTich.map((t) => (
+                    <option value="">{awardOptions.length > 0 ? '— Chọn thành tích —' : 'Người nhận chưa có thành tích'}</option>
+                    {awardOptions.map((t) => (
                       <option key={t.maLoaiThanhTich} value={t.maLoaiThanhTich}>
                         {t.tenLoaiThanhTich} ({formatVND(t.dinhMucKhenThuong)})
                       </option>
@@ -377,14 +443,15 @@ export const ClanFundPage: React.FC = () => {
                 </div>
               )}
 
-              <div className={voucherType === 'chi' ? 'md:col-span-3' : 'md:col-span-4'}>
+              <div className={isReward ? 'md:col-span-3' : 'md:col-span-4'}>
                 <label className="heritage-label">
                   {voucherType === 'thu' ? 'Số tiền thu (VND) *' : 'Số tiền chi (VND) *'}
                 </label>
                 <input
                   type="number"
-                  min={1000}
-                  step={1000}
+                  min={1}
+                  max={isReward ? awardType?.dinhMucKhenThuong : 999_999_999_999}
+                  step={1}
                   required
                   value={soTien}
                   onChange={(e) => setSoTien(e.target.value)}
@@ -394,7 +461,7 @@ export const ClanFundPage: React.FC = () => {
                 />
               </div>
 
-              <div className={voucherType === 'chi' ? 'md:col-span-5' : 'md:col-span-8'}>
+              <div className={isReward ? 'md:col-span-5' : 'md:col-span-8'}>
                 <label className="heritage-label">Diễn giải / Ghi chú chứng từ</label>
                 <input
                   type="text"
@@ -469,13 +536,13 @@ export const ClanFundPage: React.FC = () => {
                 <th className="px-4 py-3">Nội dung / Lý do</th>
                 <th className="px-4 py-3 text-right">Số tiền (VND)</th>
                 <th className="px-4 py-3">Thủ quỹ</th>
-                {isAdmin && <th className="px-4 py-3">Thao tác</th>}
+                <th className="no-print px-4 py-3">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {ledgerRows.length === 0 ? (
                 <tr>
-                  <td colSpan={isAdmin ? 8 : 7} className="px-4 py-10 text-center text-sm text-[#918473]">
+                  <td colSpan={8} className="px-4 py-10 text-center text-sm text-[#918473]">
                     Chưa có giao dịch thu chi quỹ nào cho cây gia phả này.
                   </td>
                 </tr>
@@ -515,7 +582,25 @@ export const ClanFundPage: React.FC = () => {
                       <td className="px-4 py-3 text-xs text-[#A89B87]">
                         {thuQuy?.hoTen ?? 'Thủ quỹ'}
                       </td>
-                      {isAdmin && <td className="px-4 py-3"><InlineDeleteConfirm title={`Xóa ${row.id}`} onConfirm={() => handleDelete(row.type, row.id)} /></td>}
+                      <td className="no-print px-4 py-3">
+                        <div className="flex items-center gap-1.5">
+                          <IconButton
+                            type="button"
+                            variant="neutral"
+                            title={row.type === 'thu' ? 'In phiếu thu (BM8.1)' : 'In phiếu chi (BM8.2)'}
+                            aria-label={`In phiếu ${row.id}`}
+                            onClick={() => printVoucher(row)}
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                          </IconButton>
+                          {editable && (
+                            <InlineDeleteConfirm
+                              title={`Xóa ${row.id}`}
+                              onConfirm={() => handleDelete(row.type, row.id)}
+                            />
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   );
                 })
@@ -524,6 +609,7 @@ export const ClanFundPage: React.FC = () => {
           </table>
         </div>
       </HeritageCard>
+      </div>
     </div>
   );
 };

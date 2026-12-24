@@ -26,6 +26,7 @@ export const RecordDeathPage: React.FC = () => {
     upsertMemberLocal,
     navigate,
     canAccess,
+    canWrite,
   } = useGenealogy();
 
   const livingMembers = useMemo(
@@ -64,7 +65,11 @@ export const RecordDeathPage: React.FC = () => {
   const previewLunar = useMemo(() => solarIsoToLunar(ngayGioMat), [ngayGioMat]);
 
   const hostOptions = useMemo(
-    () => livingMembers.filter((m) => m.maThanhVien !== maThanhVien),
+    () => {
+      const others = livingMembers.filter((m) => m.maThanhVien !== maThanhVien);
+      // Cây không còn ai khác còn sống: vẫn ghi nhận được, người chủ trì tạm ghi là chính người mất
+      return others.length > 0 ? others : livingMembers;
+    },
     [livingMembers, maThanhVien]
   );
 
@@ -91,7 +96,7 @@ export const RecordDeathPage: React.FC = () => {
                 Xem Lịch Giỗ
               </SecondaryButton>
             )}
-            {canAccess('quy-dong-ho') && (
+            {canWrite('quy-dong-ho') && (
               <SecondaryButton
                 icon={<Wallet className="h-4 w-4" />}
                 onClick={() =>
@@ -296,7 +301,7 @@ export const RecordDeathPage: React.FC = () => {
                           <Flower2 className="h-3.5 w-3.5 text-[#E05259]" />
                           {m?.hoTen ?? k.maThanhVien}
                         </span>
-                        {canAccess('quy-dong-ho') && (<button type="button" className="mt-1 block text-xs underline" onClick={() => navigate('quy-dong-ho', { screen: 'quy-dong-ho', memberId: k.maThanhVien, fundTab: 'chi', fundReasonCode: 'LTC05', fundAmount: dinhMucPhungVieng, fundNote: 'Chi phúng viếng theo định mức dòng họ' })}>Lập phiếu phúng viếng</button>)}
+                        {canWrite('quy-dong-ho') && (<button type="button" className="mt-1 block text-xs underline" onClick={() => navigate('quy-dong-ho', { screen: 'quy-dong-ho', memberId: k.maThanhVien, fundTab: 'chi', fundReasonCode: 'LTC05', fundAmount: dinhMucPhungVieng, fundNote: 'Chi phúng viếng theo định mức dòng họ' })}>Lập phiếu phúng viếng</button>)}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <StatusBadge variant="deceased">Đời {m?.doi ?? '?'}</StatusBadge>

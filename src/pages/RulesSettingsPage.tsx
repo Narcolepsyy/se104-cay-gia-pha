@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Pencil, Plus, Save, ShieldAlert, X } from 'lucide-react';
+import { Check, Pencil, Plus, Printer, Save, ShieldAlert, X } from 'lucide-react';
 import { type CatalogKey, useGenealogy } from '../store/GenealogyContext';
 import { formatVND } from '../utils/format';
 import { deleteCatalogApi, fetchSettingsApi, saveCatalogApi, updateParamsApi } from '../services/settingsApi';
@@ -10,6 +10,7 @@ import {
   InlineDeleteConfirm,
   PageHeader,
   PrimaryButton,
+  SecondaryButton,
   StatusBadge,
 } from '../components/ui/Primitives';
 
@@ -49,6 +50,10 @@ export const RulesSettingsPage: React.FC = () => {
 
   const [nhacGioInput, setNhacGioInput] = useState(String(soNgayNhacGio));
   const [phungViengInput, setPhungViengInput] = useState(String(dinhMucPhungVieng));
+
+  const [maxTreesInput, setMaxTreesInput] = useState(
+    String(db.thamSo.find((t) => t.tenThamSo === 'SoCayGiaPhaToiDa')?.giaTri ?? 20)
+  );
 
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
@@ -164,7 +169,7 @@ export const RulesSettingsPage: React.FC = () => {
 
   const handleSaveThamSo = async (e: React.FormEvent) => {
     e.preventDefault();
-    const r2 = await updateParamsApi(Number(nhacGioInput), Number(phungViengInput));
+    const r2 = await updateParamsApi(Number(nhacGioInput), Number(phungViengInput), Number(maxTreesInput));
     if (r2.ok) await refreshSettings();
     setFeedback({
       type: r2.ok ? 'success' : 'error',
@@ -211,10 +216,39 @@ export const RulesSettingsPage: React.FC = () => {
 
   return (
     <div>
+      <section className="print-sheet hidden print:block">
+        <h1 className="print-title">DANH MỤC {activeMeta.label.toUpperCase()}</h1>
+        <table className="print-table">
+          <thead>
+            <tr>
+              <th style={{ width: '10%' }}>STT</th>
+              <th style={{ width: '20%' }}>Mã</th>
+              <th>Giá trị</th>
+              {hasExtraCol && <th>Quy định</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => (
+              <tr key={row.id}>
+                <td style={{ textAlign: 'center' }}>{index + 1}</td>
+                <td>{row.id}</td>
+                <td>{row.name}</td>
+                {hasExtraCol && <td>{row.extra}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <div className="print:hidden">
       <PageHeader
         badge="Cấu hình hệ thống"
         title="Thiết Lập Danh Mục & Quy Định"
         subtitle="Quản lý linh hoạt các danh mục tra cứu, định mức khen thưởng – phúng viếng và thời hạn nhắc giỗ toàn hệ thống."
+        actions={
+          <SecondaryButton icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>
+            In danh mục
+          </SecondaryButton>
+        }
       />
 
       {feedback && (
@@ -494,7 +528,7 @@ export const RulesSettingsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="heritage-label">Định mức chi phúng viếng mặc định (VND)</label>
+                <label className="heritage-label">Định mức chi phúng viếng tối đa (VND)</label>
                 <input
                   type="number"
                   min={0}
@@ -505,12 +539,28 @@ export const RulesSettingsPage: React.FC = () => {
                   className="heritage-input"
                 />
                 <p className="mt-1 text-xs text-[#9E907C]">
-                  Mức gợi ý hiện hành:{' '}
+                  Phiếu chi phúng viếng không được vượt mức này:{' '}
                   <strong className="text-[#FAF4E6]">
                     {formatVND(Number(phungViengInput) || 0)}
                   </strong>
                   .
                 </p>
+              </div>
+
+              <div>
+                <label className="heritage-label" htmlFor="max-trees">
+                  Số cây gia phả tối đa mỗi tài khoản
+                </label>
+                <input
+                  id="max-trees"
+                  type="number"
+                  min={1}
+                  max={1000}
+                  required
+                  value={maxTreesInput}
+                  onChange={(e) => setMaxTreesInput(e.target.value)}
+                  className="heritage-input"
+                />
               </div>
 
               <PrimaryButton type="submit" className="w-full" icon={<Save className="h-4 w-4" />}>
@@ -551,6 +601,7 @@ export const RulesSettingsPage: React.FC = () => {
             </div>
           </HeritageCard>
         </div>
+      </div>
       </div>
     </div>
   );

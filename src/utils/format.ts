@@ -33,18 +33,6 @@ export function nowDateTimeLocal(): string {
   return `${todayIso()}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-export function nextCode(prefix: string, existingIds: string[], pad = 3): string {
-  let maxNum = 0;
-  for (const id of existingIds) {
-    const match = id.match(/\d+$/);
-    if (match) {
-      const n = Number(match[0]);
-      if (n > maxNum) maxNum = n;
-    }
-  }
-  return `${prefix}${String(maxNum + 1).padStart(pad, '0')}`;
-}
-
 export function downloadCsv(filename: string, headers: string[], rows: (string | number)[][]): void {
   const escape = (v: string | number) => {
     const s = String(v ?? '');
@@ -55,7 +43,15 @@ export function downloadCsv(filename: string, headers: string[], rows: (string |
   };
   const csvContent =
     '\uFEFF' + [headers.map(escape).join(','), ...rows.map((r) => r.map(escape).join(','))].join('\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  downloadBlob(filename, new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }));
+}
+
+export function downloadJson(filename: string, data: unknown): void {
+  const content = JSON.stringify(data, null, 2);
+  downloadBlob(filename, new Blob([content], { type: 'application/json;charset=utf-8' }));
+}
+
+function downloadBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

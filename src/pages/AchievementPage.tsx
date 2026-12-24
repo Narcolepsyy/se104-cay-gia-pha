@@ -24,6 +24,7 @@ export const AchievementPage: React.FC = () => {
     activeTreeId, replaceTreeAchievementsLocal,
     navigate,
     canAccess,
+    canWrite,
   } = useGenealogy();
 
   const [maThanhVien, setMaThanhVien] = useState(treeMembers[0]?.maThanhVien ?? '');
@@ -132,6 +133,7 @@ export const AchievementPage: React.FC = () => {
               </label>
               <input
                 type="date"
+                max={todayIso()}
                 required
                 value={ngayPhatSinh}
                 onChange={(e) => setNgayPhatSinh(e.target.value)}
@@ -228,7 +230,7 @@ export const AchievementPage: React.FC = () => {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">
-                          {canAccess('quy-dong-ho') && (
+                          {canWrite('quy-dong-ho') && (
                             <button
                               type="button"
                               title="Chuyển sang lập phiếu chi thưởng khuyến học"
@@ -239,7 +241,8 @@ export const AchievementPage: React.FC = () => {
                                   fundTab: 'chi',
                                   fundReasonCode: 'LTC04',
                                   fundAmount: ltt?.dinhMucKhenThuong ?? 0,
-                                  fundNote: `Khen thưởng: ${ltt?.tenLoaiThanhTich ?? ''} (${item.noiDungThanhTich || item.maGhiNhan})`,
+                                  fundNote: item.noiDungThanhTich,
+                                  fundAwardType: item.maLoaiThanhTich,
                                 })
                               }
                               className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#52AC9C]/55 bg-[#142A26] px-2.5 text-xs font-semibold text-[#7BD4C2] hover:bg-[#245C52] hover:text-white transition"

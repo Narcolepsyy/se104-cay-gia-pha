@@ -1,7 +1,7 @@
 import { prisma } from '../db/prisma.js';
 import type { AuthContext } from '../middleware/auth.middleware.js';
 import { disbursementToJson, receiptToJson } from '../utils/money.js';
-import { listManagedTreeIds } from './access.service.js';
+import { describeTreeAccess, listManagedTreeIds } from './access.service.js';
 import { BACKUP_SCHEMA_VERSION } from './backup.service.js';
 
 export async function getDatabaseSnapshot() {
@@ -121,6 +121,10 @@ export async function getSnapshotFor(auth: AuthContext) {
 
   return {
     ...snapshot,
+    cayGiaPha: snapshot.cayGiaPha.map((tree) => ({
+      ...tree,
+      ...describeTreeAccess(auth, managed, tree),
+    })),
     phieuThuQuy: fund ? snapshot.phieuThuQuy.filter((row) => managed.has(row.maCayGiaPha)) : [],
     phieuChiQuy: fund ? snapshot.phieuChiQuy.filter((row) => managed.has(row.maCayGiaPha)) : [],
     suKien: events ? snapshot.suKien : [],

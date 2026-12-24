@@ -1,13 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  DatabaseBackup,
-  Download,
   Lock,
   Pencil,
-  RotateCcw,
-  ShieldCheck,
   Unlock,
-  Upload,
   UserCheck,
   UserPlus,
 } from 'lucide-react';
@@ -24,7 +19,7 @@ import {
   type ApiAccount,
   type RoleWithPermissions,
 } from '../services/authApi';
-import { exportBackupApi } from '../services/bootstrapApi';
+import { BackupPanel } from '../components/BackupPanel';
 import {
   FeedbackBanner,
   HeritageCard,
@@ -36,19 +31,10 @@ import {
   StatusBadge,
 } from '../components/ui/Primitives';
 
-export const AccountsRbacPage: React.FC = () => {
-  const {
-    db,
-    theme,
-    refreshDatabase,
-    syncRolePermissions,
-    exportBackupJson,
-    importBackupJson,
-    resetDemoData,
-  } = useGenealogy();
-  const isLight = theme === 'light';
+const GUEST_BLOCKED = new Set<ScreenId>(['tiep-nhan', 'thanh-tich', 'ket-thuc', 'quy-dinh', 'tai-khoan']);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
+export const AccountsRbacPage: React.FC = () => {
+  const { db, refreshDatabase, syncRolePermissions } = useGenealogy();
 
   const [accounts, setAccounts] = useState<ApiAccount[]>([]);
   const [roles, setRoles] = useState<RoleWithPermissions[]>([]);
@@ -217,37 +203,6 @@ export const AccountsRbacPage: React.FC = () => {
     }
   };
 
-  const handleDownloadBackup = async () => {
-    const res = await exportBackupApi();
-    const json =
-      res.ok && res.data ? JSON.stringify(res.data, null, 2) : exportBackupJson();
-    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `SaoLuu_GiaPhaViet_${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setFeedback({
-      type: 'success',
-      message: res.ok
-        ? 'Đã xuất tệp sao lưu toàn vẹn 23 bảng từ CSDL về thiết bị.'
-        : 'Không tải được bản sao lưu từ máy chủ; đã xuất bản sao lưu tạm trên trình duyệt.',
-    });
-  };
-
-  const handleUploadRestore = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const res = importBackupJson(String(reader.result ?? ''));
-      setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  };
-
   const roleOptions = roles.length > 0 ? roles : db.nhomNguoiDung;
 
   return (
@@ -257,27 +212,9 @@ export const AccountsRbacPage: React.FC = () => {
         title="Quản Lý Tài Khoản, Phân Quyền & Sao Lưu"
         subtitle="Quản trị tài khoản thành viên, thiết lập quyền truy cập theo từng nhóm người dùng và sao lưu – phục hồi dữ liệu."
         actions={
-          <>
-            <SecondaryButton icon={<Download className="h-4 w-4" />} onClick={handleDownloadBackup}>
-              Sao lưu dữ liệu
-            </SecondaryButton>
-            <SecondaryButton
-              icon={<Upload className="h-4 w-4" />}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              Phục hồi sao lưu
-            </SecondaryButton>
-            <PrimaryButton icon={<UserPlus className="h-4 w-4" />} onClick={openCreateModal}>
-              Tạo tài khoản
-            </PrimaryButton>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json"
-              onChange={handleUploadRestore}
-              className="hidden"
-            />
-          </>
+          <PrimaryButton icon={<UserPlus className="h-4 w-4" />} onClick={openCreateModal}>
+            Tạo tài khoản
+          </PrimaryButton>
         }
       />
 
@@ -462,7 +399,16 @@ export const AccountsRbacPage: React.FC = () => {
                             <input
                               type="checkbox"
                               checked={checked}
-                              disabled={updatingPermKey === permKey}
+                              disabled={
+                                updatingPermKey === permKey ||
+                                (role.maNhomQuyen === 'NQ_GUEST' && !checked && GUEST_BLOCKED.has(cn.maChucNang))
+                              }
+                              title={
+                                role.maNhomQuyen === 'NQ_GUEST' && GUEST_BLOCKED.has(cn.maChucNang)
+                                  ? 'Nhóm Khách chỉ được xem'
+                                  : undefined
+                              }
+                              aria-label={`${cn.tenChucNang}: ${role.tenNhomQuyen}`}
                               onChange={() => void handleTogglePermission(role, cn.maChucNang)}
                               className="h-4 w-4 cursor-pointer accent-[#B3232A] disabled:cursor-wait disabled:opacity-50"
                             />
@@ -477,54 +423,7 @@ export const AccountsRbacPage: React.FC = () => {
           </div>
         </HeritageCard>
 
-        <HeritageCard className="xl:col-span-4" title="An Toàn & Sao Lưu Dữ Liệu">
-          <div className="space-y-4 text-xs leading-relaxed">
-            <div
-              className={`rounded-[2px] border border-l-2 p-4 ${
-                isLight
-                  ? 'border-[#A7CCC2] border-l-[#245C52] bg-[#EAF4F1] text-[#1D4E45]'
-                  : 'border-[#52AC9C]/35 border-l-[#52AC9C] bg-[#122622]/85 text-[#C5E3DC]'
-              }`}
-            >
-              <div
-                className={`flex items-center gap-2 font-bold ${
-                  isLight ? 'text-[#16423A]' : 'text-[#8FE0CF]'
-                }`}
-              >
-                <ShieldCheck className="h-4 w-4" /> Lưu trữ toàn vẹn &amp; dự phòng định kỳ
-              </div>
-              <p className="mt-1.5">
-                Toàn bộ dữ liệu gia phả được lưu tự động và có thể xuất ra tệp sao lưu JSON bất kỳ
-                lúc nào để cất giữ dự phòng hoặc phục hồi nhanh chóng.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <PrimaryButton
-                type="button"
-                onClick={handleDownloadBackup}
-                className="w-full"
-                icon={<DatabaseBackup className="h-4 w-4" />}
-              >
-                Tải bản sao lưu ngay
-              </PrimaryButton>
-              <SecondaryButton
-                type="button"
-                onClick={() => {
-                  resetDemoData();
-                  setFeedback({
-                    type: 'success',
-                    message: 'Đã khôi phục bộ dữ liệu mẫu ban đầu (Nguyễn Tộc & Trần Tộc).',
-                  });
-                }}
-                className="w-full"
-                icon={<RotateCcw className="h-4 w-4 text-[#9B1F24]" />}
-              >
-                Khôi phục dữ liệu mẫu ban đầu
-              </SecondaryButton>
-            </div>
-          </div>
-        </HeritageCard>
+        <BackupPanel onRestored={() => void loadData()} />
       </div>
 
       {/* Create / Edit Account Modal Dialog */}
@@ -580,13 +479,16 @@ export const AccountsRbacPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="heritage-label">Thành viên phả hệ liên kết</label>
+            <label className="heritage-label">
+              Thành viên phả hệ liên kết{maNhomQuyen === 'NQ_MEMBER' ? ' *' : ''}
+            </label>
             <select
+              required={maNhomQuyen === 'NQ_MEMBER'}
               value={maThanhVien}
               onChange={(e) => setMaThanhVien(e.target.value)}
               className="heritage-input"
             >
-              <option value="">— Không liên kết (Quản trị kỹ thuật / Khách) —</option>
+              <option value="">— Không liên kết —</option>
               {db.thanhVien.map((m) => (
                 <option key={m.maThanhVien} value={m.maThanhVien}>
                   {m.maThanhVien} – {m.hoTen} (Đời {m.doi}, {m.maCayGiaPha})

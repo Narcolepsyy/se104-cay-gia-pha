@@ -4,13 +4,10 @@ import type { TreeBody } from '../schemas/tree.schema.js';
 import { getVietnamTodayIso } from '../utils/codeGen.js';
 import { AppError } from '../utils/errors.js';
 import { disbursementToJson, receiptToJson, toMoney } from '../utils/money.js';
-import { isTreeOwner, listManagedTreeIds, ROOT_ADMIN } from './access.service.js';
+import { describeTreeAccess, listManagedTreeIds } from './access.service.js';
 
 export const MAX_TREES_PARAM = 'SoCayGiaPhaToiDa';
 export const DEFAULT_MAX_TREES = 20;
-
-/** BM10: quyền của người đang đăng nhập trên từng cây. */
-export type TreeRole = 'Chủ sở hữu' | 'Quản trị hệ thống' | 'Được biên tập' | 'Chỉ xem';
 
 export async function listTrees(auth: AuthContext) {
   const [trees, maxDoi, managed] = await Promise.all([
@@ -22,18 +19,11 @@ export async function listTrees(auth: AuthContext) {
     listManagedTreeIds(auth),
   ]);
   const doiMap = new Map(maxDoi.map((g) => [g.maCayGiaPha, g._max.doi ?? 0]));
-  const readOnly = auth.maNhomQuyen === 'NQ_MEMBER' || auth.maNhomQuyen === 'NQ_GUEST';
-  const roleOf = (tree: { maCayGiaPha: string; nguoiTao: string }): TreeRole => {
-    if (tree.nguoiTao === auth.tenDangNhap) return 'Chủ sở hữu';
-    if (auth.tenDangNhap === ROOT_ADMIN) return 'Quản trị hệ thống';
-    return managed.has(tree.maCayGiaPha) && !readOnly ? 'Được biên tập' : 'Chỉ xem';
-  };
   return trees.map(({ _count, ...tree }) => ({
     ...tree,
     soThanhVien: _count.thanhVien,
     soDoi: doiMap.get(tree.maCayGiaPha) ?? 0,
-    quyen: roleOf(tree),
-    duocQuanLy: isTreeOwner(auth, tree) && !readOnly,
+    ...describeTreeAccess(auth, managed, tree),
   }));
 }
 
