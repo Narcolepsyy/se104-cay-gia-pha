@@ -14,12 +14,42 @@ import { ClanFundPage } from './pages/ClanFundPage';
 import { KinshipLookupPage } from './pages/KinshipLookupPage';
 import { MultiTreePage } from './pages/MultiTreePage';
 import { AccountsRbacPage } from './pages/AccountsRbacPage';
-import { FeedbackBanner, HeritageSeal, PrimaryButton, SecondaryButton } from './components/ui/Primitives';
-import type { ScreenId } from './types/models';
+import { HeritageCard, PageHeader } from './components/ui/Primitives';
+import { CloseButton, RetryButton, SecondaryButton } from './components/ui/actions';
+import { UnsavedDialog } from './components/ui/Dialog';
+import { HeritageSeal } from './components/ui/HeritageArt';
 import { ToastContainer } from './components/ui/ToastContainer';
+import type { ScreenId } from './types/models';
 
 /** Nhập hồ sơ và sổ quỹ chỉ dành cho người quản lý cây. */
 const TREE_WRITE_SCREENS: ScreenId[] = ['tiep-nhan', 'thanh-tich', 'ket-thuc', 'quy-dong-ho'];
+
+/** Thay cho màn hình mà tài khoản hoặc cây đang chọn không dùng được. */
+const NoAccessScreen: React.FC<{ message: string }> = ({ message }) => {
+  const { db, activeScreen, navigate, canAccess } = useGenealogy();
+  const title = db.chucNang.find((c) => c.maChucNang === activeScreen)?.tenChucNang;
+  const home = db.chucNang.find(
+    (c) => canAccess(c.maChucNang) && !TREE_WRITE_SCREENS.includes(c.maChucNang)
+  );
+  return (
+    <>
+      <PageHeader title={title ?? 'Không mở được màn hình'} />
+      <HeritageCard title="Bạn chưa dùng được chức năng này">
+        <p role="alert" className="text-sm leading-relaxed text-normal">
+          {message}
+        </p>
+        {home && (
+          <div className="mt-5 flex justify-end border-t border-line pt-4">
+            <CloseButton
+              title={`Đóng và về ${home.tenChucNang}`}
+              onClick={() => navigate(home.maChucNang)}
+            />
+          </div>
+        )}
+      </HeritageCard>
+    </>
+  );
+};
 
 const AppWorkspace: React.FC = () => {
   const {
@@ -28,13 +58,11 @@ const AppWorkspace: React.FC = () => {
     activeScreen,
     activeTree,
     canAccess,
-    theme,
     dbLoaded,
     dbError,
     refreshDatabase,
     logout,
   } = useGenealogy();
-  const isLight = theme === 'light';
 
   if (!currentUser && !authLoading) {
     return <LoginPage />;
@@ -43,30 +71,18 @@ const AppWorkspace: React.FC = () => {
   if (!currentUser || !dbLoaded) {
     const failed = Boolean(currentUser && dbError);
     return (
-      <div
-        className={`flex min-h-screen flex-col items-center justify-center gap-4 px-4 ${
-          isLight ? 'bg-[#F4EEE1] text-[#1B1714]' : 'bg-[#121415] text-[#F5EFE2]'
-        }`}
-      >
-        <HeritageSeal labelTop="GIA" labelBottom="PHẢ" size="md" solid />
-        <div className="font-heritage text-base font-bold tracking-wide">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-page px-4 text-center text-strong">
+        <HeritageSeal />
+        <div className="text-base font-bold">
           {failed ? 'Chưa tải được dữ liệu gia phả' : 'Đang tải dữ liệu gia phả...'}
         </div>
-        <div
-          className={`text-2xs uppercase tracking-[0.14em] ${
-            isLight ? 'text-[#6A5E50]' : 'text-[#A89B87]'
-          }`}
-        >
+        <div role={failed ? 'alert' : 'status'} className="text-sm text-muted">
           {failed ? dbError : 'Vui lòng chờ trong giây lát'}
         </div>
         {failed && (
           <div className="flex gap-2">
-            <PrimaryButton type="button" onClick={() => void refreshDatabase()}>
-              Thử lại
-            </PrimaryButton>
-            <SecondaryButton type="button" onClick={logout}>
-              Đăng xuất
-            </SecondaryButton>
+            <SecondaryButton onClick={logout}>Đăng xuất</SecondaryButton>
+            <RetryButton onClick={() => void refreshDatabase()} />
           </div>
         )}
       </div>
@@ -76,17 +92,13 @@ const AppWorkspace: React.FC = () => {
   const renderScreen = () => {
     if (!canAccess(activeScreen)) {
       return (
-        <FeedbackBanner
-          type="error"
-          message="Tài khoản của bạn không có quyền mở màn hình này. Hãy chọn chức năng khác ở mục lục hoặc đăng nhập bằng tài khoản quản lý."
-        />
+        <NoAccessScreen message="Tài khoản của bạn không có quyền mở màn hình này. Hãy chọn chức năng khác ở mục lục hoặc đăng nhập bằng tài khoản quản lý." />
       );
     }
 
     if (TREE_WRITE_SCREENS.includes(activeScreen) && activeTree && !activeTree.thuocQuanLy) {
       return (
-        <FeedbackBanner
-          type="error"
+        <NoAccessScreen
           message={`Bạn chỉ được xem phả đồ của "${activeTree.tenCayGiaPha}". Hãy chọn cây do bạn quản lý để dùng chức năng này.`}
         />
       );
@@ -128,6 +140,7 @@ const AppWorkspace: React.FC = () => {
 export const App: React.FC = () => (
   <GenealogyProvider>
     <AppWorkspace />
+    <UnsavedDialog />
     <ToastContainer />
   </GenealogyProvider>
 );

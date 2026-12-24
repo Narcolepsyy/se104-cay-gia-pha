@@ -35,14 +35,17 @@ import {
   setAuthToken,
 } from '../services/apiClient';
 import { fetchBootstrapApi } from '../services/bootstrapApi';
-import { rememberScroll, restoreScroll, scrollToTop } from '../utils/historyState';
+import { readEntryState, rememberScroll, restoreScroll, scrollToTop } from '../utils/historyState';
 import { pathOfScreen, screenOfPath } from '../utils/screens';
+import { guardUnsaved, hasUnsaved } from '../utils/unsaved';
 
 const LEGACY_DB_KEY = 'giaphaviet_db_v2';
 const THEME_STORAGE_KEY = 'giaphaviet_theme_v2';
 const LARGE_TEXT_STORAGE_KEY = 'giaphaviet_large_text';
 const SOUND_STORAGE_KEY = 'giaphaviet_sound_v1';
 const ACTIVE_TREE_KEY = 'giaphaviet_active_tree_v1';
+/** Thứ tự của mục trong lịch sử trình duyệt, để biết người dùng đang lùi hay tiến mấy bước. */
+const DEPTH_KEY = 'depth';
 
 export type ThemeMode = 'dark' | 'light';
 
@@ -236,6 +239,8 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, []);
 
+  const depthRef = useRef(readEntryState<number>(DEPTH_KEY) ?? 0);
+
   // Mỗi màn hình có địa chỉ riêng nên tải lại trang và nút Quay lại, Tiến tới đều đúng chỗ
   useEffect(() => {
     if (!screenOfPath(window.location.pathname)) {
@@ -244,7 +249,22 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     // Trình duyệt tự cuộn trước khi màn hình cũ kịp vẽ lại, nên ứng dụng tự lo vị trí cuộn
     window.history.scrollRestoration = 'manual';
     let stopRestoring: (() => void) | undefined;
+    let returning = false;
     const onPopState = () => {
+      if (returning) {
+        returning = false;
+        return;
+      }
+      const depth = readEntryState<number>(DEPTH_KEY) ?? 0;
+      const steps = depthRef.current - depth;
+      if (steps !== 0 && hasUnsaved()) {
+        // Trình duyệt đã đổi địa chỉ rồi mới báo, nên quay về mục cũ trong lúc hỏi lại
+        returning = true;
+        window.history.go(steps);
+        guardUnsaved(() => window.history.go(-steps));
+        return;
+      }
+      depthRef.current = depth;
       stopRestoring?.();
       flushSync(() => {
         setPrefill(null);
@@ -252,17 +272,23 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       });
       stopRestoring = restoreScroll();
     };
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (hasUnsaved()) event.preventDefault();
+    };
     window.addEventListener('popstate', onPopState);
+    window.addEventListener('beforeunload', onBeforeUnload);
     return () => {
       stopRestoring?.();
       window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('beforeunload', onBeforeUnload);
     };
   }, []);
 
   const openScreen = (screen: ScreenId) => {
     if (screenOfPath(window.location.pathname) !== screen) {
       rememberScroll();
-      window.history.pushState(null, '', pathOfScreen(screen));
+      depthRef.current += 1;
+      window.history.pushState({ [DEPTH_KEY]: depthRef.current }, '', pathOfScreen(screen));
     }
     setActiveScreen(screen);
     scrollToTop();
@@ -324,10 +350,11 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     try { localStorage.setItem(ACTIVE_TREE_KEY, resolvedTreeId); } catch { /* ignore */ }
   }, [resolvedTreeId]);
 
-  const selectTree = (id: string) => {
-    setActiveTreeId(id);
-    setPrefill(null);   // bỏ dữ liệu điền sẵn của cây cũ
-  };
+  const selectTree = (id: string) =>
+    guardUnsaved(() => {
+      setActiveTreeId(id);
+      setPrefill(null); // bỏ dữ liệu điền sẵn của cây cũ
+    });
 
   const refreshDatabase = useCallback(async () => {
     if (!getAuthToken()) return;
@@ -376,10 +403,11 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setPrefill(null);
   };
 
-  const logout = () => {
-    endSession(null);
-    openScreen('dashboard');
-  };
+  const logout = () =>
+    guardUnsaved(() => {
+      endSession(null);
+      openScreen('dashboard');
+    });
 
   const syncRolePermissions = (maNhomQuyen: string, permissions: ScreenId[]) => {
     setDb((prev) => ({
@@ -466,8 +494,14 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const navigate = (screen: ScreenId, nextPrefill?: QuickLinkPrefill) => {
     if (!canAccess(screen)) return;
     playWoodClick();
-    setPrefill(nextPrefill ?? null);
-    openScreen(screen);
+    if (screen === activeScreen && !nextPrefill) {
+      scrollToTop();
+      return;
+    }
+    guardUnsaved(() => {
+      setPrefill(nextPrefill ?? null);
+      openScreen(screen);
+    });
   };
 
   const clearPrefill = () => setPrefill(null);

@@ -284,4 +284,6 @@ export interface QuickLinkPrefill {
   achievementId?: string;
   /** Mở phiếu chi phúng viếng; phiếu chi khen thưởng thì chỉ cần achievementId. */
   condolence?: boolean;
+  /** Mở form sửa hồ sơ của memberId; lưu hoặc hủy xong thì quay lại màn hình trước. */
+  edit?: boolean;
 }
