@@ -266,7 +266,7 @@ export const MemberSearchPage: React.FC = () => {
         />
 
         <HeritageCard className="no-print mb-6" title="Bộ Lọc Tiêu Chí Tra Cứu">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.3fr_1fr_1fr_1fr]">
             <Field
               className="sm:col-span-2"
               label="Họ tên hoặc mã thành viên"

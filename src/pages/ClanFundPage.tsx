@@ -49,9 +49,6 @@ const LEDGER_FILTERS = [
 
 const CONDOLENCE_NOTE = 'Chi phúng viếng theo định mức dòng họ';
 
-/** Máy chủ ghi "Khen thưởng: <loại thành tích>. " trước ghi chú của phiếu thưởng; khi sửa chỉ hiện phần người dùng nhập. */
-const ownNote = (note: string) => note.replace(/^Khen thưởng: [^.]*(\. )?/, '');
-
 interface LedgerRow {
   id: string;
   type: 'thu' | 'chi';
@@ -73,6 +70,7 @@ export const ClanFundPage: React.FC = () => {
     treeReceipts,
     treeExpenses,
     treeAchievements,
+    treeDeaths,
     fundSummary,
     dinhMucPhungVieng,
     prefill,
@@ -145,11 +143,18 @@ export const ClanFundPage: React.FC = () => {
   const otherReceipts = treeReceipts.filter((r) => r.maPhieuThu !== editing?.id);
   const otherExpenses = treeExpenses.filter((e) => e.maPhieuChi !== editing?.id);
 
-  /** Điền sẵn phần định mức phúng viếng còn lại của người nhận. */
+  const deathOf = (memberId: string) => treeDeaths.find((k) => k.maThanhVien === memberId);
+
+  /** Điền sẵn phần định mức phúng viếng còn lại; người còn sống là phiếu thăm hỏi nên không ghi chú phúng viếng. */
   const suggestCondolence = (memberId: string) => {
-    const { total } = condolencePaid(memberId, otherExpenses, chiReasons);
+    const death = deathOf(memberId);
+    const { total } = condolencePaid(death, otherExpenses, chiReasons);
     const remaining = dinhMucPhungVieng - total;
     setSoTien(remaining > 0 ? String(remaining) : '');
+    setGhiChu((note) => {
+      if (death) return note || CONDOLENCE_NOTE;
+      return note === CONDOLENCE_NOTE ? '' : note;
+    });
   };
 
   const handleReasonChange = (code: string, memberId = maThanhVienGD) => {
@@ -158,7 +163,6 @@ export const ClanFundPage: React.FC = () => {
     const reason = chiReasons.find((l) => l.maLoaiThuChi === code);
     if (reason && isCondolenceReason(reason)) {
       suggestCondolence(memberId);
-      setGhiChu(CONDOLENCE_NOTE);
       return;
     }
     // Số tiền và ghi chú điền sẵn theo định mức không dùng cho lý do khác
@@ -217,7 +221,7 @@ export const ClanFundPage: React.FC = () => {
     setMaGhiNhan(row.achievementId ?? '');
     setNgayGD(row.date);
     setSoTien(String(row.amount));
-    setGhiChu(row.achievementId ? ownNote(row.note) : row.note);
+    setGhiChu(row.note);
     setErrors({});
     setFeedback(null);
     revealForm(formRef.current);
@@ -246,9 +250,11 @@ export const ClanFundPage: React.FC = () => {
   const isReward = Boolean(selectedReason && isRewardReason(selectedReason));
   const isCondolence = Boolean(selectedReason && isCondolenceReason(selectedReason));
   const quota = isReward ? quotaOf(maGhiNhan) : isCondolence ? dinhMucPhungVieng : undefined;
-  const paid = isCondolence
-    ? condolencePaid(maThanhVienGD, otherExpenses, chiReasons)
-    : { total: 0, codes: '' };
+  const death = deathOf(maThanhVienGD);
+  const paid =
+    isCondolence && death && ngayGD >= death.ngayGioMat.slice(0, 10)
+      ? condolencePaid(death, otherExpenses, chiReasons)
+      : { total: 0, codes: '' };
   // Định mức mới không áp dụng lại cho phiếu cũ, nên số tiền đang có trên phiếu luôn giữ được
   const keepsQuotaTarget =
     editing?.memberId === maThanhVienGD &&
@@ -385,6 +391,11 @@ export const ClanFundPage: React.FC = () => {
     setVoucher(null);
   };
   const nameOf = (id: string) => db.thanhVien.find((m) => m.maThanhVien === id)?.hoTen ?? id;
+  const achievementNameOf = (id: string | null) => {
+    const record = treeAchievements.find((a) => a.maGhiNhan === id);
+    return db.loaiThanhTich.find((t) => t.maLoaiThanhTich === record?.maLoaiThanhTich)
+      ?.tenLoaiThanhTich;
+  };
   const reasonOf = (id: string) => db.loaiThuChi.find((l) => l.maLoaiThuChi === id)?.tenLoaiThuChi;
 
   return (
@@ -421,6 +432,11 @@ export const ClanFundPage: React.FC = () => {
                 <td>Thủ quỹ: {nameOf(voucher.thuQuyId)}</td>
                 <td>Ghi chú: {voucher.note}</td>
               </tr>
+              {voucher.achievementId && (
+                <tr>
+                  <td colSpan={2}>Thành tích: {achievementNameOf(voucher.achievementId)}</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </PrintSheet>
@@ -451,7 +467,9 @@ export const ClanFundPage: React.FC = () => {
                   <td>{row.type === 'thu' ? 'Thu' : 'Chi'}</td>
                   <td>{formatDateVN(row.date)}</td>
                   <td>{nameOf(row.memberId)}</td>
-                  <td>{[reasonOf(row.reasonId), row.note].filter(Boolean).join('. ')}</td>
+                  <td>{[reasonOf(row.reasonId), achievementNameOf(row.achievementId), row.note]
+                      .filter(Boolean)
+                      .join('. ')}</td>
                   <td style={{ textAlign: 'right' }}>
                     {row.type === 'thu' ? '+' : '−'}
                     {formatVND(row.amount)}
@@ -590,7 +608,7 @@ export const ClanFundPage: React.FC = () => {
             >
               <HeritageForm errors={errors} onSubmit={handleSubmit} className="space-y-4">
                 <div
-                  className={`grid grid-cols-1 items-start gap-4 md:grid-cols-2 ${editing ? 'lg:grid-cols-[0.45fr_1.2fr_1.5fr_0.9fr_0.9fr]' : 'lg:grid-cols-4'}`}
+                  className={`grid grid-cols-1 items-start gap-4 md:grid-cols-2 ${editing ? 'lg:grid-cols-[0.45fr_1.2fr_1.5fr_0.9fr_0.9fr]' : 'lg:grid-cols-[1fr_1.4fr_0.8fr_1fr]'}`}
                 >
                   {editing && (
                     <Field label="Mã phiếu">
@@ -658,7 +676,7 @@ export const ClanFundPage: React.FC = () => {
                 <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-12">
                   {isReward && (
                     <Field
-                      className="md:col-span-4"
+                      className="md:col-span-5"
                       label="Thành tích được thưởng"
                       required
                       error={errors.achievementId}
@@ -707,7 +725,7 @@ export const ClanFundPage: React.FC = () => {
                   </Field>
 
                   <Field
-                    className={isReward ? 'md:col-span-5' : 'md:col-span-8'}
+                    className={isReward ? 'md:col-span-4' : 'md:col-span-8'}
                     label="Diễn giải / Ghi chú"
                     error={errors.note}
                   >
@@ -816,6 +834,9 @@ export const ClanFundPage: React.FC = () => {
                           <div className="font-semibold text-[#E8DCC8]">
                             {reason?.tenLoaiThuChi ?? '—'}
                           </div>
+                          {row.achievementId && (
+                            <div className="mt-0.5">{achievementNameOf(row.achievementId)}</div>
+                          )}
                           {row.note && <div className="mt-0.5 text-[#9E907C]">{row.note}</div>}
                         </td>
                         <td

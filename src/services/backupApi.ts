@@ -20,14 +20,17 @@ export interface RestoreResult {
   counts: { cayGiaPha: number; thanhVien: number; suKien: number; taiKhoan: number };
 }
 
+/** Thẻ Sao lưu tự hiện lỗi, nên không hiện thêm thông báo ở góc màn hình. */
+const silent = { silent: true };
+
 const file = (fileName: string) => `/backups/${encodeURIComponent(fileName)}`;
 
-export const exportBackupApi = () => apiClient.get<BackupSnapshotPayload>('/backup/export');
-export const listServerBackupsApi = () => apiClient.get<ServerBackup[]>('/backups');
-export const createServerBackupApi = () => apiClient.post<ServerBackup>('/backups');
+export const exportBackupApi = () => apiClient.get<BackupSnapshotPayload>('/backup/export', silent);
+export const listServerBackupsApi = () => apiClient.get<ServerBackup[]>('/backups', silent);
+export const createServerBackupApi = () => apiClient.post<ServerBackup>('/backups', undefined, silent);
 export const downloadServerBackupApi = (fileName: string) =>
-  apiClient.get<BackupSnapshotPayload>(file(fileName));
+  apiClient.get<BackupSnapshotPayload>(file(fileName), silent);
 export const restoreFromServerApi = (fileName: string) =>
-  apiClient.post<RestoreResult>(`${file(fileName)}/restore`);
+  apiClient.post<RestoreResult>(`${file(fileName)}/restore`, undefined, silent);
 export const restoreFromFileApi = (content: unknown) =>
-  apiClient.post<RestoreResult>('/backup/restore', content);
+  apiClient.post<RestoreResult>('/backup/restore', content, silent);

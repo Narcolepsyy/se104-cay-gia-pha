@@ -282,6 +282,17 @@ export async function updateDeath(treeId: string, id: string, input: DeathDetail
       const existing = await requireDeath(tx, treeId, id);
       const member = existing.thanhVien;
       const data = await validateDetails(tx, member, input);
+      const newDay = data.death.ngayGioMat.slice(0, 10);
+      const paidBefore = (
+        await findCondolences(tx, member.maThanhVien, existing.ngayGioMat.slice(0, 10))
+      ).filter((row) => row.ngayChi < newDay);
+      if (paidBefore.length > 0) {
+        throw fieldError(
+          'ngayGioMat',
+          `Ngày mất không được sau ngày đã chi phúng viếng (phiếu ${listVouchers(paidBefore)}).`,
+          'INVALID_DATE'
+        );
+      }
       const death = await tx.ketThuc.update({ where: { maKetThuc: id }, data: data.death });
       const [anniversary] = existing.suKien;
       const event = anniversary
@@ -293,6 +304,19 @@ export async function updateDeath(treeId: string, id: string, input: DeathDetail
   );
 }
 
+/** Phiếu phúng viếng đã chi cho một người từ ngày mất trở đi; phiếu thăm hỏi lúc còn sống không tính. */
+async function findCondolences(db: Db, maThanhVien: string, deathDay: string) {
+  const vouchers = await db.phieuChiQuy.findMany({
+    where: { maThanhVienNhan: maThanhVien, ngayChi: { gte: deathDay } },
+    include: { loaiThuChi: true },
+    orderBy: { maPhieuChi: 'asc' },
+  });
+  return vouchers.filter((row) => isCondolenceReason(row.loaiThuChi));
+}
+
+const listVouchers = (vouchers: { maPhieuChi: string; ngayChi: string }[]) =>
+  vouchers.map((row) => `${row.maPhieuChi} ngày ${formatDateVn(row.ngayChi)}`).join(', ');
+
 /**
  * Xóa hồ sơ kết thúc: thành viên trở lại "Còn sống", lễ giỗ của người đó mất theo.
  * Đã chi phúng viếng thì phải xóa phiếu chi trước, nếu không sổ quỹ có phiếu viếng người còn sống.
@@ -300,19 +324,11 @@ export async function updateDeath(treeId: string, id: string, input: DeathDetail
 export async function deleteDeath(treeId: string, id: string) {
   return writeLock(() =>
     prisma.$transaction(async (tx) => {
-      const { maThanhVien, thanhVien } = await requireDeath(tx, treeId, id);
-      const vouchers = await tx.phieuChiQuy.findMany({
-        where: { maThanhVienNhan: maThanhVien },
-        include: { loaiThuChi: true },
-        orderBy: { maPhieuChi: 'asc' },
-      });
-      const condolences = vouchers.filter((row) => isCondolenceReason(row.loaiThuChi));
+      const { maThanhVien, thanhVien, ngayGioMat } = await requireDeath(tx, treeId, id);
+      const condolences = await findCondolences(tx, maThanhVien, ngayGioMat.slice(0, 10));
       if (condolences.length > 0) {
-        const listed = condolences
-          .map((row) => `${row.maPhieuChi} ngày ${formatDateVn(row.ngayChi)}`)
-          .join(', ');
         throw new AppError(
-          `Không thể xóa hồ sơ kết thúc của ${thanhVien.hoTen} vì đã chi phúng viếng (phiếu ${listed}). Hãy xóa phiếu chi này ở màn hình Thu chi quỹ trước.`,
+          `Không thể xóa hồ sơ kết thúc của ${thanhVien.hoTen} vì đã chi phúng viếng (phiếu ${listVouchers(condolences)}). Hãy xóa phiếu chi này ở màn hình Thu chi quỹ trước.`,
           409,
           { code: 'CONDOLENCE_EXISTS' }
         );

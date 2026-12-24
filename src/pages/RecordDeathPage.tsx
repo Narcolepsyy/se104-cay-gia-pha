@@ -256,7 +256,7 @@ export const RecordDeathPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
               <Field label="Nguyên nhân mất" required error={errors.maNguyenNhan}>
                 <select
                   value={maNguyenNhan}
@@ -368,7 +368,7 @@ export const RecordDeathPage: React.FC = () => {
                   const dd = db.diaDiemMaiTang.find((d) => d.maDiaDiem === k.maDiaDiem);
                   const gioEv = anniversaryOf(k);
                   const fallbackLunar = solarIsoToLunar(k.ngayGioMat);
-                  const paid = condolencePaid(k.maThanhVien, treeExpenses, db.loaiThuChi);
+                  const paid = condolencePaid(k, treeExpenses, db.loaiThuChi);
                   return (
                     <tr key={k.maKetThuc}>
                       <td className="px-4 py-3 font-mono text-xs font-semibold text-[#E5C682]">

@@ -143,6 +143,38 @@ test('G07, G03: tổng phúng viếng một người không quá định mức; 
   assert.equal((await call('DELETE', deathUrl)).status, 200);
 });
 
+test('H01: phiếu thăm hỏi lúc còn sống không tính là phúng viếng', async () => {
+  const visit = { memberId: 'TV017', reasonId: 'LTC05', date: isoDay(-10), amount: 2_000_000 };
+  const before = await call('POST', `${FUND}/disbursements`, visit);
+  assert.equal(before.status, 201, before.message);
+  const death = await call(
+    'POST',
+    `${TREE}/deaths`,
+    deathOf('TV017', `${isoDay(-5)}T08:00`, 'TV012')
+  );
+  assert.equal(death.status, 201, death.message);
+  const deathUrl = `${TREE}/deaths/${death.data.death.maKetThuc}`;
+  const { maThanhVien: _member, ...details } = deathOf('TV017', `${isoDay(-2)}T08:00`, 'TV012');
+
+  const condolence = await call('POST', `${FUND}/disbursements`, { ...visit, date: isoDay(-4) });
+  assert.equal(condolence.status, 201, condolence.message);
+  assertFieldError(
+    await call('PUT', deathUrl, details),
+    400,
+    'ngayGioMat',
+    new RegExp(condolence.data.maPhieuChi)
+  );
+  const blocked = await call('DELETE', deathUrl);
+  assert.equal(blocked.status, 409);
+  assert.doesNotMatch(blocked.message, new RegExp(before.data.maPhieuChi));
+
+  for (const row of [condolence, before]) {
+    const url = `${FUND}/disbursements/${row.data.maPhieuChi}`;
+    if (row === before) assert.equal((await call('DELETE', deathUrl)).status, 200);
+    assert.equal((await call('DELETE', url)).status, 200);
+  }
+});
+
 test('G17: định mức bằng 0 thì báo không chi được; phiếu cũ vẫn sửa được ghi chú', async () => {
   const condolence = { memberId: 'TV005', reasonId: 'LTC05', date: today, amount: 1000 };
   const old = await call('POST', `${FUND}/disbursements`, condolence);
@@ -229,7 +261,7 @@ test('G14: sửa phiếu quỹ theo đúng các ràng buộc khi lập, mã phi�
   const rewardUrl = `${FUND}/disbursements/${first.maPhieuChi}`;
   const kept = await call('PUT', rewardUrl, { ...asInput(first), note: 'Trao tại lễ họp họ' });
   assert.equal(kept.status, 200, kept.message);
-  assert.match(kept.data.ghiChu, /^Khen thưởng: .+\. Trao tại lễ họp họ$/);
+  assert.equal(kept.data.ghiChu, 'Trao tại lễ họp họ');
   assertFieldError(
     await call('PUT', rewardUrl, {
       ...asInput(first),

@@ -1,4 +1,4 @@
-import type { LoaiThuChi, PhieuChiQuy, PhieuThuQuy } from '../types/models';
+import type { KetThuc, LoaiThuChi, PhieuChiQuy, PhieuThuQuy } from '../types/models';
 import { isCondolenceReason } from './fundReasons';
 
 /** Khớp với MAX_VOUCHER_AMOUNT ở backend/src/utils/money.ts */
@@ -24,11 +24,23 @@ export function availableOn(day: string, receipts: PhieuThuQuy[], expenses: Phie
   return lowest;
 }
 
-/** Tiền phúng viếng đã chi cho một người và các phiếu đã lập; định mức QĐ8 tính trên tổng này. */
-export function condolencePaid(memberId: string, expenses: PhieuChiQuy[], reasons: LoaiThuChi[]) {
+/**
+ * Tiền phúng viếng đã chi cho một người từ ngày mất và các phiếu đã lập; định mức QĐ8 tính trên tổng này.
+ * Người còn sống thì chưa có khoản phúng viếng nào.
+ */
+export function condolencePaid(
+  death: KetThuc | undefined,
+  expenses: PhieuChiQuy[],
+  reasons: LoaiThuChi[]
+) {
+  const deathDay = death?.ngayGioMat.slice(0, 10);
   const condolenceIds = new Set(reasons.filter(isCondolenceReason).map((l) => l.maLoaiThuChi));
   const vouchers = expenses.filter(
-    (row) => row.maThanhVienNhan === memberId && condolenceIds.has(row.maLoaiThuChi)
+    (row) =>
+      deathDay !== undefined &&
+      row.maThanhVienNhan === death?.maThanhVien &&
+      row.ngayChi >= deathDay &&
+      condolenceIds.has(row.maLoaiThuChi)
   );
   return {
     total: vouchers.reduce((sum, row) => sum + row.soTienChi, 0),

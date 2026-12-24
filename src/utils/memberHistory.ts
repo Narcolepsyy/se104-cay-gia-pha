@@ -147,6 +147,13 @@ export function buildMemberProfile(
   const expenses = includeFund ? db.phieuChiQuy.filter((row) => row.maThanhVienNhan === id) : [];
   const reasonOf = (code: string) =>
     db.loaiThuChi.find((l) => l.maLoaiThuChi === code)?.tenLoaiThuChi ?? '—';
+  const achievementNameOf = (code: string) => {
+    const record = db.ghiNhanThanhTich.find((t) => t.maGhiNhan === code);
+    return (
+      db.loaiThanhTich.find((t) => t.maLoaiThanhTich === record?.maLoaiThanhTich)
+        ?.tenLoaiThanhTich ?? code
+    );
+  };
   for (const row of receipts) {
     history.push({
       key: row.maPhieuThu,
@@ -170,7 +177,7 @@ export function buildMemberProfile(
         ['Ngày chi', formatDateVN(row.ngayChi)],
         ['Lý do chi', reasonOf(row.maLoaiThuChi)],
         ['Số tiền', formatVND(row.soTienChi)],
-        ...(row.maGhiNhan ? ([['Theo thành tích', row.maGhiNhan]] as HistoryEntry['details']) : []),
+        ...(row.maGhiNhan ? ([['Theo thành tích', achievementNameOf(row.maGhiNhan)]] as HistoryEntry['details']) : []),
         ['Thủ quỹ', nameOf(row.maThuQuy)],
         ['Ghi chú', row.ghiChu || '—'],
       ],

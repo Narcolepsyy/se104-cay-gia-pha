@@ -560,7 +560,9 @@ export const AccountsRbacPage: React.FC = () => {
               onChange={(e) => setMaThanhVien(e.target.value)}
               className="heritage-input"
             >
-              <option value="">— Không liên kết —</option>
+              <option value="">
+                {maNhomQuyen === 'NQ_MEMBER' ? '— Chọn thành viên —' : '— Không liên kết —'}
+              </option>
               {db.thanhVien.map((m) => (
                 <option key={m.maThanhVien} value={m.maThanhVien}>
                   {m.maThanhVien} – {m.hoTen} (Đời {m.doi}, {m.maCayGiaPha})

@@ -25,6 +25,7 @@ export type FundPayload = {
 };
 
 type Db = Prisma.TransactionClient;
+type MemberWithDeath = Prisma.ThanhVienGetPayload<{ include: { ketThuc: true } }>;
 
 async function requireTree(treeId: string) {
   const tree = await prisma.cayGiaPha.findUnique({
@@ -159,18 +160,28 @@ async function validateReward(input: FundPayload, current?: PhieuChiQuy) {
       { quota }
     );
   }
-  return type;
 }
 
-/** QĐ8: tổng tiền phúng viếng cho một người không quá định mức, dù chia thành nhiều phiếu. */
-async function validateCondolence(input: FundPayload, member: ThanhVien, current?: PhieuChiQuy) {
+/**
+ * QĐ8: tổng tiền phúng viếng cho một người không quá định mức, dù chia thành nhiều phiếu.
+ * Phiếu thăm hỏi lập trước ngày mất hoặc cho người còn sống chỉ xét riêng từng phiếu.
+ */
+async function validateCondolence(
+  input: FundPayload,
+  member: MemberWithDeath,
+  current?: PhieuChiQuy
+) {
+  const deathDay = member.ketThuc?.ngayGioMat.slice(0, 10);
   const quota = await getParam(prisma, 'DinhMucPhungVieng');
   const vouchers = await prisma.phieuChiQuy.findMany({
     where: { maThanhVienNhan: member.maThanhVien, maPhieuChi: { not: current?.maPhieuChi } },
     include: { loaiThuChi: true },
     orderBy: { maPhieuChi: 'asc' },
   });
-  const paidVouchers = vouchers.filter((row) => isCondolenceReason(row.loaiThuChi));
+  const paidVouchers =
+    deathDay && normalizeDateOnly(input.date)! >= deathDay
+      ? vouchers.filter((row) => isCondolenceReason(row.loaiThuChi) && row.ngayChi >= deathDay)
+      : [];
   const paid = paidVouchers.reduce((sum, row) => sum + toMoney(row.soTienChi), 0);
   if (paid + input.amount <= quota || keepsOldAmount(input, current)) return;
 
@@ -205,17 +216,14 @@ function keepsOldAmount(input: FundPayload, current?: PhieuChiQuy): boolean {
 /** Kiểm tra định mức của khoản chi, trả về thành tích được thưởng (nếu có) và ghi chú trên phiếu. */
 async function applyQuota(
   input: FundPayload,
-  member: ThanhVien,
+  member: MemberWithDeath,
   reason: LoaiThuChi,
   current?: PhieuChiQuy
 ) {
   const note = input.note?.trim() ?? '';
   if (isRewardReason(reason)) {
-    const type = await validateReward(input, current);
-    return {
-      maGhiNhan: input.achievementId!,
-      ghiChu: [`Khen thưởng: ${type.tenLoaiThanhTich}`, note].filter(Boolean).join('. '),
-    };
+    await validateReward(input, current);
+    return { maGhiNhan: input.achievementId!, ghiChu: note };
   }
   if (isCondolenceReason(reason)) await validateCondolence(input, member, current);
   return { maGhiNhan: null, ghiChu: note };

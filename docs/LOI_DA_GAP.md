@@ -102,14 +102,24 @@ Các kỳ vọng test cũ đã đổi vì trái quy định mới: xóa cây cò
 
 Một kỳ vọng test cũ đã đổi: rà soát mừng thọ của năm 2026 trước đây phải tạo 3 lễ, nay dùng năm sau vì ngày mùng 4 Tết 2026 đã qua.
 
-## 6. Lưu ý khi nâng cấp
+## 6. Đợt 4: lỗi nhỏ ở lần chấm thứ ba
+
+| Mã | Lỗi | Nguyên nhân | Cách sửa |
+| :--- | :--- | :--- | :--- |
+| H01 | Phiếu thăm hỏi lúc còn sống bị tính là phúng viếng, nên không lập được phiếu viếng thật | Không so ngày chi với ngày mất | Chỉ phiếu từ ngày mất trở đi mới tính vào định mức và chặn xóa hồ sơ; không dời được ngày mất ra sau phiếu viếng đã lập |
+| H02 | Sửa phiếu thưởng nhiều lần thì ghi chú bị lặp chữ | Tên loại thành tích được ghép vào ghi chú rồi cắt ra theo dấu chấm | Ghi chú chỉ giữ phần người dùng nhập; tên thành tích lấy từ bản ghi được thưởng |
+| H03 | Ô chọn cắt chữ ở màn hình Kết thúc và Phiếu chi | Các cột chia đều nhau | Nới cột chứa nội dung dài |
+| H04 | Tài khoản Thành viên có lựa chọn "Không liên kết" nhưng lại bắt buộc liên kết | Dùng chung một nhãn cho mọi nhóm | Ghi "Chọn thành viên" khi bắt buộc |
+| H05 | Khôi phục thành công mà thông báo lỗi cũ còn ở góc màn hình | Lỗi sao lưu hiện ở hai chỗ | Chỉ hiện trong thẻ Sao lưu |
+
+## 7. Lưu ý khi nâng cấp
 
 - Chạy `npm run db:migrate` trong `backend/` (Docker tự chạy). Migration sẽ dừng nếu dữ liệu cũ vi phạm ràng buộc, chẳng hạn phiếu có số tiền bằng 0.
 - File sao lưu tải về không chứa mật khẩu. Khi khôi phục, tài khoản đang có trên máy chủ giữ mật khẩu hiện tại; tài khoản không còn trên máy chủ bị khóa cho đến khi được đặt mật khẩu mới.
 - File sao lưu tạo trước đợt 2 vẫn khôi phục được: tham số nhận ngày áp dụng mặc định 01/01/2025, phiếu thưởng cũ được gắn với thành tích khi khớp duy nhất theo người nhận và định mức.
 - Bản sao lưu trên máy chủ nằm trong `BACKUP_DIR` và có chứa mật khẩu đã băm, nên không đưa thư mục này lên Git.
 
-## 7. Chưa làm
+## 8. Chưa làm
 
 - Báo cáo ghi ASP.NET và SQL Server, còn code dùng Express và SQLite. Nhóm cần chọn sửa báo cáo hay sửa code.
 - Chưa lưu ảnh chân dung thành viên.

@@ -230,7 +230,6 @@ test('YC8: chi khen thưởng và phúng viếng theo định mức QĐ8, ghi đ
   assert.match(over.data.fieldErrors.amount[0], /định mức/);
   const paid = await call('POST', url, admin, typed);
   assert.equal(paid.status, 201);
-  assert.match(paid.data.ghiChu, /Khen thưởng/);
   assert.equal(paid.data.maGhiNhan, award.maGhiNhan);
 
   const limit = (await ctx.prisma.thamSo.findUniqueOrThrow({ where: { tenThamSo: 'DinhMucPhungVieng' } })).giaTri;
