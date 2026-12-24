@@ -221,6 +221,17 @@ export const AdmitMemberPage: React.FC = () => {
     [db.loaiQuanHe, maLoaiQuanHe, anchorDisabled]
   );
 
+  // Thêm vợ hoặc chồng: chọn sẵn giới tính khác với thành viên cũ, người dùng vẫn đổi được
+  const spouseGender =
+    !anchorDisabled && !isChildRelation && selectedOldMember
+      ? selectedOldMember.gioiTinh === 'Nam'
+        ? 'Nữ'
+        : 'Nam'
+      : null;
+  useEffect(() => {
+    if (spouseGender && !editingMemberId) setGioiTinh(spouseGender);
+  }, [spouseGender, maThanhVienCu, editingMemberId]);
+
   const recordedSpousesOfOld = useMemo(
     () =>
       findRecordedSpousesForMember(
@@ -265,7 +276,7 @@ export const AdmitMemberPage: React.FC = () => {
     setPendingPrefillMemberId(null);
     setStaleAnchorId(null);
     setHoTen('');
-    setGioiTinh('Nam');
+    setGioiTinh(spouseGender ?? 'Nam');
     setNgayPhatSinh(todayIso());
     setNgayGioSinh(`${todayIso()}T08:00`);
     setDiaChi('');
@@ -311,6 +322,7 @@ export const AdmitMemberPage: React.FC = () => {
   const handleDeleteMember = async (member: ThanhVien) => {
     setDeletingMemberId(member.maThanhVien);
     setFieldErrors({});
+    setFeedback(null);
     const res = await deleteMemberApi(member.maThanhVien);
     setDeletingMemberId(null);
 
@@ -508,7 +520,7 @@ export const AdmitMemberPage: React.FC = () => {
           }
         >
           <HeritageForm errors={fieldErrors} onSubmit={handleSubmit} className="space-y-5">
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-[1.25fr_1.35fr_0.7fr_1.1fr]">
               <Field label="Cây gia phả" required>
                 <select
                   value={selectedTreeId}
@@ -599,7 +611,7 @@ export const AdmitMemberPage: React.FC = () => {
                   disabled={!isChildRelation || anchorDisabled}
                   className="heritage-input"
                 >
-                  <option value="">— Không chỉ định / Chưa ghi nhận —</option>
+                  <option value="">— Chưa ghi nhận —</option>
                   {recordedSpousesOfOld.map((sp) => (
                     <option key={sp.maThanhVien} value={sp.maThanhVien}>
                       {sp.hoTen} ({sp.gioiTinh === 'Nữ' ? 'Mẹ' : 'Cha'})
@@ -622,7 +634,16 @@ export const AdmitMemberPage: React.FC = () => {
                 />
               </Field>
 
-              <Field label="Giới tính" required error={fieldErrors.gioiTinh}>
+              <Field
+                label="Giới tính"
+                required
+                error={fieldErrors.gioiTinh}
+                hint={
+                  spouseGender &&
+                  gioiTinh !== spouseGender &&
+                  `Đang cùng giới tính với ${selectedOldMember?.hoTen}, hãy kiểm tra lại.`
+                }
+              >
                 <select
                   value={gioiTinh}
                   onChange={(e) => setGioiTinh(e.target.value as 'Nam' | 'Nữ')}
