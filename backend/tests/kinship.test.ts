@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { after, before } from 'node:test';
+import { analyzeKinship, type KinshipMember } from '../src/utils/kinship.js';
 import {
   createIsolatedTestServer,
   loginForToken,
@@ -94,6 +95,77 @@ test('POST /api/trees/:treeId/kinship/resolve returns the expected terms and LCA
     assert.equal(body.data.generationGap, c.gap, `${c.label}: generationGap`);
     assert.equal(body.data.lca?.maThanhVien ?? null, c.lca, `${c.label}: lca`);
   }
+});
+
+test('G13: bề trên cách 2 đời gọi đúng một danh xưng theo tuổi so với ông bà ruột', async () => {
+  const cases: Array<[string, string, string, string]> = [
+    ['TV015', 'TV005', 'Ông chú', 'em trai của ông nội'],
+    ['TV015', 'TV006', 'Bà thím', 'vợ của em trai ông nội'],
+    ['TV015', 'TV007', 'Bà cô', 'em gái của ông nội'],
+    ['TV015', 'TV008', 'Ông dượng', 'chồng của em gái ông nội'],
+    ['TV017', 'TV003', 'Ông bác', 'anh trai của ông nội'],
+    ['TV017', 'TV004', 'Bà bác', 'vợ của anh trai ông nội'],
+  ];
+  for (const [caller, target, title, label] of cases) {
+    assert.equal((await resolveApi('CGP01', caller, target)).body.data.aCallsB, title, label);
+  }
+});
+
+test('G13: họ bên bà, tuổi không phân định được và người chưa rõ tổ tiên chung', () => {
+  const person = (maThanhVien: string, extra: Partial<KinshipMember>): KinshipMember => ({
+    maThanhVien,
+    maCayGiaPha: 'T',
+    maThanhVienCu: null,
+    maLoaiQuanHe: null,
+    maCha: null,
+    maMe: null,
+    ngayPhatSinh: '2000-01-01',
+    hoTen: maThanhVien,
+    gioiTinh: 'Nam',
+    ngayGioSinh: '1950-01-01T00:00',
+    maQueQuan: '',
+    maNgheNghiep: '',
+    diaChi: '',
+    doi: 1,
+    trangThai: 'Còn sống',
+    ...extra,
+  });
+  const child = (id: string, maCha: string, doi: number, extra: Partial<KinshipMember> = {}) =>
+    person(id, { maCha, maThanhVienCu: maCha, maLoaiQuanHe: 'LQH01', doi, ...extra });
+  const spouse = (id: string, of: string, doi: number, gioiTinh: string) =>
+    person(id, { maThanhVienCu: of, maLoaiQuanHe: 'LQH02', doi, gioiTinh });
+  const relations = [
+    { maLoaiQuanHe: 'LQH01', tenLoaiQuanHe: 'Con' },
+    { maLoaiQuanHe: 'LQH02', tenLoaiQuanHe: 'Vợ/Chồng' },
+  ];
+  const me = child('Tôi', 'Cha', 4);
+  const members = [
+    person('Cụ', {}),
+    child('Bà', 'Cụ', 2, { gioiTinh: 'Nữ' }),
+    child('Anh bà', 'Cụ', 2, { ngayGioSinh: '1945-01-01T00:00' }),
+    child('Em bà', 'Cụ', 2, { gioiTinh: 'Nữ', ngayGioSinh: '1955-01-01T00:00' }),
+    spouse('Vợ anh bà', 'Anh bà', 2, 'Nữ'),
+    spouse('Chồng em bà', 'Em bà', 2, 'Nam'),
+    person('Cha', { maMe: 'Bà', maThanhVienCu: 'Bà', maLoaiQuanHe: 'LQH01', doi: 3, ngayGioSinh: '1975-01-01T00:00' }),
+    me,
+    child('Ông', 'Cụ', 2),
+    child('Song sinh', 'Cụ', 2),
+    child('Con ông', 'Ông', 3),
+    child('Cháu ông', 'Con ông', 4),
+    person('Người lạ 1', { doi: 3, ngayGioSinh: '1980-01-01T00:00' }),
+    person('Người lạ 2', { doi: 2, gioiTinh: 'Nữ' }),
+  ];
+  const title = (caller: string, target: string) => {
+    const find = (id: string) => members.find((m) => m.maThanhVien === id)!;
+    return analyzeKinship(find(caller), find(target), members, [], relations)?.aCallsB;
+  };
+  assert.equal(title('Tôi', 'Anh bà'), 'Ông cậu');
+  assert.equal(title('Tôi', 'Em bà'), 'Bà dì');
+  assert.equal(title('Tôi', 'Vợ anh bà'), 'Bà mợ');
+  assert.equal(title('Tôi', 'Chồng em bà'), 'Ông dượng');
+  assert.equal(title('Cháu ông', 'Song sinh'), 'Ông bác / Ông chú');
+  assert.equal(title('Tôi', 'Người lạ 1'), 'Chú');
+  assert.equal(title('Tôi', 'Người lạ 2'), 'Bà');
 });
 
 test('POST /api/trees/:treeId/kinship/resolve rejects same member, cross-tree pair, and enforces RBAC', async () => {

@@ -150,6 +150,59 @@ function isOlder(a: KinshipMember, b: KinshipMember): boolean {
   return a.ngayGioSinh < b.ngayGioSinh;
 }
 
+/** Danh xưng theo vai lớn hơn hoặc nhỏ hơn người đối chiếu; ngày sinh không phân định được thì nêu cả hai. */
+function bySeniority(
+  target: KinshipMember,
+  reference: KinshipMember | undefined,
+  older: string,
+  younger: string
+): string {
+  if (!reference || !target.ngayGioSinh || !reference.ngayGioSinh) return `${older} / ${younger}`;
+  if (isOlder(target, reference)) return older;
+  if (isOlder(reference, target)) return younger;
+  return `${older} / ${younger}`;
+}
+
+/**
+ * Bề trên cách 2 đời ngoài trực hệ: đối chiếu với ông hoặc bà ruột (`grandparent`) của người gọi.
+ * `anchor` là người có họ với ông bà đó: chính người được gọi, hoặc vợ/chồng của họ khi là dâu rể.
+ */
+function grandElderTitle(
+  target: KinshipMember,
+  anchor: KinshipMember,
+  grandparent: KinshipMember | undefined
+): string {
+  const isMale = target.gioiTinh === 'Nam';
+  const isInLaw = target.maThanhVien !== anchor.maThanhVien;
+  if (grandparent?.gioiTinh === 'Nữ') {
+    if (isInLaw) return isMale ? 'Ông dượng' : 'Bà mợ';
+    return isMale ? 'Ông cậu' : 'Bà dì';
+  }
+  if (isInLaw) {
+    return isMale
+      ? bySeniority(anchor, grandparent, 'Ông bác', 'Ông dượng')
+      : bySeniority(anchor, grandparent, 'Bà bác', 'Bà thím');
+  }
+  return isMale
+    ? bySeniority(anchor, grandparent, 'Ông bác', 'Ông chú')
+    : bySeniority(anchor, grandparent, 'Bà bác', 'Bà cô');
+}
+
+/** Chưa rõ tổ tiên chung: gọi theo số đời, bề trên một đời thì so tuổi với cha hoặc mẹ người gọi. */
+function titleWithoutAncestor(
+  target: KinshipMember,
+  caller: KinshipMember,
+  byId: Map<string, KinshipMember>
+): string {
+  const gap = caller.doi - target.doi;
+  const isMale = target.gioiTinh === 'Nam';
+  if (gap <= 0) return 'Họ hàng';
+  if (gap >= 3) return isMale ? 'Cụ ông' : 'Cụ bà';
+  if (gap === 2) return isMale ? 'Ông' : 'Bà';
+  const parent = byId.get(caller.maCha ?? '') ?? byId.get(caller.maMe ?? '');
+  return bySeniority(target, parent, 'Bác', isMale ? 'Chú' : 'Cô');
+}
+
 export function analyzeKinship<T extends KinshipMember>(
   memberA: T,
   memberB: T,
@@ -253,18 +306,8 @@ export function analyzeKinship<T extends KinshipMember>(
       generationGap: gap,
       relationBranch: fallbackViaSpouse ? 'Dâu/Rể' : 'Ngang hàng Nội',
       relationSummary: 'Cùng thuộc phả hệ nhưng chưa xác định được tổ tiên chung trực tiếp',
-      aCallsB:
-        memberB.doi < memberA.doi
-          ? memberB.gioiTinh === 'Nam'
-            ? 'Bác / Chú'
-            : 'Bác / Cô'
-          : 'Họ hàng',
-      bCallsA:
-        memberA.doi < memberB.doi
-          ? memberA.gioiTinh === 'Nam'
-            ? 'Bác / Chú'
-            : 'Bác / Cô'
-          : 'Họ hàng',
+      aCallsB: titleWithoutAncestor(memberB, memberA, byId),
+      bCallsA: titleWithoutAncestor(memberA, memberB, byId),
       pathAtoLCA: [memberA],
       pathLCAtoB: [memberB],
       isSpouseInvolved: fallbackViaSpouse,
@@ -441,9 +484,7 @@ export function analyzeKinship<T extends KinshipMember>(
       return 'Cháu';
     }
 
-    if (diff === -2) {
-      return target.gioiTinh === 'Nam' ? 'Ông bác / Ông chú' : 'Bà bác / Bà cô';
-    }
+    if (diff === -2) return grandElderTitle(target, targetAnchor, callerPath[2]);
 
     if (diff === 2) {
       return 'Cháu (cách 2 đời)';
