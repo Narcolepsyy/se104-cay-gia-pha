@@ -14,6 +14,8 @@ import {
   getFundSummary,
   listDisbursements,
   listReceipts,
+  updateDisbursement,
+  updateReceipt,
 } from '../services/fund.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendOk } from '../utils/response.js';
@@ -45,6 +47,24 @@ fundRouter.post(
       fundInputSchema.parse(req.body)
     );
     sendOk(res, 'Đã lập phiếu thu.', created, 201);
+  })
+);
+
+fundRouter.put(
+  '/trees/:treeId/fund/receipts/:id',
+  requireAuth,
+  requireWritePermission('quy-dong-ho'),
+  requireTreeAccess,
+  requireLinkedMember,
+  asyncHandler(async (req, res) => {
+    const id = String(req.params.id);
+    const updated = await updateReceipt(
+      String(req.params.treeId),
+      id,
+      req.auth!.maThanhVien!,
+      fundInputSchema.parse(req.body)
+    );
+    sendOk(res, `Đã lưu thay đổi của phiếu thu ${id}.`, updated);
   })
 );
 
@@ -86,6 +106,24 @@ fundRouter.post(
       fundInputSchema.parse(req.body)
     );
     sendOk(res, 'Đã lập phiếu chi.', created, 201);
+  })
+);
+
+fundRouter.put(
+  '/trees/:treeId/fund/disbursements/:id',
+  requireAuth,
+  requireWritePermission('quy-dong-ho'),
+  requireTreeAccess,
+  requireLinkedMember,
+  asyncHandler(async (req, res) => {
+    const id = String(req.params.id);
+    const updated = await updateDisbursement(
+      String(req.params.treeId),
+      id,
+      req.auth!.maThanhVien!,
+      fundInputSchema.parse(req.body)
+    );
+    sendOk(res, `Đã lưu thay đổi của phiếu chi ${id}.`, updated);
   })
 );
 
