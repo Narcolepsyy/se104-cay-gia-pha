@@ -10,3 +10,5 @@ export const createFundReceipt = (treeId: string, payload: FundPayload) => reque
 export const createFundDisbursement = (treeId: string, payload: FundPayload) => requestJson<PhieuChiQuy>(`${base(treeId)}/disbursements`, { method: 'POST', body: JSON.stringify(payload) });
 export const deleteFundReceipt = (treeId: string, id: string) => requestJson(`${base(treeId)}/receipts/${encodeURIComponent(id)}`, { method: 'DELETE' });
 export const deleteFundDisbursement = (treeId: string, id: string) => requestJson(`${base(treeId)}/disbursements/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export const updateFundReceipt = (treeId: string, id: string, payload: FundPayload) => requestJson<PhieuThuQuy>(`${base(treeId)}/receipts/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) });
+export const updateFundDisbursement = (treeId: string, id: string, payload: FundPayload) => requestJson<PhieuChiQuy>(`${base(treeId)}/disbursements/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) });

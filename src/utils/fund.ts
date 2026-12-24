@@ -1,4 +1,5 @@
-import type { PhieuChiQuy, PhieuThuQuy } from '../types/models';
+import type { LoaiThuChi, PhieuChiQuy, PhieuThuQuy } from '../types/models';
+import { isCondolenceReason } from './fundReasons';
 
 /** Khớp với MAX_VOUCHER_AMOUNT ở backend/src/utils/money.ts */
 export const MAX_VOUCHER_AMOUNT = 999_999_999_999;
@@ -21,4 +22,19 @@ export function availableOn(day: string, receipts: PhieuThuQuy[], expenses: Phie
     if (date >= day) lowest = Math.min(lowest, balance);
   }
   return lowest;
+}
+
+/** Tiền phúng viếng đã chi cho một người và các phiếu đã lập; định mức QĐ8 tính trên tổng này. */
+export function condolencePaid(memberId: string, expenses: PhieuChiQuy[], reasons: LoaiThuChi[]) {
+  const condolenceIds = new Set(reasons.filter(isCondolenceReason).map((l) => l.maLoaiThuChi));
+  const vouchers = expenses.filter(
+    (row) => row.maThanhVienNhan === memberId && condolenceIds.has(row.maLoaiThuChi)
+  );
+  return {
+    total: vouchers.reduce((sum, row) => sum + row.soTienChi, 0),
+    codes: vouchers
+      .map((row) => row.maPhieuChi)
+      .sort()
+      .join(', '),
+  };
 }

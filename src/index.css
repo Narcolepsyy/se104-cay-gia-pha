@@ -664,6 +664,13 @@ html[data-theme="light"] main [class*="from-[#231B11]"] {
     border-collapse: collapse;
     table-layout: fixed;
   }
+  /* Bảng nhiều cột như sổ quỹ: chữ nhỏ hơn để vừa khổ A4 đứng */
+  .print-table-dense {
+    font-size: 10pt;
+  }
+  .print-table-dense :is(th, td) {
+    padding: 3pt 4pt;
+  }
   .print-table .print-numbers td {
     text-align: center;
   }
