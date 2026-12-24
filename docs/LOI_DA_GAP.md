@@ -132,16 +132,33 @@ Một kỳ vọng test cũ đã đổi: rà soát mừng thọ của năm 2026 t
 | U18, U28 | Mất mạng thì ghi 0 kết quả; nút đóng thông báo nhỏ và mờ | Lỗi và không có dữ liệu dùng chung một câu | Dải báo chung có Thử lại và Đóng, bảng ghi "Chưa tải được danh sách" |
 | U19 | Hai màn hình không có phím tắt, không có chỗ xem phím | Danh sách phím nằm trong khung trang | 12 màn hình đều có phím; bảng Phím tắt mở bằng nút hoặc `F1`; phím đổi nền thành `Alt+T` |
 | U11, U20, U22 | Ô số liệu lệch hàng; hàng nút đặt chỗ khác nhau; ô đang chọn viền đỏ như báo lỗi | Căn giữa theo nội dung, màu đỏ dùng cho mọi việc | Bốn ô cùng một mẫu; nút chính ngoài cùng bên phải; ô đang chọn viền xanh ngọc, đỏ chỉ cho lỗi và xóa |
-| U25 | Gõ số tiền không có dấu chấm nên dễ thừa số 0 | Ô nhập số thường | `MoneyInput` tự chia nhóm ba số khi gõ |
+| U25 | Gõ số tiền không có dấu chấm nên dễ thừa số 0 | Ô nhập số thường | Ô số tiền tự chia nhóm ba số khi gõ |
 
-## 8. Lưu ý khi nâng cấp
+## 8. Đợt 6: sửa giao diện theo lần chấm lại
+
+| Mã | Lỗi | Nguyên nhân | Cách sửa |
+| :--- | :--- | :--- | :--- |
+| V01 | Dán `1500000.50` vào ô số tiền thì thành 150.000.050 đ rồi lưu luôn; `2,5 triệu` thành 25, `-2000000` thành 2.000.000 | Ô nhập xóa mọi ký tự không phải số | `utils/typedMoney.ts` chỉ nhận số nguyên có dấu nhóm đúng chỗ, kèm hoặc không kèm đ, VND; nội dung khác được giữ nguyên, báo lỗi dưới ô và không cho lưu |
+| V02 | Sửa giữa số tiền thì con trỏ nhảy về cuối, xóa nhầm chữ số; Ctrl+Z không dùng được | Đặt lại con trỏ theo giá trị mới của React | Tính số và vị trí con trỏ cùng lúc bằng một hàm thuần; Backspace ở dấu chấm xóa chữ số trước nó; ô tự giữ lịch sử hoàn tác |
+| V03, V04 | Cột của hai nhóm năm dính nhau; số trên cột chồng lên nhau hoặc bị cột bên che | Cột chia đều hết chỗ, số không có chỗ riêng | Mỗi nhóm có khoảng cách riêng; biểu đồ nhiều dãy ghi số thành hàng dưới trục; đơn vị tự đổi nghìn, triệu, tỷ; màn hình hẹp thì cuộn ngang |
+| V05 | Chọn 01/02 đến 07/02 mà biểu đồ vẽ cả tháng và ghi sai tồn quỹ | Mốc thời gian không cắt theo khoảng đã chọn | `timeGroups` chỉ trả về phần nằm trong khoảng; biểu đồ, bảng và dòng tổng cùng tính bằng `utils/fund.ts` |
+| V06 | Tìm trên phả đồ báo "Tìm thấy 1" nhưng không thấy người đó | Chỉ tô viền, không cuộn | Tự cuộn tới người đầu tiên và tô đậm; Enter hoặc nút Người kế tiếp, Người trước để xem lần lượt; tìm không cần dấu |
+| V07 | Lưu phiếu xong mà sổ không hiện phiếu đó, thông báo không có số phiếu | Bộ lọc loại phiếu không đổi theo | Bộ lọc và kỳ xem tự mở rộng khi che mất phiếu; thông báo ghi số phiếu và số tiền. Các danh sách khác cũng vậy |
+| V08 | Ngày lọc sai mà sổ ghi "0 chứng từ" | Không phân biệt lọc sai với không có dữ liệu | Ghi "Bộ lọc chưa hợp lệ" và chỉ chỗ sửa |
+| V09 | Cuộn sổ quỹ thì mất tên cột | Chỉ báo cáo năm có tiêu đề cố định | Mọi bảng dùng `table-scroll`, tên cột đứng yên dưới thanh trên cùng và dưới dải thông báo |
+| V10 | Bản in: chữ "đ" rớt dòng, bốn dòng tổng bị tách trang | Cột tiền cố định 15%, mỗi dòng tổng là một dòng rời | Cột tiền, ngày, mã rộng theo nội dung; bốn dòng tổng nằm trong một nhóm không tách trang |
+| V11 | Nút Làm mới rớt hàng, ô ngày giỗ cao hơn, mũi tên đè thẻ, khoảng trống dài dưới phả đồ | Chỗ trống tính thiếu ở từng trang | Các bộ lọc nằm một hàng; ô ngày giỗ dùng `Field`; mũi tên nằm ở dòng hướng dẫn; mừng thọ và lời bạt chuyển xuống dưới cây |
+| V12, U08 | Lưu hoặc xóa xong thì con trỏ mất, phải Tab lại từ menu | Nút mở đã bị vẽ lại hoặc bị xóa | `useFocusKeeper` đưa con trỏ về nút đó, nút cùng loại ở dòng kế bên, hoặc tiêu đề danh sách |
+| U01 | Trang Quy định còn "Lưu tham số", "Lưu danh mục" | `SaveButton` cho đổi tên | Mọi nút chỉ ghi "Lưu"; tiêu đề khung nói rõ đang lưu gì |
+
+## 9. Lưu ý khi nâng cấp
 
 - Chạy `npm run db:migrate` trong `backend/` (Docker tự chạy). Migration sẽ dừng nếu dữ liệu cũ vi phạm ràng buộc, chẳng hạn phiếu có số tiền bằng 0.
 - File sao lưu tải về không chứa mật khẩu. Khi khôi phục, tài khoản đang có trên máy chủ giữ mật khẩu hiện tại; tài khoản không còn trên máy chủ bị khóa cho đến khi được đặt mật khẩu mới.
 - File sao lưu tạo trước đợt 2 vẫn khôi phục được: tham số nhận ngày áp dụng mặc định 01/01/2025, phiếu thưởng cũ được gắn với thành tích khi khớp duy nhất theo người nhận và định mức.
 - Bản sao lưu trên máy chủ nằm trong `BACKUP_DIR` và có chứa mật khẩu đã băm, nên không đưa thư mục này lên Git.
 
-## 9. Chưa làm
+## 10. Chưa làm
 
 - Báo cáo ghi ASP.NET và SQL Server, còn code dùng Express và SQLite. Nhóm cần chọn sửa báo cáo hay sửa code.
 - Chưa lưu ảnh chân dung thành viên.

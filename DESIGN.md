@@ -38,7 +38,7 @@ Light is the default. `Alt+T` or the header button switches to dark. Both themes
 | :--- | :--- |
 | `actions.tsx` | One component per common action: `SaveButton`, `AddButton`, `EditButton`, `CancelButton`, `CloseButton`, `PrintButton`, `ExportCsvButton`, `ResetFilterButton`, `RetryButton`, and `FormActions` |
 | `Dialog.tsx` | `ModalDialog`, `ConfirmDialog`, `DeleteButton` |
-| `Field.tsx` | `HeritageForm`, `Field`, `MoneyInput` |
+| `Field.tsx` | `HeritageForm`, `Field`, `MoneyField` |
 | `Primitives.tsx` | `PageHeader`, `HeritageCard`, `FieldGroup`, `FeedbackBanner`, `StatusBadge`, `SegmentedControl` |
 | `Charts.tsx` | `ColumnChart`, `BarChart` |
 | `PeriodPicker.tsx`, `DateInput.tsx`, `PrintSheet.tsx` | Period filter, date entry, printed sheet |
@@ -48,7 +48,7 @@ Do not write a page-level button for an action that already has a component: tex
 **Order and place**
 
 - Page header, right side: links to other screens, then Xuất CSV, In, and the main button last.
-- Form: `* bắt buộc nhập` on the left; Hủy then Lưu at the bottom right. Lưu names what it saves only where a screen has two forms.
+- Form: `* bắt buộc nhập` on the left; Hủy then Lưu at the bottom right. The button always reads "Lưu"; the card title says what is saved.
 - Dialog: "Đóng" with an X at the top right, Hủy or Đóng at the bottom right. A delete dialog names the object and the consequence, and starts on Hủy.
 - Lists: filters in a titled card, reset at the right end, row actions right-aligned with Xóa last.
 
@@ -56,15 +56,21 @@ Do not write a page-level button for an action that already has a component: tex
 
 - Opening a screen with a form or filter puts the cursor in its first field; other screens leave it alone.
 - `useFocusTrap` keeps Tab inside the top layer, closes on Esc and returns focus to the opener.
+- `useFocusKeeper` covers controls that disappear after saving, deleting or closing a message: focus moves to the redrawn control, the same control in the next row, or the list heading.
+- `MoneyField` groups digits while typing and keeps the caret in place. Text that is not a whole amount stays as typed, shows an error and blocks saving; it is never turned into another number.
+- After saving, filters that would hide the saved row are cleared.
+- Table headings stay visible while scrolling (`table-scroll`): under the top bar from 1366 px, inside a scroll box on narrower screens.
 - `useUnsaved` compares a form with its last saved values. Leaving by menu, shortcut, Back, tree switch, sign-out or closing a dialog asks first only if something changed.
 - Shortcuts are listed once in `utils/shortcuts.ts`; the menu, the "Phím tắt" dialog (`F1`) and the key handlers read that list. Plain keys do nothing while typing.
 
 ## 5. Charts
 
-Plain HTML and CSS bars, no chart library. Each chart has a title, the unit, a value on every non-zero bar and, for two or more series, a legend.
+Plain HTML and CSS bars, no chart library. Each chart has a title and the unit. A single series has its value on top of each bar; two or more series have a legend with the values in rows under the axis.
 
 - Series colours are fixed per meaning: 1 for births, income and single-series charts; 2 for marriages and expenses; 3 for deaths and balance (`--chart-1..3`). They pass the colour-blind and contrast checks on both panels.
 - Long ranges are grouped (5, 10, 20 years; months, quarters, years for the fund). The report states the grouping under the chart.
+- The gap between groups is at least three times the gap between bars of one group. Narrow screens scroll the chart sideways instead of squeezing it.
+- Fund charts pick nghìn, triệu or tỷ đồng from the largest amount, and only cover the chosen dates: a balance bar is the balance at the end of its part of the range.
 - On paper each series also gets its own fill pattern.
 
 ## 6. Print
@@ -78,5 +84,5 @@ Panels fade in (`animate-unfurl`), and leaves or embers drift behind the login p
 ## 8. Layout
 
 - **Desktop (1280 px and wider)**: menu rail, top bar, content up to about 1360 px. Tables fit 1366 px without sideways scrolling.
-- **Pedigree**: detailed plaques at a readable zoom; "Xem toàn cây" switches to name-only plaques and hides the right column so the whole tree fits.
+- **Pedigree**: detailed plaques at a readable zoom; "Xem toàn cây" switches to name-only plaques and hides the right column so the whole tree fits. Searching scrolls to the first match and marks it; Enter or the Người trước, Người kế tiếp buttons step through the rest. Longevity feasts and the family note sit below the tree.
 - **Mobile (390 px)**: menu drawer, bottom bar, stacked forms; wide tables scroll inside their card.
