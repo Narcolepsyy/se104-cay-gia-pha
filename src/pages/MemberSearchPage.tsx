@@ -24,6 +24,7 @@ import {
   type MemberSearchParams,
   type SortField,
 } from '../api/members';
+import { useEntryState } from '../hooks/useEntryState';
 import { useDebouncedValue, useMemberSearch } from '../hooks/useMemberSearch';
 import {
   HeritageCard,
@@ -53,18 +54,18 @@ export const MemberSearchPage: React.FC = () => {
   const { db, activeTree, treeMembers, navigate, canAccess } = useGenealogy();
   const treeId = activeTree?.maCayGiaPha;
 
-  const [keyword, setKeyword] = useState('');
-  const [filterDoi, setFilterDoi] = useState('all');
-  const [filterQueQuan, setFilterQueQuan] = useState('all');
-  const [filterNgheNghiep, setFilterNgheNghiep] = useState('all');
-  const [filterGioiTinh, setFilterGioiTinh] = useState('all');
-  const [filterTrangThai, setFilterTrangThai] = useState('all');
-  const [yearFromInput, setYearFromInput] = useState('');
-  const [yearToInput, setYearToInput] = useState('');
-  const [sortBy, setSortBy] = useState<SortField>('doi');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [keyword, setKeyword] = useEntryState('tu-khoa', '');
+  const [filterDoi, setFilterDoi] = useEntryState('doi', 'all');
+  const [filterQueQuan, setFilterQueQuan] = useEntryState('que-quan', 'all');
+  const [filterNgheNghiep, setFilterNgheNghiep] = useEntryState('nghe-nghiep', 'all');
+  const [filterGioiTinh, setFilterGioiTinh] = useEntryState('gioi-tinh', 'all');
+  const [filterTrangThai, setFilterTrangThai] = useEntryState('trang-thai', 'all');
+  const [yearFromInput, setYearFromInput] = useEntryState('nam-tu', '');
+  const [yearToInput, setYearToInput] = useEntryState('nam-den', '');
+  const [sortBy, setSortBy] = useEntryState<SortField>('sap-xep', 'doi');
+  const [sortDir, setSortDir] = useEntryState<'asc' | 'desc'>('chieu', 'asc');
+  const [page, setPage] = useEntryState('trang', 1);
+  const [pageSize, setPageSize] = useEntryState('so-dong', 20);
 
   const [printRows, setPrintRows] = useState<MemberSearchItem[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -110,7 +111,7 @@ export const MemberSearchPage: React.FC = () => {
     yearFromInput === debouncedYearFrom &&
     yearToInput === debouncedYearTo;
 
-  // Bộ lọc + sắp xếp (không gồm phân trang) — dùng chung cho bảng, In và Xuất Excel (CSV).
+  // Bộ lọc + sắp xếp (không gồm phân trang) — dùng chung cho bảng, In và Xuất CSV.
   const filterParams = useMemo<MemberSearchParams>(() => {
     const p: MemberSearchParams = { sortBy, sortDir };
     const q = debouncedKeyword.trim();

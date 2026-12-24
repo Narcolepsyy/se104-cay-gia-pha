@@ -6,10 +6,12 @@ import {
   GitCompareArrows,
   Printer,
   Sparkles,
+  UserPlus,
 } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { KinshipResult } from '../utils/kinship';
 import { resolveKinshipApi } from '../services/kinshipApi';
+import { useEntryState } from '../hooks/useEntryState';
 import { formatDateVN, todayIso } from '../utils/format';
 import { Field, RequiredNote } from '../components/ui/Field';
 import { PrintSheet } from '../components/ui/PrintSheet';
@@ -24,14 +26,18 @@ import { AncestralAvatar } from '../components/ui/ArchivalComponents';
 import { AncestralHallIcon } from '../components/ui/ArchivalIcons';
 
 export const KinshipLookupPage: React.FC = () => {
-  const { activeTree, activeTreeId, treeMembers, prefill, clearPrefill } = useGenealogy();
+  const { activeTree, activeTreeId, treeMembers, prefill, clearPrefill, navigate, canWrite } =
+    useGenealogy();
+  const enoughMembers = treeMembers.length >= 2;
 
-  const [memberAId, setMemberAId] = useState(
+  const [memberAId, setMemberAId] = useEntryState(
+    'xung-ho-a',
     treeMembers.find((m) => m.maThanhVien === 'TV015')?.maThanhVien ??
       treeMembers[treeMembers.length - 1]?.maThanhVien ??
       ''
   );
-  const [memberBId, setMemberBId] = useState(
+  const [memberBId, setMemberBId] = useEntryState(
+    'xung-ho-b',
     treeMembers.find((m) => m.maThanhVien === 'TV012')?.maThanhVien ??
       treeMembers[0]?.maThanhVien ??
       ''
@@ -50,7 +56,7 @@ export const KinshipLookupPage: React.FC = () => {
   }, [prefill, clearPrefill, treeMembers]);
 
   useEffect(() => {
-    if (treeMembers.length >= 2) {
+    if (enoughMembers) {
       if (!treeMembers.some((m) => m.maThanhVien === memberAId)) {
         setMemberAId(treeMembers[treeMembers.length - 1].maThanhVien);
       }
@@ -58,11 +64,11 @@ export const KinshipLookupPage: React.FC = () => {
         setMemberBId(treeMembers[0].maThanhVien);
       }
     }
-  }, [treeMembers, memberAId, memberBId]);
+  }, [treeMembers, enoughMembers, memberAId, memberBId]);
 
   const fetchKinship = useCallback(
     async (signal?: AbortSignal) => {
-      if (!memberAId || !memberBId || memberAId === memberBId) {
+      if (!enoughMembers || !memberAId || !memberBId || memberAId === memberBId) {
         setResult(null);
         setError(null);
         setLoading(false);
@@ -81,7 +87,7 @@ export const KinshipLookupPage: React.FC = () => {
       setResult(res.data);
       setLoading(false);
     },
-    [activeTreeId, memberAId, memberBId]
+    [activeTreeId, enoughMembers, memberAId, memberBId]
   );
 
   useEffect(() => {
@@ -131,6 +137,7 @@ export const KinshipLookupPage: React.FC = () => {
           <SecondaryButton
             type="button"
             onClick={handleSwap}
+            disabled={!enoughMembers}
             className="text-xs py-1.5 px-3"
             icon={<ArrowLeftRight className="h-3.5 w-3.5 text-[#E5C682]" />}
           >
@@ -138,7 +145,28 @@ export const KinshipLookupPage: React.FC = () => {
           </SecondaryButton>
         }
       >
-        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-11">
+        {!enoughMembers && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-[#C8BCA8]">
+              {treeMembers.length === 0
+                ? 'Cây gia phả này chưa có thành viên nào.'
+                : `Cây gia phả này mới có một thành viên là ${treeMembers[0].hoTen}.`}{' '}
+              Cần ít nhất hai thành viên để tra cứu cách xưng hô.
+            </p>
+            {canWrite('tiep-nhan') && (
+              <SecondaryButton
+                type="button"
+                icon={<UserPlus className="h-4 w-4" />}
+                onClick={() => navigate('tiep-nhan')}
+              >
+                Tiếp nhận thành viên
+              </SecondaryButton>
+            )}
+          </div>
+        )}
+        <div
+          className={`grid-cols-1 items-start gap-4 md:grid-cols-11 ${enoughMembers ? 'grid' : 'hidden'}`}
+        >
           <Field className="md:col-span-5" label="Thành viên A" required>
             <select
               value={memberAId}
@@ -183,7 +211,7 @@ export const KinshipLookupPage: React.FC = () => {
           </Field>
         </div>
 
-        <RequiredNote />
+        {enoughMembers && <RequiredNote />}
 
         {samplePairs.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#C9A45C]/18 pt-3.5">

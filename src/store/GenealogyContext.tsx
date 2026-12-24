@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type {
   ActionResult,
   CayGiaPha,
@@ -34,6 +35,7 @@ import {
   setAuthToken,
 } from '../services/apiClient';
 import { fetchBootstrapApi } from '../services/bootstrapApi';
+import { rememberScroll, restoreScroll, scrollToTop } from '../utils/historyState';
 import { pathOfScreen, screenOfPath } from '../utils/screens';
 
 const LEGACY_DB_KEY = 'giaphaviet_db_v2';
@@ -239,19 +241,31 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (!screenOfPath(window.location.pathname)) {
       window.history.replaceState(null, '', pathOfScreen('dashboard'));
     }
+    // Trình duyệt tự cuộn trước khi màn hình cũ kịp vẽ lại, nên ứng dụng tự lo vị trí cuộn
+    window.history.scrollRestoration = 'manual';
+    let stopRestoring: (() => void) | undefined;
     const onPopState = () => {
-      setPrefill(null);
-      setActiveScreen(screenOfPath(window.location.pathname) ?? 'dashboard');
+      stopRestoring?.();
+      flushSync(() => {
+        setPrefill(null);
+        setActiveScreen(screenOfPath(window.location.pathname) ?? 'dashboard');
+      });
+      stopRestoring = restoreScroll();
     };
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    return () => {
+      stopRestoring?.();
+      window.removeEventListener('popstate', onPopState);
+    };
   }, []);
 
   const openScreen = (screen: ScreenId) => {
     if (screenOfPath(window.location.pathname) !== screen) {
+      rememberScroll();
       window.history.pushState(null, '', pathOfScreen(screen));
     }
     setActiveScreen(screen);
+    scrollToTop();
   };
 
   useEffect(() => {

@@ -4,6 +4,7 @@ import { useGenealogy } from '../store/GenealogyContext';
 import { downloadCsv, formatDateVN, todayIso } from '../utils/format';
 import { checkInteger, collectErrors, type FieldErrors } from '../utils/validate';
 import { Field, HeritageForm, RequiredNote } from '../components/ui/Field';
+import { useEntryState } from '../hooks/useEntryState';
 import { PrintSheet } from '../components/ui/PrintSheet';
 import {
   FeedbackBanner,
@@ -31,9 +32,12 @@ export const AnnualReportPage: React.FC = () => {
   const { activeTree } = useGenealogy();
   const currentYear = new Date().getFullYear();
 
-  const [fromYear, setFromYear] = useState(String(currentYear - 4));
-  const [toYear, setToYear] = useState(String(currentYear));
-  const [appliedRange, setAppliedRange] = useState({ from: currentYear - 4, to: currentYear });
+  const [fromYear, setFromYear] = useEntryState('bao-cao-tu', String(currentYear - 4));
+  const [toYear, setToYear] = useEntryState('bao-cao-den', String(currentYear));
+  const [appliedRange, setAppliedRange] = useEntryState('bao-cao-ky', {
+    from: currentYear - 4,
+    to: currentYear,
+  });
   const [yearErrors, setYearErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [serverDemographics, setServerDemographics] = useState<DemographicsRow[] | null>(null);
@@ -96,6 +100,7 @@ export const AnnualReportPage: React.FC = () => {
     if (Object.keys(problems).length > 0) {
       // Không để số liệu của kỳ trước nằm dưới một khoảng năm sai
       setYearErrors(problems);
+      setError(null);
       setServerDemographics(null);
       setServerAchievements(null);
       return;
@@ -183,14 +188,14 @@ export const AnnualReportPage: React.FC = () => {
               onClick={handleExport}
               disabled={!ready}
             >
-              Xuất Excel tăng giảm
+              Xuất CSV tăng giảm
             </SecondaryButton>
             <SecondaryButton
               icon={<Download className="h-4 w-4" />}
               onClick={handleExportAchievements}
               disabled={!ready}
             >
-              Xuất Excel thành tích
+              Xuất CSV thành tích
             </SecondaryButton>
             <SecondaryButton
               icon={<Printer className="h-4 w-4" />}
