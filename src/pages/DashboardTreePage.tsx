@@ -480,6 +480,7 @@ export const DashboardTreePage: React.FC = () => {
   );
 
   const treeContentRef = useRef<HTMLDivElement>(null);
+  const searchBarRef = useRef<HTMLElement>(null);
   const [crossSpouseSegments, setCrossSpouseSegments] = useState<
     Array<{
       key: string;
@@ -562,20 +563,26 @@ export const DashboardTreePage: React.FC = () => {
   const currentMatch = matches[matchPosition] ?? null;
   const stepMatch = (direction: 1 | -1) => setMatchIndex((index) => index + direction);
 
-  // Đưa người vừa tìm thấy vào giữa màn hình; đợi ngừng gõ rồi mới cuộn
+  // Người vừa tìm thấy thuộc đời đang ẩn thì mở lại đủ đời; người dùng tự chọn đời sau đó thì giữ nguyên
   useEffect(() => {
     if (!currentMatch) return;
-    if (currentMatch.doi > effectiveMaxGen) {
-      setMaxGenFilter(null);
-      return;
-    }
+    setMaxGenFilter((max) => (max !== null && currentMatch.doi > max ? null : max));
+  }, [currentMatch, matchIndex, searchKey]);
+
+  // Đưa người vừa tìm thấy vào giữa màn hình; mỗi phím gõ thêm lại đợi ngừng gõ rồi mới cuộn
+  useEffect(() => {
+    if (!currentMatch) return;
     const timer = window.setTimeout(() => {
-      treeContentRef.current
-        ?.querySelector(`[data-member-id="${CSS.escape(currentMatch.maThanhVien)}"]`)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+      const card = treeContentRef.current?.querySelector<HTMLElement>(
+        `[data-member-id="${CSS.escape(currentMatch.maThanhVien)}"]`
+      );
+      if (!card) return;
+      // Chừa chỗ cho khung tìm kiếm đang dính phía trên, nhất là trên màn hình nhỏ
+      card.style.scrollMarginTop = `${searchBarRef.current?.offsetHeight ?? 0}px`;
+      card.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [currentMatch, matchIndex, effectiveMaxGen, overview]);
+  }, [currentMatch, matchIndex, searchText, effectiveMaxGen, overview]);
 
   const upcomingGio = useMemo(() => {
     return treeEvents
@@ -787,7 +794,12 @@ export const DashboardTreePage: React.FC = () => {
           />
         </div>
       )}
-      <section className="no-print flex flex-wrap items-center justify-between gap-4 border-b border-line bg-panel px-5 py-3 sm:px-7">
+      <section
+        ref={searchBarRef}
+        className={`no-print flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-line bg-panel px-5 py-3 sm:px-7 ${
+          searchKey ? 'sticky top-[3.15rem] z-20' : ''
+        }`}
+      >
         <div className="min-w-0">
           <div className="text-xs text-muted">
             Phả đồ trực quan, {activeTree?.loaiCay ?? 'Họ Nội'}, mã cây {activeTree?.maCayGiaPha}
@@ -830,6 +842,46 @@ export const DashboardTreePage: React.FC = () => {
             <AddButton onClick={() => navigate('tiep-nhan')}>Thêm thành viên</AddButton>
           )}
         </div>
+        {searchKey && !graphLoading && !graphError && (
+          <div
+            role="status"
+            className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[2px] border border-l-4 border-line border-l-action bg-action-soft px-4 py-2 text-sm text-strong"
+          >
+            {currentMatch ? (
+              <>
+                <span className="min-w-0 flex-1 basis-52">
+                  Tìm thấy <strong>{matches.length}</strong> thành viên khớp với “{searchText.trim()}
+                  ”. Đang xem <strong>{currentMatch.hoTen}</strong>, đời {currentMatch.doi}
+                  {matches.length > 1 && ` (người thứ ${matchPosition + 1}/${matches.length})`}.
+                  {currentMatch.doi > effectiveMaxGen &&
+                    ` Người này đang ẩn vì phả đồ chỉ hiện đến đời ${effectiveMaxGen}.`}
+                </span>
+                {matches.length > 1 && (
+                  <div className="flex gap-1.5">
+                    <SecondaryButton
+                      compact
+                      title="Người trước (Shift+Enter trong ô tìm)"
+                      icon={<ChevronLeft className="h-4 w-4" />}
+                      onClick={() => stepMatch(-1)}
+                    >
+                      Người trước
+                    </SecondaryButton>
+                    <SecondaryButton
+                      compact
+                      title="Người kế tiếp (Enter trong ô tìm)"
+                      icon={<ChevronRight className="h-4 w-4" />}
+                      onClick={() => stepMatch(1)}
+                    >
+                      Người kế tiếp
+                    </SecondaryButton>
+                  </div>
+                )}
+              </>
+            ) : (
+              <span>Không có thành viên nào trên phả đồ khớp với “{searchText.trim()}”.</span>
+            )}
+          </div>
+        )}
       </section>
 
       <section
@@ -868,44 +920,6 @@ export const DashboardTreePage: React.FC = () => {
           />
         )}
       </section>
-      {searchKey && !graphLoading && !graphError && (
-        <div
-          role="status"
-          className="no-print sticky top-[3.15rem] z-20 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-l-4 border-b-line border-l-action bg-action-soft px-5 py-2 text-sm text-strong sm:px-7"
-        >
-          {currentMatch ? (
-            <>
-              <span className="min-w-0 flex-1 basis-52">
-                Tìm thấy <strong>{matches.length}</strong> thành viên khớp với “{searchText.trim()}
-                ”. Đang xem <strong>{currentMatch.hoTen}</strong>, đời {currentMatch.doi}
-                {matches.length > 1 && ` (người thứ ${matchPosition + 1}/${matches.length})`}.
-              </span>
-              {matches.length > 1 && (
-                <div className="flex gap-1.5">
-                  <SecondaryButton
-                    compact
-                    title="Người trước (Shift+Enter trong ô tìm)"
-                    icon={<ChevronLeft className="h-4 w-4" />}
-                    onClick={() => stepMatch(-1)}
-                  >
-                    Người trước
-                  </SecondaryButton>
-                  <SecondaryButton
-                    compact
-                    title="Người kế tiếp (Enter trong ô tìm)"
-                    icon={<ChevronRight className="h-4 w-4" />}
-                    onClick={() => stepMatch(1)}
-                  >
-                    Người kế tiếp
-                  </SecondaryButton>
-                </div>
-              )}
-            </>
-          ) : (
-            <span>Không có thành viên nào trên phả đồ khớp với “{searchText.trim()}”.</span>
-          )}
-        </div>
-      )}
       <div className="flex flex-1 flex-col xl:flex-row min-h-0">
         <section className="handscroll-canvas relative flex min-w-0 flex-1 flex-col justify-between overflow-hidden">
           <img

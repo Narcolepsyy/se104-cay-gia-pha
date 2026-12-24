@@ -151,14 +151,24 @@ Một kỳ vọng test cũ đã đổi: rà soát mừng thọ của năm 2026 t
 | V12, U08 | Lưu hoặc xóa xong thì con trỏ mất, phải Tab lại từ menu | Nút mở đã bị vẽ lại hoặc bị xóa | `useFocusKeeper` đưa con trỏ về nút đó, nút cùng loại ở dòng kế bên, hoặc tiêu đề danh sách |
 | U01 | Trang Quy định còn "Lưu tham số", "Lưu danh mục" | `SaveButton` cho đổi tên | Mọi nút chỉ ghi "Lưu"; tiêu đề khung nói rõ đang lưu gì |
 
-## 9. Lưu ý khi nâng cấp
+## 9. Đợt 7: năm lỗi nhỏ của lần chấm thứ ba
+
+| Mã | Lỗi | Nguyên nhân | Cách sửa |
+| :--- | :--- | :--- | :--- |
+| X01 | Gõ tên trên phả đồ với tốc độ bình thường thì trang cuộn đi rồi bị kéo ngược về ô nhập, không thấy người tìm được | Trình duyệt cuộn về ô đang gõ ở mỗi phím, còn phả đồ chỉ cuộn khi kết quả đổi | Khung tìm kiếm dính dưới thanh trên cùng khi đang tìm; mỗi phím gõ thêm đều hẹn cuộn lại, có chừa chỗ cho khung này |
+| X02 | Bật chữ lớn, lọc sổ quỹ theo tháng thì mất số tháng và năm bị cắt | Các ô bị ép co lại trên một hàng | Chữ lớn hoặc màn hình dưới 1366 px thì bộ lọc được xuống hàng |
+| X03 | Màn hình 1280 px: nút Sửa, Xóa của bảng thành viên nằm ngoài khung, dòng sổ quỹ cao | Độ rộng cột tối thiểu dành cho điện thoại áp dụng cả cho máy tính | Chỉ áp dụng dưới 1024 px |
+| X04 | Đang tìm mà chọn số đời thì ô chọn tự nhảy về đủ đời | Mở lại đủ đời mỗi khi người tìm được bị ẩn | Chỉ mở lại khi tìm mới hoặc chuyển người; người dùng tự chọn thì giữ nguyên và ghi rõ người đó đang ẩn |
+| X05 | Thông báo dài ba dòng che tên cột | Vị trí tên cột tính theo thông báo một dòng | Tên cột bám theo chiều cao thật của thông báo |
+
+## 10. Lưu ý khi nâng cấp
 
 - Chạy `npm run db:migrate` trong `backend/` (Docker tự chạy). Migration sẽ dừng nếu dữ liệu cũ vi phạm ràng buộc, chẳng hạn phiếu có số tiền bằng 0.
 - File sao lưu tải về không chứa mật khẩu. Khi khôi phục, tài khoản đang có trên máy chủ giữ mật khẩu hiện tại; tài khoản không còn trên máy chủ bị khóa cho đến khi được đặt mật khẩu mới.
 - File sao lưu tạo trước đợt 2 vẫn khôi phục được: tham số nhận ngày áp dụng mặc định 01/01/2025, phiếu thưởng cũ được gắn với thành tích khi khớp duy nhất theo người nhận và định mức.
 - Bản sao lưu trên máy chủ nằm trong `BACKUP_DIR` và có chứa mật khẩu đã băm, nên không đưa thư mục này lên Git.
 
-## 10. Chưa làm
+## 11. Chưa làm
 
 - Báo cáo ghi ASP.NET và SQL Server, còn code dùng Express và SQLite. Nhóm cần chọn sửa báo cáo hay sửa code.
 - Chưa lưu ảnh chân dung thành viên.

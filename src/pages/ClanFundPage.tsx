@@ -867,7 +867,7 @@ export const ClanFundPage: React.FC = () => {
         subtitle={periodValid ? criteria : undefined}
         bodyClassName="p-0"
       >
-        <div className="flex flex-wrap items-start gap-3 px-5 py-4 xl:flex-nowrap">
+        <div className="flex flex-wrap items-start gap-3 px-5 py-4 min-[1366px]:flex-nowrap [.text-elderly_&]:flex-wrap">
           <PeriodPicker
             value={period}
             firstYear={Number(firstDay.slice(0, 4))}

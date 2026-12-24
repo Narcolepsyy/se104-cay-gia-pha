@@ -358,8 +358,8 @@
     max-height: 75vh;
     overflow: auto;
   }
-  /* Màn hình hẹp đã cuộn ngang được nên cột chữ không cần co lại, tránh dòng cao bất thường */
-  @media (max-width: 1365px) {
+  /* Điện thoại, máy tính bảng đã cuộn ngang được nên cột chữ không cần co lại, tránh dòng cao bất thường */
+  @media (max-width: 1023px) {
     .table-scroll td + td:not(.text-center, .text-right, .cell-text) {
       min-width: 7.5rem;
     }
@@ -371,7 +371,7 @@
       overflow: visible;
     }
     :has(> .feedback-banner) .table-scroll {
-      --table-head-top: 6.45rem;
+      --table-head-top: calc(3.15rem + var(--feedback-height));
     }
   }
   /* Nút trong bảng nhận con trỏ bằng phím Tab thì không nấp dưới tên cột */

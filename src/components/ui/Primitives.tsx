@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import { CloseButton, RetryButton } from './actions';
 import { BrassCorner, CloudDivider } from './HeritageArt';
@@ -92,8 +92,24 @@ export const FeedbackBanner: React.FC<{
   onClose?: () => void;
 }> = ({ type, message, onRetry, onClose }) => {
   const { icon: Icon, tone } = FEEDBACK_STYLES[type];
+  const bannerRef = useRef<HTMLDivElement>(null);
+
+  // Tên cột của bảng dính ngay dưới thông báo, dù thông báo dài mấy dòng
+  useLayoutEffect(() => {
+    const banner = bannerRef.current;
+    const container = banner?.parentElement;
+    if (!banner || !container) return;
+    const measure = () =>
+      container.style.setProperty('--feedback-height', `${banner.offsetHeight}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(banner);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div
+      ref={bannerRef}
       role={type === 'error' ? 'alert' : 'status'}
       className={`feedback-banner no-print animate-seal-in mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[2px] border border-l-4 px-4 py-2 text-sm font-medium ${tone}`}
     >
