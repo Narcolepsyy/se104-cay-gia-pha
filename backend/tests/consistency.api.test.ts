@@ -57,11 +57,20 @@ test('G02: lịch sự kiện của một năm chỉ có sự kiện và lễ gi
     const events = await eventsOf(year);
     assert.ok(events.every((ev) => ev.displaySolarDate.startsWith(`${year}-`)));
     assert.equal(events.filter((ev) => ev.loaiSuKien === 'Giỗ').length, 3);
-    assert.equal(events.some((ev) => ev.maSuKien === 'SK005'), year === 2026);
+    assert.equal(
+      events.some((ev) => ev.maSuKien === 'SK005'),
+      year === 2026
+    );
   }
   // Trước năm mất thì chưa có giỗ: TV005 mất 30/11/2018
-  assert.equal((await eventsOf(2018)).some((ev) => ev.maSuKien === 'SK003'), false);
-  assert.equal((await eventsOf(2019)).some((ev) => ev.maSuKien === 'SK003'), true);
+  assert.equal(
+    (await eventsOf(2018)).some((ev) => ev.maSuKien === 'SK003'),
+    false
+  );
+  assert.equal(
+    (await eventsOf(2019)).some((ev) => ev.maSuKien === 'SK003'),
+    true
+  );
 });
 
 test('G19: lễ giỗ đầu vào năm âm lịch sau, không phải chính ngày mất', async () => {
@@ -70,15 +79,25 @@ test('G19: lễ giỗ đầu vào năm âm lịch sau, không phải chính ngà
   const first = firstAnniversaryAfterDeath(lunar.day, lunar.month, deathDay);
   assert.ok(first > isoDay(300));
 
-  const created = await call('POST', `${TREE}/deaths`, deathOf('TV017', `${deathDay}T08:00`, 'TV012'));
+  const created = await call(
+    'POST',
+    `${TREE}/deaths`,
+    deathOf('TV017', `${deathDay}T08:00`, 'TV012')
+  );
   assert.equal(created.status, 201, created.message);
   assert.equal(created.data.event.ngayDienRa, first);
   const events = (await call('GET', `${TREE}/events?year=${deathDay.slice(0, 4)}`)).data.events;
-  assert.equal(events.some((ev: any) => ev.maNhanVatChinh === 'TV017'), first.startsWith(deathDay.slice(0, 4)));
+  assert.equal(
+    events.some((ev: any) => ev.maNhanVatChinh === 'TV017'),
+    first.startsWith(deathDay.slice(0, 4))
+  );
   const nextYear = (await call('GET', `${TREE}/events?year=${first.slice(0, 4)}`)).data.events;
   const anniversary = nextYear.find((ev: any) => ev.maNhanVatChinh === 'TV017');
   assert.equal(anniversary.nextAnniversary.solarIso, first);
-  assert.equal((await call('DELETE', `${TREE}/deaths/${created.data.death.maKetThuc}`)).status, 200);
+  assert.equal(
+    (await call('DELETE', `${TREE}/deaths/${created.data.death.maKetThuc}`)).status,
+    200
+  );
 });
 
 test('G07, G03: tổng phúng viếng một người không quá định mức; còn phiếu thì không xóa hồ sơ kết thúc', async () => {
@@ -107,7 +126,12 @@ test('G07, G03: tổng phúng viếng một người không quá định mức; 
   // Sửa phiếu: số cũ của chính phiếu đó không bị tính hai lần
   const url = `${FUND}/disbursements/${id}`;
   assert.equal((await call('PUT', url, { ...condolence, note: 'Sửa ghi chú' })).status, 200);
-  assertFieldError(await call('PUT', url, { ...condolence, amount: 1_500_001 }), 400, 'amount', /1\.500\.000 đ/);
+  assertFieldError(
+    await call('PUT', url, { ...condolence, amount: 1_500_001 }),
+    400,
+    'amount',
+    /1\.500\.000 đ/
+  );
 
   const blocked = await call('DELETE', deathUrl);
   assert.equal(blocked.status, 409);
@@ -140,14 +164,30 @@ test('G17: định mức bằng 0 thì báo không chi được; phiếu cũ v�
 });
 
 test('G14: sửa phiếu quỹ theo đúng các ràng buộc khi lập, mã phiếu và thủ quỹ giữ nguyên', async () => {
-  const receipt = { memberId: 'TV012', reasonId: 'LTC01', date: today, amount: 700_000, note: 'Lần 1' };
+  const receipt = {
+    memberId: 'TV012',
+    reasonId: 'LTC01',
+    date: today,
+    amount: 700_000,
+    note: 'Lần 1',
+  };
   const created = (await call('POST', `${FUND}/receipts`, receipt)).data;
   const url = `${FUND}/receipts/${created.maPhieuThu}`;
   const edited = await call('PUT', url, { ...receipt, amount: 650_000, note: 'Lần 2' });
   assert.equal(edited.status, 200, edited.message);
   assert.deepEqual(edited.data, { ...created, soTienThu: 650_000, ghiChu: 'Lần 2' });
-  assertFieldError(await call('PUT', url, { ...receipt, date: isoDay(1) }), 400, 'date', /tương lai/);
-  assertFieldError(await call('PUT', url, { ...receipt, reasonId: 'LTC06' }), 400, 'reasonId', /Thu/);
+  assertFieldError(
+    await call('PUT', url, { ...receipt, date: isoDay(1) }),
+    400,
+    'date',
+    /tương lai/
+  );
+  assertFieldError(
+    await call('PUT', url, { ...receipt, reasonId: 'LTC06' }),
+    400,
+    'reasonId',
+    /Thu/
+  );
   assert.equal((await call('PUT', url, receipt, member)).status, 403);
   assert.equal((await call('PUT', `${FUND}/receipts/PT999`, receipt)).status, 404);
 
@@ -157,9 +197,22 @@ test('G14: sửa phiếu quỹ theo đúng các ràng buộc khi lập, mã phi�
   const spent = await call('POST', `${FUND}/disbursements`, spend);
   assert.equal(spent.status, 201, spent.message);
   const spentUrl = `${FUND}/disbursements/${spent.data.maPhieuChi}`;
-  assertFieldError(await call('PUT', url, { ...receipt, amount: 649_999 }), 409, 'amount', /thiếu 1 đ/);
-  assertFieldError(await call('PUT', spentUrl, { ...spend, amount: balance + 1 }), 409, 'amount', /tồn quỹ/);
-  assert.equal((await call('PUT', spentUrl, { ...spend, amount: balance - 5 })).data.soTienChi, balance - 5);
+  assertFieldError(
+    await call('PUT', url, { ...receipt, amount: 649_999 }),
+    409,
+    'amount',
+    /thiếu 1 đ/
+  );
+  assertFieldError(
+    await call('PUT', spentUrl, { ...spend, amount: balance + 1 }),
+    409,
+    'amount',
+    /tồn quỹ/
+  );
+  assert.equal(
+    (await call('PUT', spentUrl, { ...spend, amount: balance - 5 })).data.soTienChi,
+    balance - 5
+  );
   assert.equal((await call('DELETE', spentUrl)).status, 200);
   assert.equal((await call('DELETE', url)).status, 200);
 
@@ -178,7 +231,11 @@ test('G14: sửa phiếu quỹ theo đúng các ràng buộc khi lập, mã phi�
   assert.equal(kept.status, 200, kept.message);
   assert.match(kept.data.ghiChu, /^Khen thưởng: .+\. Trao tại lễ họp họ$/);
   assertFieldError(
-    await call('PUT', rewardUrl, { ...asInput(first), memberId: second.maThanhVienNhan, achievementId: second.maGhiNhan }),
+    await call('PUT', rewardUrl, {
+      ...asInput(first),
+      memberId: second.maThanhVienNhan,
+      achievementId: second.maGhiNhan,
+    }),
     409,
     'achievementId',
     new RegExp(second.maPhieuChi)
@@ -203,7 +260,12 @@ test('G08: không ghi hai lần cùng một thành tích', async () => {
   const other = await call('POST', url, { ...input, noiDungThanhTich: 'Giải nhì môn Toán' });
   assert.equal(other.status, 201);
   assert.equal((await call('PUT', `${url}/${first}`, input)).status, 200, 'Lưu lại chính nó');
-  assertFieldError(await call('PUT', `${url}/${other.data.maGhiNhan}`, input), 409, 'noiDungThanhTich', /đã được ghi nhận/);
+  assertFieldError(
+    await call('PUT', `${url}/${other.data.maGhiNhan}`, input),
+    409,
+    'noiDungThanhTich',
+    /đã được ghi nhận/
+  );
   await call('DELETE', `${url}/${first}`);
   await call('DELETE', `${url}/${other.data.maGhiNhan}`);
 });
@@ -218,16 +280,28 @@ test('G09: ghi nhận kết thúc thì chuyển người chủ trì, gỡ lễ m
     diaDiem: 'Từ đường',
   });
   assert.equal(upcoming.status, 201, upcoming.message);
-  const death = await call('POST', `${TREE}/deaths`, deathOf('TV012', `${isoDay(-1)}T08:00`, 'TV009'));
+  const death = await call(
+    'POST',
+    `${TREE}/deaths`,
+    deathOf('TV012', `${isoDay(-1)}T08:00`, 'TV009')
+  );
   assert.equal(death.status, 201, death.message);
-  assert.match(death.message, /Nguyễn Minh An thay Nguyễn Quốc Bảo chủ trì 2 sự kiện: .*Lễ giỗ Ông Nguyễn Văn Thứ.*Họp mặt đầu xuân/);
+  assert.match(
+    death.message,
+    /Nguyễn Minh An thay Nguyễn Quốc Bảo chủ trì 2 sự kiện: .*Lễ giỗ Ông Nguyễn Văn Thứ.*Họp mặt đầu xuân/
+  );
   const hostOf = async (id: string) =>
     (await ctx.prisma.suKien.findUniqueOrThrow({ where: { maSuKien: id } })).maNguoiChuTri;
   assert.equal(await hostOf('SK003'), 'TV009');
   assert.equal(await hostOf(upcoming.data.maSuKien), 'TV009');
-  if (isoDay(-1) > '2026-09-02') assert.equal(await hostOf('SK005'), 'TV012', 'Việc đã qua giữ nguyên');
+  if (isoDay(-1) > '2026-09-02')
+    assert.equal(await hostOf('SK005'), 'TV012', 'Việc đã qua giữ nguyên');
 
-  const later = await call('POST', '/trees/CGP02/deaths', deathOf('TV020', '2026-01-01T08:00', 'TV021'));
+  const later = await call(
+    'POST',
+    '/trees/CGP02/deaths',
+    deathOf('TV020', '2026-01-01T08:00', 'TV021')
+  );
   assert.equal(later.status, 201, later.message);
   assert.match(later.message, /Đã gỡ lễ mừng thọ sau ngày mất: "Lễ Mừng Thượng thọ/);
   assert.equal(await ctx.prisma.suKien.count({ where: { maSuKien: 'SK007' } }), 0);
@@ -240,7 +314,12 @@ test('G09: ghi nhận kết thúc thì chuyển người chủ trì, gỡ lễ m
     ngayDienRa: '2036-02-01',
     diaDiem: '',
   };
-  assertFieldError(await call('POST', '/trees/CGP02/events', event), 400, 'maNhanVatChinh', /đã mất/);
+  assertFieldError(
+    await call('POST', '/trees/CGP02/events', event),
+    400,
+    'maNhanVatChinh',
+    /đã mất/
+  );
   assertFieldError(
     await call('PUT', `${TREE}/events/${upcoming.data.maSuKien}`, { maNguoiChuTri: 'TV012' }),
     400,

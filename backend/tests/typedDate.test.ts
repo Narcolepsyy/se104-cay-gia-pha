@@ -35,15 +35,30 @@ test('Gõ từng phím ngày kèm giờ 24h', () => {
 });
 
 test('Dán ngày từ nơi khác vào ô', () => {
-  for (const text of ['24/12/2025', '24122025', '2025-12-24', '  24 / 12 / 2025  ', '2025-12-24T08:30:00']) {
+  for (const text of [
+    '24/12/2025',
+    '24122025',
+    '2025-12-24',
+    '  24 / 12 / 2025  ',
+    '2025-12-24T08:30:00',
+  ]) {
     assert.equal(formatTypedDate(text), '24/12/2025', text);
   }
-  for (const text of ['24/12/2025 08:30', '2025-12-24T08:30', '2025-12-24 08:30:15', ' 24/12/2025   8:30 ']) {
+  for (const text of [
+    '24/12/2025 08:30',
+    '2025-12-24T08:30',
+    '2025-12-24 08:30:15',
+    ' 24/12/2025   8:30 ',
+  ]) {
     assert.equal(formatTypedDate(text, true), '24/12/2025 08:30', text);
   }
   assert.equal(editTypedDate('24122025', '01/02/2020', true), '24/12/2025', 'Dán đè lên ngày cũ');
   assert.equal(formatTypedDate('hôm nay'), 'hôm nay', 'Chữ lạ giữ nguyên để báo lỗi');
-  assert.equal(formatTypedDate('24/12/25 08:30', true), '24/12/25 08:30', 'Không đoán năm hai chữ số');
+  assert.equal(
+    formatTypedDate('24/12/25 08:30', true),
+    '24/12/25 08:30',
+    'Không đoán năm hai chữ số'
+  );
 });
 
 test('Xóa và sửa giữa ô không bị viết lại', () => {
@@ -66,7 +81,15 @@ test('Đổi chữ đã gõ sang dạng lưu trữ', () => {
   assert.equal(parseDateVN('29/02/2024'), '2024-02-29');
   assert.equal(parseDateVN('24/12/2025 8:30', true), '2025-12-24T08:30');
   assert.equal(parseDateVN('24/12/2025 0830', true), '2025-12-24T08:30');
-  for (const text of ['31/02/2025', '29/02/2025', '24/13/2025', '24/12/25', '24/112/2025', '24/12/', '']) {
+  for (const text of [
+    '31/02/2025',
+    '29/02/2025',
+    '24/13/2025',
+    '24/12/25',
+    '24/112/2025',
+    '24/12/',
+    '',
+  ]) {
     assert.equal(parseDateVN(text), null, text);
   }
   assert.equal(parseDateVN('24/12/2025', true), null, 'Thiếu giờ');
