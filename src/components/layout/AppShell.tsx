@@ -16,6 +16,7 @@ import {
   VolumeX,
   Wallet,
 } from 'lucide-react';
+import { useFocusKeeper } from '../../hooks/useFocusKeeper';
 import { topLayer, useFocusTrap } from '../../hooks/useFocusTrap';
 import { useGenealogy } from '../../store/GenealogyContext';
 import type { ScreenId } from '../../types/models';
@@ -145,6 +146,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     if (isTreeScreen || topLayer() || main.current?.contains(document.activeElement)) return;
     focusFirstField(main.current);
   }, [activeScreen, isTreeScreen]);
+  useFocusKeeper(main, activeScreen);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -325,10 +327,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 onClick={toggleTheme}
                 title="Đổi nền sáng, nền tối (Alt+T)"
                 aria-label={isLight ? 'Chuyển sang nền tối' : 'Chuyển sang nền sáng'}
-                icon={isLight ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                icon={isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
                 labelClass="hidden xl:inline"
               >
-                {isLight ? 'Nền sáng' : 'Nền tối'}
+                {isLight ? 'Nền tối' : 'Nền sáng'}
               </HeaderButton>
               <HeaderButton
                 onClick={() => setSoundEnabled(!soundEnabled)}

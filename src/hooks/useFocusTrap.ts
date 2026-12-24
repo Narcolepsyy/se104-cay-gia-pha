@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { firstField, isVisible } from '../utils/revealForm';
 
-const FOCUSABLE =
+export const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
 /** Các lớp đang mở chồng lên nhau; chỉ lớp trên cùng nhận phím Tab và Esc. */
 const layers: HTMLElement[] = [];
@@ -56,9 +56,8 @@ export function useFocusTrap(
       document.removeEventListener('keydown', onKeyDown);
       layers.splice(layers.indexOf(layer), 1);
       if (document.activeElement !== document.body) return;
-      if (opener.current instanceof HTMLElement && opener.current.isConnected) {
-        opener.current.focus({ preventScroll: true });
-      }
+      const target = opener.current;
+      if (target instanceof HTMLElement) target.focus({ preventScroll: true });
     };
   }, [container]);
 }

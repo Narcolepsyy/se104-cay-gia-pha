@@ -283,7 +283,7 @@ export const AccountsRbacPage: React.FC = () => {
         badge={`${accounts.length} tài khoản`}
         bodyClassName="p-0"
       >
-        <div className="overflow-x-auto">
+        <div className="table-scroll">
           <table className="archival-table">
             <thead>
               <tr>
@@ -296,7 +296,7 @@ export const AccountsRbacPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {loading ? (
+              {loading && accounts.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="cell-empty">
                     Đang tải danh sách tài khoản...
@@ -387,7 +387,7 @@ export const AccountsRbacPage: React.FC = () => {
           subtitle="Đánh dấu để cho phép, bỏ đánh dấu để chặn từng màn hình; thay đổi được lưu ngay."
           bodyClassName="p-0"
         >
-          <div className="overflow-x-auto">
+          <div className="table-scroll">
             <table className="archival-table">
               <thead>
                 <tr>
@@ -400,7 +400,7 @@ export const AccountsRbacPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {loading ? (
+                {loading && roles.length === 0 ? (
                   <tr>
                     <td colSpan={Math.max(roles.length + 1, 2)} className="cell-empty">
                       Đang tải bảng phân quyền...

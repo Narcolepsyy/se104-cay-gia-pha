@@ -14,7 +14,7 @@ import { DateInput } from '../components/ui/DateInput';
 import { PrintSheet } from '../components/ui/PrintSheet';
 import { useUnsaved } from '../hooks/useUnsaved';
 import { useEntryState } from '../hooks/useEntryState';
-import { daysUntilSolarDate, formatLunarShort } from '../utils/lunar';
+import { daysUntilSolarDate, formatLunarShort, solarIsoToLunar } from '../utils/lunar';
 import {
   createEventApi,
   deleteEventApi,
@@ -162,6 +162,9 @@ export const EventsAnniversaryPage: React.FC = () => {
     [activeTreeId, filterYear, filterType, filterMonthAL, onlyUpcoming, fallbackReminderDays]
   );
 
+  // Đổi cây thì không để sự kiện của cây cũ nằm lại trong lúc tải
+  useEffect(() => setEvents([]), [activeTreeId]);
+
   useEffect(() => {
     const controller = new AbortController();
     void fetchEventsData(controller.signal);
@@ -238,10 +241,18 @@ export const EventsAnniversaryPage: React.FC = () => {
       }
       setFormOpen(false);
       setFeedback({ type: 'success', message: res.message });
-      // Sự kiện của năm khác thì chuyển sang năm đó để thấy ngay dòng vừa lưu
+      // Bộ lọc đang che mất dòng vừa lưu thì đổi bộ lọc để thấy ngay; đổi bộ lọc sẽ tự tải lại danh sách
       const savedYear = Number(ngayDienRa.slice(0, 4));
-      if (loaiSuKien === 'Giỗ' || savedYear === filterYear) await fetchEventsData();
-      else setFilterYear(savedYear);
+      const yearHides = loaiSuKien !== 'Giỗ' && savedYear !== filterYear;
+      const typeHides = filterType !== 'all' && filterType !== loaiSuKien;
+      const monthHides =
+        filterMonthAL !== 'all' && Number(filterMonthAL) !== solarIsoToLunar(ngayDienRa)?.month;
+      const upcomingHides = onlyUpcoming && !editingEvent;
+      if (yearHides) setFilterYear(savedYear);
+      if (typeHides) setFilterType('all');
+      if (monthHides) setFilterMonthAL('all');
+      if (upcomingHides) setOnlyUpcoming(false);
+      if (!yearHides && !typeHides && !monthHides && !upcomingHides) await fetchEventsData();
       void refreshDatabase();
     } finally {
       setSubmitting(false);
@@ -531,7 +542,7 @@ export const EventsAnniversaryPage: React.FC = () => {
         badge={`${events.length} sự kiện`}
         bodyClassName="p-0"
       >
-        <div className="overflow-x-auto">
+        <div className={`table-scroll transition-opacity ${loading ? 'opacity-60' : ''}`}>
           <table className="archival-table">
             <thead>
               <tr>
@@ -545,7 +556,7 @@ export const EventsAnniversaryPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {loading ? (
+              {loading && events.length === 0 ? (
                 <tr>
                   <td colSpan={editable ? 7 : 6} className="cell-empty">
                     Đang tải lịch giỗ và sự kiện dòng họ...

@@ -136,6 +136,9 @@ export const AchievementPage: React.FC = () => {
     if (res.ok && res.data) {
       upsertAchievementLocal(res.data);
       resetForm();
+      // Bộ lọc đang che mất dòng vừa lưu thì bỏ lọc để thấy ngay
+      if (filterType !== res.data.maLoaiThanhTich) setFilterType('');
+      if (filterYear !== res.data.ngayPhatSinh.slice(0, 4)) setFilterYear('');
       focusFirstField(formRef.current);
       setFeedback({ type: 'success', message: `Đã lưu thành tích ${res.data.maGhiNhan}.` });
     } else {
@@ -293,7 +296,7 @@ export const AchievementPage: React.FC = () => {
             }}
           />
         </div>
-        <div className="overflow-x-auto">
+        <div className="table-scroll">
           <table className="archival-table">
             <thead>
               <tr>

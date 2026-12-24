@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, CalendarHeart, Flower2, Wallet } from 'lucide-react';
+import { flushSync } from 'react-dom';
+import { CalendarHeart, Flower2, Wallet } from 'lucide-react';
 import { createDeathApi, deleteDeathApi, updateDeathApi } from '../services/deathApi';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { KetThuc } from '../types/models';
@@ -80,6 +81,9 @@ export const RecordDeathPage: React.FC = () => {
     () => (isValidDateInput(ngayGioMat, true) ? solarIsoToLunar(ngayGioMat) : null),
     [ngayGioMat]
   );
+  const lunarText = previewLunar
+    ? `${[previewLunar.day, previewLunar.month].map((n) => String(n).padStart(2, '0')).join(' tháng ')} Âm lịch (năm ${previewLunar.year}${previewLunar.leap ? ' nhuận' : ''})`
+    : '—';
   const anniversaryOf = (record: KetThuc) =>
     treeEvents.find((e) => e.loaiSuKien === 'Giỗ' && e.maNhanVatChinh === record.maThanhVien);
 
@@ -150,7 +154,8 @@ export const RecordDeathPage: React.FC = () => {
       replaceDeathLocal(res.data.member, res.data);
       // Sự kiện khác có thể đã đổi người chủ trì hoặc được gỡ
       void refreshDatabase();
-      resetForm();
+      // Vẽ lại form ngay để ô Thành viên đã mở khóa khi nhận con trỏ
+      flushSync(resetForm);
       focusFirstField(formRef.current);
       setFeedback({ type: 'success', message: res.message });
     } else {
@@ -249,22 +254,14 @@ export const RecordDeathPage: React.FC = () => {
                 <DateInput withTime value={ngayGioMat} onChange={setNgayGioMat} />
               </Field>
 
-              <div>
-                <div className="heritage-label">Ngày giỗ Âm lịch quy đổi tự động</div>
-                <div className="flex min-h-[2.7rem] items-center gap-2 rounded-[2px] border border-line-strong bg-raised px-3 py-1.5 text-sm font-bold text-strong">
-                  <Calendar className="h-4 w-4 shrink-0 text-muted" />
-                  <span>
-                    {previewLunar
-                      ? `${String(previewLunar.day).padStart(2, '0')} tháng ${String(
-                          previewLunar.month
-                        ).padStart(
-                          2,
-                          '0'
-                        )} Âm lịch (năm ${previewLunar.year}${previewLunar.leap ? ' nhuận' : ''})`
-                      : '—'}
-                  </span>
-                </div>
-              </div>
+              <Field label="Ngày giỗ Âm lịch (tự tính)">
+                <input
+                  type="text"
+                  readOnly
+                  value={lunarText}
+                  className="heritage-input font-bold text-strong"
+                />
+              </Field>
             </div>
 
             <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
@@ -339,7 +336,7 @@ export const RecordDeathPage: React.FC = () => {
         badge={`${treeDeaths.length} hồ sơ`}
         bodyClassName="p-0"
       >
-        <div className="overflow-x-auto">
+        <div className="table-scroll">
           <table className="archival-table">
             <thead>
               <tr>

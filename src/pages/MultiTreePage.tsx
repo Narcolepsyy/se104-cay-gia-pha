@@ -162,6 +162,7 @@ export const MultiTreePage: React.FC = () => {
           return (
             <div
               key={tree.maCayGiaPha}
+              data-row
               className={`lacquer-panel relative flex flex-col justify-between rounded-[3px] border p-5 transition ${
                 isActive
                   ? 'border-line-strong border-l-4 border-l-action'
@@ -242,7 +243,7 @@ export const MultiTreePage: React.FC = () => {
         badge={`${db.cayGiaPha.length} phả hệ`}
         bodyClassName="p-0"
       >
-        <div className="overflow-x-auto">
+        <div className="table-scroll">
           <table className="archival-table">
             <thead>
               <tr>

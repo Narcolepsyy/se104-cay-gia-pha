@@ -14,7 +14,7 @@ import {
   isChildRelationCode,
   resolveAnchorSelection,
 } from '../utils/admitSelection';
-import { formatDateVN, isValidDateInput, todayIso } from '../utils/format';
+import { foldText, formatDateVN, isValidDateInput, todayIso } from '../utils/format';
 import { checkDate, collectErrors, requireText, type FieldErrors } from '../utils/validate';
 import { guardUnsaved } from '../utils/unsaved';
 import { focusFirstField, revealForm } from '../utils/revealForm';
@@ -182,6 +182,8 @@ export const AdmitMemberPage: React.FC = () => {
         setPendingPrefillMemberId(prefill.memberId);
         setMaThanhVienCu(prefill.memberId);
         setStaleAnchorId(null);
+        // Phần quan hệ đã điền sẵn nên gõ được ngay họ tên người mới
+        requestAnimationFrame(() => revealForm(formCardRef.current, 'input[name="hoTen"]'));
       }
       if (prefill.relationCode) {
         setMaLoaiQuanHe(prefill.relationCode);
@@ -447,6 +449,8 @@ export const AdmitMemberPage: React.FC = () => {
     }
     setFeedback({ type: 'success', message: res.message });
     setEditingMemberId(null);
+    setListQuery('');
+    setListPage(1);
     setHoTen('');
     setDiaChi('');
     focusFirstField(formCardRef.current);
@@ -456,13 +460,11 @@ export const AdmitMemberPage: React.FC = () => {
   const [listQuery, setListQuery] = useState('');
   const [listPage, setListPage] = useState(1);
   const matchedMembers = useMemo(() => {
-    const query = listQuery.trim().toLocaleLowerCase('vi');
+    const query = foldText(listQuery);
     const newestFirst = [...membersInTree].reverse();
     if (!query) return newestFirst;
     return newestFirst.filter(
-      (m) =>
-        m.hoTen.toLocaleLowerCase('vi').includes(query) ||
-        m.maThanhVien.toLowerCase().includes(query)
+      (m) => foldText(m.hoTen).includes(query) || m.maThanhVien.toLowerCase().includes(query)
     );
   }, [membersInTree, listQuery]);
   const pageCount = Math.max(1, Math.ceil(matchedMembers.length / PAGE_SIZE));
@@ -813,7 +815,7 @@ export const AdmitMemberPage: React.FC = () => {
             </div>
           )}
         </div>
-        <div className="overflow-x-auto">
+        <div className="table-scroll">
           <table className="archival-table">
             <thead>
               <tr>
