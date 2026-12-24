@@ -9,8 +9,11 @@ import {
 } from '../utils/treeGraph';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
   GitBranch,
   GitCompareArrows,
+  Hand,
   Loader2,
   Minus,
   Plus,
@@ -21,9 +24,15 @@ import {
 } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { ThanhVien } from '../types/models';
-import { formatDateVN, formatVND, formatVNDShort, getYearFromIso } from '../utils/format';
+import { formatDateVN, formatVND, formatVNDShort, getYearFromIso, todayIso } from '../utils/format';
+import { PrintSheet } from '../components/ui/PrintSheet';
 import { MemberProfileDrawer } from '../components/MemberProfileDrawer';
-import { formatLunarShort, getNextAnniversaryInfo } from '../utils/lunar';
+import {
+  daysUntilSolarDate,
+  firstAnniversaryAfterDeath,
+  formatLunarShort,
+  getNextAnniversaryInfo,
+} from '../utils/lunar';
 import { FeedbackBanner, PrimaryButton, SecondaryButton } from '../components/ui/Primitives';
 import { BrassCorner, CloudDivider } from '../components/ui/HeritageArt';
 import {
@@ -211,6 +220,8 @@ const ArchivalPlaque: React.FC<{
 ArchivalPlaque.displayName = 'ArchivalPlaque';
 
 const MIN_ZOOM = 0.35;
+/** Mức nhỏ nhất mà chữ trên thẻ còn đọc được, dùng khi mới mở cây. */
+const READABLE_ZOOM = 0.85;
 const MAX_ZOOM = 1.4;
 
 export const DashboardTreePage: React.FC = () => {
@@ -326,41 +337,91 @@ export const DashboardTreePage: React.FC = () => {
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  const fitToFrame = () => {
+  /** Tỉ lệ để cả cây vừa chiều ngang khung, không nhỏ hơn `minZoom`. */
+  const fittingZoom = (minZoom: number) => {
     const frame = scrollContainerRef.current;
     const tree = treeContentRef.current;
-    if (!frame || !tree) return;
-    playWoodClick();
+    if (!frame || !tree) return 1;
     const frameStyle = getComputedStyle(frame);
     const free =
       frame.clientWidth - parseFloat(frameStyle.paddingLeft) - parseFloat(frameStyle.paddingRight);
     const treeWidth = tree.getBoundingClientRect().width / zoom;
-    setZoom(Math.min(1, Math.max(MIN_ZOOM, Math.floor((free / treeWidth) * 100) / 100)));
+    return Math.min(1, Math.max(minZoom, Math.floor((free / treeWidth) * 100) / 100));
   };
 
+  const fitToFrame = () => {
+    playWoodClick();
+    setZoom(fittingZoom(MIN_ZOOM));
+  };
+
+  /** Đưa cặp Thủy tổ về giữa khung nhìn. */
+  const centerFounder = () => {
+    const frame = scrollContainerRef.current;
+    const couple = treeContentRef.current?.querySelector('[data-member-id]')?.parentElement;
+    if (!frame || !couple) return;
+    const frameBox = frame.getBoundingClientRect();
+    const coupleBox = couple.getBoundingClientRect();
+    frame.scrollLeft +=
+      coupleBox.left + coupleBox.width / 2 - (frameBox.left + frameBox.width / 2);
+  };
+
+  // Thu phóng thì giữ nguyên chỗ đang nhìn ở giữa khung
+  const previousZoomRef = useRef(zoom);
+  useLayoutEffect(() => {
+    const frame = scrollContainerRef.current;
+    if (frame) {
+      const half = frame.clientWidth / 2;
+      frame.scrollLeft = ((frame.scrollLeft + half) * zoom) / previousZoomRef.current - half;
+    }
+    previousZoomRef.current = zoom;
+  }, [zoom]);
+
+  const [centerRequest, setCenterRequest] = useState(0);
+  useLayoutEffect(() => {
+    if (centerRequest > 0) centerFounder();
+  }, [centerRequest]);
+
+  // Lần mở đầu: thu vừa khung nhưng chữ vẫn phải đọc được, Thủy tổ ở giữa
   useEffect(() => {
     if (!activeTreeId || graphLoading || graphError || treeMembers.length === 0) return;
     if (centeredTreeRef.current === activeTreeId) return;
+    centeredTreeRef.current = activeTreeId;
+    setZoom(fittingZoom(READABLE_ZOOM));
+    setCenterRequest((n) => n + 1);
+  }, [activeTreeId, graphLoading, graphError, treeMembers.length]);
+
+  // Phần cây còn khuất hai bên, để hiện nút xem tiếp và câu chỉ dẫn kéo
+  const [hiddenSides, setHiddenSides] = useState({ left: false, right: false });
+  const measureHiddenSides = useCallback(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
-    centeredTreeRef.current = activeTreeId;
-    const raf = requestAnimationFrame(() => {
-      const overflowX = el.scrollWidth - el.clientWidth;
-      if (overflowX > 0) {
-        el.scrollLeft = Math.round(overflowX / 2);
-      }
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [activeTreeId, graphLoading, graphError, treeMembers.length]);
+    const left = el.scrollLeft > 4;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setHiddenSides((prev) =>
+      prev.left === left && prev.right === right ? prev : { left, right }
+    );
+  }, []);
+  useEffect(() => {
+    measureHiddenSides();
+    window.addEventListener('resize', measureHiddenSides);
+    return () => window.removeEventListener('resize', measureHiddenSides);
+  });
+
+  const panSideways = (direction: 1 | -1) => {
+    const el = scrollContainerRef.current;
+    el?.scrollBy({ left: direction * el.clientWidth * 0.7, behavior: 'smooth' });
+  };
 
   const dragStateRef = useRef<{
     dragging: boolean;
+    moved: boolean;
     startX: number;
     startY: number;
     scrollLeft: number;
     scrollTop: number;
   }>({
     dragging: false,
+    moved: false,
     startX: 0,
     startY: 0,
     scrollLeft: 0,
@@ -369,11 +430,12 @@ export const DashboardTreePage: React.FC = () => {
   const [isDragging, setIsDragging] = useState(false);
 
   const handleCanvasMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button, select, input')) return;
+    if (e.button !== 0) return;
     const el = scrollContainerRef.current;
     if (!el) return;
     dragStateRef.current = {
       dragging: true,
+      moved: false,
       startX: e.pageX,
       startY: e.pageY,
       scrollLeft: el.scrollLeft,
@@ -387,8 +449,19 @@ export const DashboardTreePage: React.FC = () => {
     const el = scrollContainerRef.current;
     if (!el) return;
     e.preventDefault();
-    el.scrollLeft = dragStateRef.current.scrollLeft - (e.pageX - dragStateRef.current.startX);
-    el.scrollTop = dragStateRef.current.scrollTop - (e.pageY - dragStateRef.current.startY);
+    const dx = e.pageX - dragStateRef.current.startX;
+    const dy = e.pageY - dragStateRef.current.startY;
+    if (Math.abs(dx) + Math.abs(dy) > 5) dragStateRef.current.moved = true;
+    el.scrollLeft = dragStateRef.current.scrollLeft - dx;
+    el.scrollTop = dragStateRef.current.scrollTop - dy;
+  };
+
+  /** Kéo bắt đầu từ một thẻ thành viên thì thả ra không mở hồ sơ của người đó. */
+  const handleCanvasClick = (e: React.MouseEvent) => {
+    if (!dragStateRef.current.moved) return;
+    dragStateRef.current.moved = false;
+    e.stopPropagation();
+    e.preventDefault();
   };
 
   const handleCanvasMouseUp = () => {
@@ -510,20 +583,30 @@ export const DashboardTreePage: React.FC = () => {
     return treeEvents
       .filter((e) => e.loaiSuKien === 'Giỗ' && e.ngayAmLich && e.thangAmLich)
       .map((e) => {
-        const info = getNextAnniversaryInfo(e.ngayAmLich!, e.thangAmLich!);
+        const death = deathByMemberId.get(e.maNhanVatChinh);
+        const next = getNextAnniversaryInfo(e.ngayAmLich!, e.thangAmLich!).solarIso;
+        const first =
+          death && firstAnniversaryAfterDeath(e.ngayAmLich!, e.thangAmLich!, death.ngayGioMat);
+        const solarIso = first && first > next ? first : next;
         return {
           event: e,
           member: memberById.get(e.maNhanVatChinh),
           host: memberById.get(e.maNguoiChuTri),
-          ...info,
+          solarIso,
+          daysRemaining: daysUntilSolarDate(solarIso),
         };
       })
       .sort((a, b) => a.daysRemaining - b.daysRemaining);
-  }, [treeEvents, memberById]);
+  }, [treeEvents, memberById, deathByMemberId]);
 
   const urgentGioCount = upcomingGio.filter((g) => g.daysRemaining <= soNgayNhacGio).length;
   const longevityEvents = useMemo(
-    () => treeEvents.filter((e) => e.loaiSuKien === 'Mừng thọ'),
+    () =>
+      treeEvents
+        .filter((e) => e.loaiSuKien === 'Mừng thọ')
+        .map((event) => ({ event, days: daysUntilSolarDate(event.ngayDienRa) }))
+        // Lễ sắp tới đứng trước, sau đó đến lễ vừa tổ chức gần nhất
+        .sort((a, b) => Number(a.days < 0) - Number(b.days < 0) || Math.abs(a.days) - Math.abs(b.days)),
     [treeEvents]
   );
 
@@ -555,6 +638,15 @@ export const DashboardTreePage: React.FC = () => {
     playSealStamp();
     setSelectedMemberId(m.maThanhVien);
   }, []);
+
+  /** Các dòng của bản in: mỗi thành viên trong dòng họ một dòng, con đứng ngay dưới cha mẹ. */
+  const printRows = (units: TreeNodeUnit[]): TreeNodeUnit[] =>
+    units.flatMap((unit) => [unit, ...printRows(unit.children)]);
+  const withLifespan = (m: ThanhVien) => {
+    const death = deathByMemberId.get(m.maThanhVien);
+    const end = death ? getYearFromIso(death.ngayGioMat) : m.trangThai === 'Đã mất' ? 'đã mất' : 'nay';
+    return `${m.hoTen} (${getYearFromIso(m.ngayGioSinh)} – ${end})`;
+  };
 
   const renderUnit = (unit: TreeNodeUnit): React.ReactNode => {
     const deathPrimary = deathByMemberId.get(unit.primary.maThanhVien);
@@ -656,6 +748,38 @@ export const DashboardTreePage: React.FC = () => {
 
   return (
     <div className={`flex flex-1 flex-col min-w-0 ${isLight ? 'bg-[#F3EDE0]' : 'bg-[#0E1112]'}`}>
+      {!selectedMemberId && (
+        <PrintSheet>
+          <h1 className="print-title">PHẢ ĐỒ HUYẾT THỐNG</h1>
+          <p className="print-subtitle">{activeTree?.tenCayGiaPha}</p>
+          <p className="print-criteria">
+            {effectiveStats.total} thành viên, {effectiveStats.generations} đời. Ngày in:{' '}
+            {formatDateVN(todayIso())}
+          </p>
+          <table className="print-table">
+            <thead>
+              <tr>
+                <th style={{ width: '9%' }}>Đời</th>
+                <th>Thành viên</th>
+                <th style={{ width: '40%' }}>Vợ / Chồng</th>
+              </tr>
+            </thead>
+            <tbody>
+              {printRows(treeUnits).map(({ primary, spouses }) => (
+                <tr key={primary.maThanhVien}>
+                  <td style={{ textAlign: 'center' }}>{primary.doi}</td>
+                  <td>
+                    <div style={{ marginLeft: `${(primary.doi - 1) * 14}pt` }}>
+                      {withLifespan(primary)}
+                    </div>
+                  </td>
+                  <td>{spouses.map(withLifespan).join('; ')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </PrintSheet>
+      )}
       {graphError && (
         <div className="px-5 pt-4 sm:px-7">
           <div className="flex flex-wrap items-center gap-3">
@@ -921,6 +1045,37 @@ export const DashboardTreePage: React.FC = () => {
             </div>
           )}
 
+          {(hiddenSides.left || hiddenSides.right) && (
+            <>
+              <p
+                className={`no-print relative z-10 flex items-center gap-1.5 px-6 text-xs font-semibold ${isLight ? 'text-[#7D5614]' : 'text-[#E5C682]'}`}
+              >
+                <Hand className="h-3.5 w-3.5 shrink-0" />
+                Cây còn các nhánh hai bên: giữ chuột và kéo ngang để xem, hoặc bấm “Xem toàn cây”.
+              </p>
+              {([-1, 1] as const).map((direction) => {
+                const isLeft = direction === -1;
+                if (!(isLeft ? hiddenSides.left : hiddenSides.right)) return null;
+                const label = isLeft ? 'Xem nhánh bên trái' : 'Xem nhánh bên phải';
+                return (
+                  <button
+                    key={direction}
+                    type="button"
+                    title={label}
+                    aria-label={label}
+                    onClick={() => panSideways(direction)}
+                    className={`no-print absolute top-60 z-20 flex h-14 w-8 items-center justify-center rounded-[2px] border shadow-lg transition ${isLeft ? 'left-1.5' : 'right-1.5'} ${isLight
+                      ? 'border-[#B58932] bg-[#FFFDF8] text-[#9B1F24] hover:bg-[#F4ECE0]'
+                      : 'border-[#D4B16A]/65 bg-[#1B1713] text-[#F2DA9F] hover:bg-[#2A1416]'
+                      }`}
+                  >
+                    {isLeft ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
+                  </button>
+                );
+              })}
+            </>
+          )}
+
           {/* Drag-to-Pan Handscroll Tree Area */}
           <div
             ref={scrollContainerRef}
@@ -928,6 +1083,8 @@ export const DashboardTreePage: React.FC = () => {
             onMouseMove={handleCanvasMouseMove}
             onMouseUp={handleCanvasMouseUp}
             onMouseLeave={handleCanvasMouseUp}
+            onClickCapture={handleCanvasClick}
+            onScroll={measureHiddenSides}
             className={`relative z-10 flex-1 overflow-auto px-6 py-7 min-h-[520px] ${isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
               }`}
           >
@@ -1163,10 +1320,10 @@ export const DashboardTreePage: React.FC = () => {
                   </div>
 
                   {longevityEvents.length === 0 ? (
-                    <p className="text-xs text-[#918473]">Chưa có cụ chạm mốc mừng thọ năm nay.</p>
+                    <p className="text-xs text-[#918473]">Chưa có lễ mừng thọ nào trong lịch.</p>
                   ) : (
                     <div className="space-y-2.5">
-                      {longevityEvents.slice(0, 2).map((ev) => {
+                      {longevityEvents.slice(0, 2).map(({ event: ev, days }) => {
                         const person = memberById.get(ev.maNhanVatChinh);
                         const milestone = db.mocTuoiMungTho.find((m) => m.maMocTuoi === ev.maMocTuoi);
                         return (
@@ -1183,7 +1340,8 @@ export const DashboardTreePage: React.FC = () => {
                               {person?.hoTen ?? ev.tenSuKien}
                             </div>
                             <p className="mt-1 text-xs leading-relaxed text-[#BFB3A0]">
-                              Dự kiến tổ chức ngày {formatDateVN(ev.ngayDienRa)} (
+                              {days < 0 ? 'Đã tổ chức' : 'Dự kiến tổ chức'} ngày{' '}
+                              {formatDateVN(ev.ngayDienRa)} (
                               {formatLunarShort(ev.ngayAmLich, ev.thangAmLich)}) tại {ev.diaDiem}.
                             </p>
                           </div>
