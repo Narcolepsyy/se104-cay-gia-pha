@@ -1,5 +1,14 @@
+/** Khoảng trắng không ngắt để ký hiệu tiền luôn đi cùng con số. */
 export function formatVND(amount: number): string {
-  return new Intl.NumberFormat('vi-VN').format(Math.round(amount)) + ' ₫';
+  return `${new Intl.NumberFormat('vi-VN').format(Math.round(amount))}\u00A0đ`;
+}
+
+/** Số tiền rút gọn cho ô hẹp: 10500000 thành "10,5 triệu". */
+export function formatVNDShort(amount: number): string {
+  const [divisor, unit] = amount >= 1e9 ? [1e9, 'tỷ'] : [1e6, 'triệu'];
+  if (amount < 1e6) return formatVND(amount);
+  const value = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(amount / divisor);
+  return `${value}\u00A0${unit}`;
 }
 
 export function formatDateVN(iso: string | null | undefined): string {
@@ -18,6 +27,27 @@ export function formatDateTimeVN(iso: string | null | undefined): string {
   return `${dStr} ${timePart.slice(0, 5)}`;
 }
 
+const TYPED_DATE = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:\s+(\d{1,2})[:h](\d{2}))?\s*$/;
+
+/** Đổi chữ người dùng gõ "24/12/2026 08:30" sang dạng lưu trữ; trả về null khi chưa đúng. */
+export function parseDateVN(text: string, withTime = false): string | null {
+  const match = TYPED_DATE.exec(text);
+  if (!match || withTime !== (match[4] !== undefined)) return null;
+  const [, day, month, year, hour, minute] = match;
+  const iso = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  const value = withTime ? `${iso}T${hour.padStart(2, '0')}:${minute}` : iso;
+  return isValidDateInput(value, withTime) ? value : null;
+}
+
+export function isValidDateInput(iso: string, withTime = false): boolean {
+  const pattern = withTime ? /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/ : /^\d{4}-\d{2}-\d{2}$/;
+  if (!pattern.test(iso)) return false;
+  const day = iso.slice(0, 10);
+  const parsed = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day) return false;
+  return !withTime || (Number(iso.slice(11, 13)) < 24 && Number(iso.slice(14, 16)) < 60);
+}
+
 export function getYearFromIso(iso: string | null | undefined): number {
   if (!iso) return 0;
   return Number(iso.slice(0, 4)) || 0;
@@ -33,7 +63,13 @@ export function nowDateTimeLocal(): string {
   return `${todayIso()}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-export function downloadCsv(filename: string, headers: string[], rows: (string | number)[][]): void {
+/** `caption` là các dòng tiêu đề biểu mẫu (tên cây, giai đoạn) đứng trước hàng tên cột. */
+export function downloadCsv(
+  filename: string,
+  headers: string[],
+  rows: (string | number)[][],
+  caption: string[] = []
+): void {
   const escape = (v: string | number) => {
     const s = String(v ?? '');
     if (s.includes(',') || s.includes('"') || s.includes('\n')) {
@@ -41,8 +77,9 @@ export function downloadCsv(filename: string, headers: string[], rows: (string |
     }
     return s;
   };
+  const captionRows = caption.length > 0 ? [...caption.map((line) => [line]), []] : [];
   const csvContent =
-    '\uFEFF' + [headers.map(escape).join(','), ...rows.map((r) => r.map(escape).join(','))].join('\n');
+    '\uFEFF' + [...captionRows, headers, ...rows].map((row) => row.map(escape).join(',')).join('\r\n');
   downloadBlob(filename, new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }));
 }
 

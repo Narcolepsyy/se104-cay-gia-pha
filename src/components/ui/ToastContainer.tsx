@@ -80,9 +80,9 @@ export const ToastContainer: React.FC = () => {
             <Icon className="mt-0.5 h-4 w-4 shrink-0" />
             <div className="min-w-0 flex-1">
               {toast.title && (
-                <div className="text-[12px] font-bold leading-tight">{toast.title}</div>
+                <div className="text-xs font-bold leading-tight">{toast.title}</div>
               )}
-              <div className="mt-0.5 text-[12px] leading-snug opacity-95">{toast.message}</div>
+              <div className="mt-0.5 text-xs leading-snug opacity-95">{toast.message}</div>
             </div>
             <button
               type="button"

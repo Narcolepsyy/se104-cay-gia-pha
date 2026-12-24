@@ -113,10 +113,10 @@ export const CarvedSeal: React.FC<{
 }> = ({ top = 'GIA', bottom = 'PHẢ', size = 'md', solid = false, className = '' }) => {
   const dims =
     size === 'sm'
-      ? 'h-9 w-9 text-[9.5px]'
+      ? 'h-9 w-9 text-2xs'
       : size === 'lg'
-        ? 'h-16 w-16 text-[13.5px]'
-        : 'h-11 w-11 text-[10.5px]';
+        ? 'h-16 w-16 text-[0.9rem]'
+        : 'h-11 w-11 text-2xs';
 
   return (
     <div

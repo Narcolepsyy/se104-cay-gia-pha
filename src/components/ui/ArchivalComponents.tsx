@@ -77,7 +77,7 @@ export const PedigreeLegendBar: React.FC<{ className?: string }> = ({ className 
   const isLight = theme === 'light';
   return (
     <div
-      className={`relative z-10 flex flex-wrap items-center justify-between gap-3 border-t px-5 py-2.5 text-[11px] sm:px-6 ${
+      className={`relative z-10 flex flex-wrap items-center justify-between gap-3 border-t px-5 py-2.5 text-2xs sm:px-6 ${
         isLight
           ? 'border-[#D5C6AA] bg-[#F5EFE2]/95 text-[#564B3F]'
           : 'border-[#C9A45C]/22 bg-[#12100E]/92 text-[#BFB3A0]'
@@ -111,8 +111,8 @@ export const PedigreeLegendBar: React.FC<{ className?: string }> = ({ className 
         </span>
       </div>
       <span
-        className={`font-mono text-[10px] uppercase tracking-[0.14em] ${
-          isLight ? 'text-[#7A6C5C]' : 'text-[#9E907C]'
+        className={`text-2xs uppercase tracking-[0.14em] ${
+          isLight ? 'text-[#6A5E50]' : 'text-[#9E907C]'
         }`}
       >
         Di chuột chiếu sáng huyết thống · Phím [ / ] thu phóng · T đổi Ngày/Đêm

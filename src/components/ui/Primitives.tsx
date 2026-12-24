@@ -26,8 +26,8 @@ export const PageHeader: React.FC<{
         <div>
           {badge && (
             <div
-              className={`mb-1.5 flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.2em] ${
-                isLight ? 'text-[#8F6820]' : 'text-[#D9B467]'
+              className={`mb-1.5 flex items-center gap-2 text-2xs uppercase tracking-[0.2em] ${
+                isLight ? 'text-[#7D5814]' : 'text-[#D9B467]'
               }`}
             >
               <span className="inline-block h-1.5 w-1.5 rotate-45 bg-[#B3232A]" />
@@ -42,12 +42,12 @@ export const PageHeader: React.FC<{
             {title}
           </h1>
           {subtitle && (
-            <p className={`mt-1 text-[13px] ${isLight ? 'text-[#5A4F44]' : 'text-[#B8AC9A]'}`}>
+            <p className={`mt-1 text-[0.87rem] ${isLight ? 'text-[#5A4F44]' : 'text-[#B8AC9A]'}`}>
               {subtitle}
             </p>
           )}
         </div>
-        {actions && <div className="no-print flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="no-print flex flex-wrap items-center gap-2 sm:justify-end">{actions}</div>}
       </div>
       <CloudDivider />
     </div>
@@ -94,7 +94,7 @@ export const HeritageCard: React.FC<{
               )}
               {badge && (
                 <span
-                  className={`rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                  className={`rounded-[2px] border px-2 py-0.5 text-2xs font-semibold uppercase tracking-wider ${
                     isLight
                       ? 'border-[#C9A96E] bg-[#FFFBF2] text-[#845E19]'
                       : 'border-[#C9A45C]/40 bg-[#C9A45C]/12 text-[#E8CF96]'
@@ -132,19 +132,19 @@ export const FeedbackBanner: React.FC<{
         info: 'border-l-2 border-l-[#9A742B] border-[#DFCAA0] bg-[#FAF3E1] text-[#735112]',
       }
     : {
-        success: 'border-l-2 border-l-[#52AC9C] border-[#52AC9C]/35 bg-[#122622]/90 text-[#B9EDE1]',
-        error: 'border-l-2 border-l-[#E05259] border-[#E05259]/45 bg-[#361215]/90 text-[#FFD8DA]',
-        info: 'border-l-2 border-l-[#D9B467] border-[#D9B467]/40 bg-[#292012]/90 text-[#F4DFB0]',
+        success: 'border-l-2 border-l-[#52AC9C] border-[#52AC9C]/35 bg-[#122622] text-[#B9EDE1]',
+        error: 'border-l-2 border-l-[#E05259] border-[#E05259]/45 bg-[#361215] text-[#FFD8DA]',
+        info: 'border-l-2 border-l-[#D9B467] border-[#D9B467]/40 bg-[#292012] text-[#F4DFB0]',
       };
   const Icon = type === 'success' ? CheckCircle2 : type === 'error' ? AlertCircle : Info;
 
   return (
     <div
       role="alert"
-      className={`animate-seal-in mb-5 flex items-start gap-3 rounded-[2px] border px-4 py-3 text-[13px] font-medium ${styles[type]}`}
+      className={`feedback-banner no-print animate-seal-in mb-5 flex items-start gap-3 rounded-[2px] border px-4 py-3 text-[0.87rem] font-medium ${styles[type]}`}
     >
       <Icon className="mt-0.5 h-4 w-4 shrink-0" />
-      <span className="flex-1 leading-relaxed">{message}</span>
+      <span className="min-w-0 flex-1 leading-relaxed [overflow-wrap:anywhere]">{message}</span>
       {onClose && (
         <button
           type="button"
@@ -184,7 +184,7 @@ export const StatusBadge: React.FC<{
       };
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 text-[11px] font-semibold tracking-wide whitespace-nowrap ${map[variant]}`}
+      className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 text-2xs font-semibold tracking-wide whitespace-nowrap ${map[variant]}`}
     >
       {children}
     </span>
@@ -192,14 +192,15 @@ export const StatusBadge: React.FC<{
 };
 
 export const PrimaryButton: React.FC<
-  React.ButtonHTMLAttributes<HTMLButtonElement> & { icon?: React.ReactNode }
-> = ({ icon, children, className = '', ...props }) => (
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { icon?: React.ReactNode; saving?: boolean }
+> = ({ icon, saving = false, disabled, children, className = '', ...props }) => (
   <button
     {...props}
-    className={`btn-solid-crimson game-cta-sheen seal-press inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[2px] border border-[#E5C682]/55 bg-gradient-to-b from-[#B3232A] to-[#87161C] px-4 py-2 text-[12.5px] font-semibold tracking-wide text-[#FFF8EB] shadow-[0_6px_18px_rgba(168,32,38,0.28)] hover:from-[#C22930] hover:to-[#941920] disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+    disabled={disabled || saving}
+    className={`btn-solid-crimson game-cta-sheen seal-press inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[2px] border border-[#E5C682]/55 bg-gradient-to-b from-[#B3232A] to-[#87161C] px-4 py-2 text-[0.835rem] font-semibold tracking-wide text-[#FFF8EB] shadow-[0_6px_18px_rgba(168,32,38,0.28)] hover:from-[#C22930] hover:to-[#941920] disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
   >
     {icon}
-    {children}
+    {saving ? 'Đang lưu...' : children}
   </button>
 );
 
@@ -211,7 +212,7 @@ export const SecondaryButton: React.FC<
   return (
     <button
       {...props}
-      className={`seal-press inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[2px] border px-3.5 py-2 text-[12.5px] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`seal-press inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[2px] border px-3.5 py-2 text-[0.835rem] font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
         isLight
           ? 'border-[#C5B08B] bg-[#FFFDF8] text-[#2A221B] hover:border-[#9B1F24] hover:bg-[#FAF4E8] hover:text-[#9B1F24]'
           : 'border-[#C9A45C]/35 bg-[#1B1713]/85 text-[#E8DCC8] hover:border-[#E5C682]/75 hover:bg-[#26201A] hover:text-[#FFF8EB]'
@@ -287,7 +288,7 @@ export const InlineDeleteConfirm: React.FC<{
 
   return (
     <div
-      className={`inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[11px] font-semibold ${
+      className={`inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-2xs font-semibold ${
         isLight
           ? 'border-[#D99B9F] bg-[#FDF1F1] text-[#8F191E]'
           : 'border-[#E05259]/60 bg-[#361215] text-[#FFD8DA]'
@@ -302,7 +303,7 @@ export const InlineDeleteConfirm: React.FC<{
           setConfirming(false);
           onConfirm();
         }}
-        className="btn-solid-crimson inline-flex h-6 items-center gap-0.5 rounded-[2px] bg-[#9B1F24] px-2 text-[11px] font-semibold text-[#FFFDF8] hover:bg-[#7D171C] whitespace-nowrap"
+        className="btn-solid-crimson inline-flex h-6 items-center gap-0.5 rounded-[2px] bg-[#9B1F24] px-2 text-2xs font-semibold text-[#FFFDF8] hover:bg-[#7D171C] whitespace-nowrap"
       >
         <Check className="h-3 w-3" /> Có
       </button>
@@ -311,7 +312,7 @@ export const InlineDeleteConfirm: React.FC<{
         title="Hủy xóa"
         aria-label="Hủy xóa"
         onClick={() => setConfirming(false)}
-        className={`inline-flex h-6 items-center rounded-[2px] border px-1.5 text-[11px] font-medium whitespace-nowrap ${
+        className={`inline-flex h-6 items-center rounded-[2px] border px-1.5 text-2xs font-medium whitespace-nowrap ${
           isLight
             ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#4A3F34] hover:text-[#1B1714]'
             : 'border-[#C9A45C]/35 bg-[#1B1713] text-[#D4C8B4] hover:text-[#FAF4E6]'
