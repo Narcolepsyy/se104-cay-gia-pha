@@ -3,7 +3,15 @@ import { flushSync } from 'react-dom';
 import { ArrowDownLeft, ArrowUpRight, Printer } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import { downloadCsv, formatDateVN, formatVND, isValidDateInput, todayIso } from '../utils/format';
-import { availableOn, condolencePaid, MAX_VOUCHER_AMOUNT } from '../utils/fund';
+import { moneyScale } from '../utils/chartScale';
+import {
+  availableOn,
+  balanceAt,
+  cashFlow,
+  condolencePaid,
+  MAX_VOUCHER_AMOUNT,
+  sumOf,
+} from '../utils/fund';
 import { isCondolenceReason, isRewardReason } from '../utils/fundReasons';
 import { ALL_TIME, checkPeriod, periodLabel, timeGroups, type Period } from '../utils/period';
 import { focusFirstField, revealForm } from '../utils/revealForm';
@@ -12,7 +20,7 @@ import { useUnsaved } from '../hooks/useUnsaved';
 import { useEntryState } from '../hooks/useEntryState';
 import {
   checkDate,
-  checkInteger,
+  checkMoney,
   collectErrors,
   requireChoice,
   type FieldErrors,
@@ -34,7 +42,7 @@ import {
 import { AncientCoinIcon } from '../components/ui/ArchivalIcons';
 import { ColumnChart } from '../components/ui/Charts';
 import { DeleteButton } from '../components/ui/Dialog';
-import { Field, HeritageForm, MoneyInput } from '../components/ui/Field';
+import { Field, HeritageForm, MoneyField } from '../components/ui/Field';
 import { BrassCorner } from '../components/ui/HeritageArt';
 import {
   FeedbackBanner,
@@ -294,7 +302,7 @@ export const ClanFundPage: React.FC = () => {
 
   const checkAmount = () => {
     if (quota === undefined || maxAmount > 0) {
-      return checkInteger(soTien, 'số tiền', { min: 1, max: maxAmount, format: formatVND });
+      return checkMoney(soTien, 'số tiền', { min: 1, max: maxAmount });
     }
     return quota === 0
       ? 'Định mức hiện là 0 đ nên không chi được.'
@@ -361,7 +369,8 @@ export const ClanFundPage: React.FC = () => {
     if (res.ok) {
       await refreshFund(treeId);
       cancelEdit();
-      // Phiếu nằm ngoài kỳ đang xem thì mở lại cả sổ để thấy ngay phiếu vừa lưu
+      // Kỳ hoặc loại phiếu đang lọc che mất phiếu vừa lưu thì mở rộng ra để thấy ngay
+      if (ledgerFilter !== voucherType) setLedgerFilter('all');
       if ((period.from && ngayGD < period.from) || (period.to && ngayGD > period.to)) {
         setPeriod(ALL_TIME);
       }
@@ -422,17 +431,17 @@ export const ClanFundPage: React.FC = () => {
         (row) => (!period.from || row.date >= period.from) && (!period.to || row.date <= period.to)
       )
     : [];
+  const emptyLedgerText = !periodValid
+    ? 'Hãy sửa ô ngày đang báo lỗi để xem sổ quỹ.'
+    : loadFailed && allRows.length === 0
+      ? 'Chưa tải được sổ quỹ. Bấm “Thử lại” ở thông báo phía trên.'
+      : allRows.length === 0
+        ? 'Cây gia phả này chưa có phiếu thu chi nào.'
+        : 'Không có phiếu thu chi nào khớp với kỳ và loại phiếu đang chọn.';
   const ledgerRows = periodRows.filter(
     (row) => ledgerFilter === 'all' || row.type === ledgerFilter
   );
-  const sumOf = (rows: LedgerRow[], type: 'thu' | 'chi') =>
-    rows.reduce((sum, row) => (row.type === type ? sum + row.amount : sum), 0);
-  /** Tồn quỹ khi hết ngày `day` (hoặc trước ngày đó). */
-  const balanceAt = (day: string, inclusive = true) => {
-    const rows = allRows.filter((row) => row.date < day || (inclusive && row.date === day));
-    return sumOf(rows, 'thu') - sumOf(rows, 'chi');
-  };
-  const opening = period.from ? balanceAt(period.from, false) : 0;
+  const opening = period.from ? balanceAt(allRows, period.from, false) : 0;
   const totalIn = sumOf(periodRows, 'thu');
   const totalOut = sumOf(periodRows, 'chi');
   const periodTotals = [
@@ -449,39 +458,33 @@ export const ClanFundPage: React.FC = () => {
     .join('. ');
 
   const firstDay = allRows[allRows.length - 1]?.date ?? todayIso();
-  const chartGroups = useMemo(() => {
+  const flow = useMemo(() => {
     if (!periodValid || allRows.length === 0) return [];
-    const today = todayIso();
-    const from = period.from > firstDay ? period.from : firstDay;
-    const to = period.to && period.to < today ? period.to : today;
-    return from > to ? [] : timeGroups(from, to);
-  }, [allRows, period.from, period.to, periodValid, firstDay]);
-  const inMillions = (amount: number) => amount / 1_000_000;
-  const charts = chartGroups.length > 0 && (
+    const lastDay = [allRows[0].date, todayIso()].sort()[1];
+    return cashFlow(allRows, timeGroups(period, firstDay, lastDay));
+  }, [allRows, period, periodValid, firstDay]);
+  const { divisor, unit } = moneyScale(
+    flow.flatMap((group) => [group.thu, group.chi, group.balance])
+  );
+  const charts = flow.length > 0 && (
     <>
       <ColumnChart
         title="Thu và chi theo thời gian"
-        unit="triệu đồng"
+        unit={unit}
         series={[
           { name: 'Thu', color: 1 },
           { name: 'Chi', color: 2 },
         ]}
-        groups={chartGroups.map((group) => {
-          const rows = periodRows.filter((row) => row.date >= group.from && row.date <= group.to);
-          return {
-            label: group.label,
-            values: [inMillions(sumOf(rows, 'thu')), inMillions(sumOf(rows, 'chi'))],
-          };
-        })}
+        groups={flow.map(({ label, thu, chi }) => ({
+          label,
+          values: [thu / divisor, chi / divisor],
+        }))}
       />
       <ColumnChart
         title="Tồn quỹ cuối mỗi mốc thời gian"
-        unit="triệu đồng"
+        unit={unit}
         series={[{ name: 'Tồn quỹ', color: 3 }]}
-        groups={chartGroups.map((group) => ({
-          label: group.label,
-          values: [inMillions(balanceAt(period.to && period.to < group.to ? period.to : group.to))],
-        }))}
+        groups={flow.map(({ label, balance }) => ({ label, values: [balance / divisor] }))}
       />
     </>
   );
@@ -581,24 +584,24 @@ export const ClanFundPage: React.FC = () => {
           <table className="print-table print-table-dense">
             <thead>
               <tr>
-                <th style={{ width: '9%' }}>Mã phiếu</th>
-                <th style={{ width: '9%' }}>Loại</th>
-                <th style={{ width: '13%' }}>Ngày lập</th>
-                <th style={{ width: '16%' }}>Thành viên đóng / nhận</th>
-                <th>Nội dung / Lý do</th>
-                <th style={{ width: '15%' }}>Số tiền</th>
+                <th>Mã phiếu</th>
+                <th>Loại</th>
+                <th>Ngày lập</th>
+                <th style={{ width: '18%' }}>Thành viên đóng / nhận</th>
+                <th style={{ width: '26%' }}>Nội dung / Lý do</th>
+                <th>Số tiền</th>
                 <th style={{ width: '14%' }}>Thủ quỹ</th>
               </tr>
             </thead>
             <tbody>
               {ledgerRows.map((row) => (
                 <tr key={row.id}>
-                  <td>{row.id}</td>
+                  <td className="print-code">{row.id}</td>
                   <td>{row.type === 'thu' ? 'Thu' : 'Chi'}</td>
-                  <td>{formatDateVN(row.date)}</td>
+                  <td className="print-code">{formatDateVN(row.date)}</td>
                   <td>{nameOf(row.memberId)}</td>
                   <td>{contentOf(row)}</td>
-                  <td style={{ textAlign: 'right' }}>
+                  <td className="print-money">
                     {row.type === 'thu' ? '+' : '−'}
                     {formatVND(row.amount)}
                   </td>
@@ -607,13 +610,15 @@ export const ClanFundPage: React.FC = () => {
               ))}
               {ledgerRows.length === 0 && (
                 <tr>
-                  <td colSpan={7}>Không có phiếu thu chi nào trong kỳ này.</td>
+                  <td colSpan={7}>{emptyLedgerText}</td>
                 </tr>
               )}
+            </tbody>
+            <tbody className="print-totals">
               {periodTotals.map(([label, amount]) => (
                 <tr key={label} className="print-total">
                   <td colSpan={5}>{label}</td>
-                  <td style={{ textAlign: 'right' }}>{formatVND(amount)}</td>
+                  <td className="print-money">{formatVND(amount)}</td>
                   <td />
                 </tr>
               ))}
@@ -823,15 +828,15 @@ export const ClanFundPage: React.FC = () => {
                   </Field>
                 )}
 
-                <Field
+                <MoneyField
                   className={isReward ? 'md:col-span-3' : 'md:col-span-4'}
                   label={isThu ? 'Số tiền thu (đ)' : 'Số tiền chi (đ)'}
                   required
                   error={errors.amount ?? overdraftError}
                   hint={amountHint()}
-                >
-                  <MoneyInput value={soTien} onChange={setSoTien} className="font-bold" />
-                </Field>
+                  value={soTien}
+                  onChange={setSoTien}
+                />
 
                 <Field
                   className={isReward ? 'md:col-span-4' : 'md:col-span-8'}
@@ -858,17 +863,17 @@ export const ClanFundPage: React.FC = () => {
       {/* Fund Ledger */}
       <HeritageCard
         title="Sổ quỹ thu chi"
-        badge={`${ledgerRows.length} chứng từ`}
-        subtitle={periodValid ? criteria : 'Hãy sửa ô ngày đang báo lỗi để xem sổ quỹ.'}
+        badge={periodValid ? `${ledgerRows.length} chứng từ` : 'Bộ lọc chưa hợp lệ'}
+        subtitle={periodValid ? criteria : undefined}
         bodyClassName="p-0"
       >
-        <div className="flex flex-wrap items-start gap-3 px-5 py-4">
+        <div className="flex flex-wrap items-start gap-3 px-5 py-4 xl:flex-nowrap">
           <PeriodPicker
             value={period}
             firstYear={Number(firstDay.slice(0, 4))}
             onChange={setPeriod}
           />
-          <Field label="Loại phiếu" className="w-24">
+          <Field label="Loại phiếu" className="w-28 min-w-0">
             <select
               value={ledgerFilter}
               onChange={(e) => setLedgerFilter(e.target.value as typeof ledgerFilter)}
@@ -902,11 +907,13 @@ export const ClanFundPage: React.FC = () => {
           </dl>
         )}
         {charts && (
-          <div className="grid grid-cols-1 gap-x-8 gap-y-6 border-b border-line px-5 py-4 xl:grid-cols-2">
+          <div
+            className={`grid grid-cols-1 gap-x-8 gap-y-6 border-b border-line px-5 py-4 ${flow.length <= 6 ? 'xl:grid-cols-2' : ''}`}
+          >
             {charts}
           </div>
         )}
-        <div className="overflow-x-auto">
+        <div className="table-scroll">
           <table className="archival-table">
             <thead>
               <tr>
@@ -924,9 +931,7 @@ export const ClanFundPage: React.FC = () => {
               {ledgerRows.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="cell-empty">
-                    {allRows.length === 0
-                      ? 'Cây gia phả này chưa có phiếu thu chi nào.'
-                      : 'Không có phiếu thu chi nào trong kỳ này.'}
+                    {emptyLedgerText}
                   </td>
                 </tr>
               ) : (

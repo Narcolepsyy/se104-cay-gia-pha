@@ -8,6 +8,7 @@ import { useUnsaved } from '../hooks/useUnsaved';
 import { PrintSheet } from '../components/ui/PrintSheet';
 import {
   checkInteger,
+  checkMoney,
   collectErrors,
   requireChoice,
   requireText,
@@ -20,7 +21,7 @@ import {
   updateParamsApi,
 } from '../services/settingsApi';
 import { DeleteButton } from '../components/ui/Dialog';
-import { Field, HeritageForm, MoneyInput } from '../components/ui/Field';
+import { Field, HeritageForm, MoneyField } from '../components/ui/Field';
 import {
   FeedbackBanner,
   FieldGroup,
@@ -38,7 +39,7 @@ interface CatalogExtra {
   label: string;
   money?: boolean;
   /** Không có giới hạn số nghĩa là cột chọn Thu hoặc Chi. */
-  range?: { min: number; max: number; format?: (n: number) => string };
+  range?: { min: number; max: number };
   format: (value: string | number) => string;
 }
 
@@ -62,7 +63,7 @@ const CATALOGS: CatalogMeta[] = [
       column: 'dinhMucKhenThuong',
       label: 'Định mức thưởng (đ)',
       money: true,
-      range: { min: 0, max: MAX_QUOTA, format: formatVND },
+      range: { min: 0, max: MAX_QUOTA },
       format: (value) => formatVND(Number(value)),
     },
   },
@@ -138,9 +139,9 @@ function checkDraft({ nameColumn, nameLabel, extra }: CatalogMeta, draft: RowDra
   };
   if (extra) {
     const label = lowerFirst(extra.label.replace(' (đ)', ''));
-    checks[extra.column] = extra.range
-      ? checkInteger(draft.extra, label, extra.range)
-      : requireChoice(draft.extra, label);
+    if (!extra.range) checks[extra.column] = requireChoice(draft.extra, label);
+    else if (extra.money) checks[extra.column] = checkMoney(draft.extra, label, extra.range);
+    else checks[extra.column] = checkInteger(draft.extra, label, extra.range);
   }
   return collectErrors(checks);
 }
@@ -153,29 +154,30 @@ const toPayload = (
   ...(extra && { [extra.column]: extra.range ? Number(draft.extra) : draft.extra }),
 });
 
-type InputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>;
-
-/** Ô nhập số, tách hàng nghìn khi là số tiền. */
-const NumberInput: React.FC<
-  InputProps & {
+/** Ô nhập số có nhãn, tách hàng nghìn khi là số tiền. */
+const NumberField: React.FC<
+  Omit<React.ComponentProps<typeof Field>, 'children'> & {
     money: boolean;
     range: { min: number; max: number };
     value: string;
     onChange: (value: string) => void;
+    inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
   }
-> = ({ money, range, value, onChange, ...props }) =>
+> = ({ money, range, value, onChange, inputProps, ...field }) =>
   money ? (
-    <MoneyInput {...props} value={value} onChange={onChange} />
+    <MoneyField {...field} inputProps={inputProps} value={value} onChange={onChange} />
   ) : (
-    <input
-      {...props}
-      type="number"
-      min={range.min}
-      max={range.max}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="heritage-input"
-    />
+    <Field {...field}>
+      <input
+        {...inputProps}
+        type="number"
+        min={range.min}
+        max={range.max}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="heritage-input"
+      />
+    </Field>
   );
 
 const formatParam = (param: ThamSo, value: number) =>
@@ -211,12 +213,14 @@ const ParamsForm: React.FC<{
             Object.fromEntries(
               changed.map((param) => {
                 const value = values[param.tenThamSo];
+                const range = { min: param.toiThieu, max: param.toiDa };
                 const problem =
-                  checkInteger(value, 'giá trị mới', {
-                    min: param.toiThieu,
-                    max: param.toiDa,
-                    format: (n) => formatParam(param, n),
-                  }) ??
+                  (param.donVi === 'đ'
+                    ? checkMoney(value, 'giá trị mới', range)
+                    : checkInteger(value, 'giá trị mới', {
+                        ...range,
+                        format: (n) => formatParam(param, n),
+                      })) ??
                   (Number(value) === param.giaTri
                     ? 'Giá trị mới đang trùng với giá trị hiện tại.'
                     : undefined);
@@ -274,19 +278,16 @@ const ParamsForm: React.FC<{
                 </p>
               )}
             </div>
-            <Field
+            <NumberField
               label={`Giá trị mới (${param.donVi})`}
               error={errors[param.tenThamSo]}
               hint={`Từ ${formatParam(param, param.toiThieu)} đến ${formatParam(param, param.toiDa)}`}
-            >
-              <NumberInput
-                aria-label={`${param.nhan}: giá trị mới`}
-                money={param.donVi === 'đ'}
-                range={{ min: param.toiThieu, max: param.toiDa }}
-                value={values[param.tenThamSo] ?? ''}
-                onChange={(value) => setValues((prev) => ({ ...prev, [param.tenThamSo]: value }))}
-              />
-            </Field>
+              inputProps={{ 'aria-label': `${param.nhan}: giá trị mới` }}
+              money={param.donVi === 'đ'}
+              range={{ min: param.toiThieu, max: param.toiDa }}
+              value={values[param.tenThamSo] ?? ''}
+              onChange={(value) => setValues((prev) => ({ ...prev, [param.tenThamSo]: value }))}
+            />
           </div>
         ))}
       </div>
@@ -294,7 +295,6 @@ const ParamsForm: React.FC<{
         <FormActions
           onCancel={reset}
           saving={saving}
-          saveLabel="Lưu tham số"
           note={<p className="field-hint !mt-0">Để trống ô giá trị mới nếu giữ nguyên.</p>}
         />
       </div>
@@ -412,7 +412,7 @@ export const RulesSettingsPage: React.FC = () => {
                 <td style={{ textAlign: 'center' }}>{index + 1}</td>
                 <td>{row.id}</td>
                 <td>{row.name}</td>
-                {extra && <td style={{ textAlign: 'right' }}>{extra.format(row.extra)}</td>}
+                {extra && <td className="print-money">{extra.format(row.extra)}</td>}
               </tr>
             ))}
           </tbody>
@@ -474,7 +474,11 @@ export const RulesSettingsPage: React.FC = () => {
           <div ref={formRef} className="mb-5 scroll-mt-20">
             <HeritageForm errors={errors} unsaved={unsaved} onSubmit={handleSubmit}>
               <FieldGroup
-                title={editingId ? `Sửa mục ${editingId}` : 'Thêm mục mới'}
+                title={
+                  editingId
+                    ? `Sửa mục ${editingId} của danh mục ${catalog.label}`
+                    : `Thêm mục vào danh mục ${catalog.label}`
+                }
                 className="space-y-4"
               >
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
@@ -492,40 +496,43 @@ export const RulesSettingsPage: React.FC = () => {
                       className="heritage-input"
                     />
                   </Field>
-                  {extra && (
+                  {extra?.range && (
+                    <NumberField
+                      className="w-full shrink-0 sm:w-52"
+                      label={extra.label}
+                      required
+                      error={errors[extra.column]}
+                      money={extra.money ?? false}
+                      range={extra.range}
+                      value={draft.extra}
+                      onChange={(value) => setDraft((d) => ({ ...d, extra: value }))}
+                    />
+                  )}
+                  {extra && !extra.range && (
                     <Field
                       className="w-full shrink-0 sm:w-52"
                       label={extra.label}
                       required
                       error={errors[extra.column]}
                     >
-                      {extra.range ? (
-                        <NumberInput
-                          money={extra.money ?? false}
-                          range={extra.range}
-                          value={draft.extra}
-                          onChange={(value) => setDraft((d) => ({ ...d, extra: value }))}
-                        />
-                      ) : (
-                        <select
-                          value={draft.extra}
-                          onChange={(e) => setDraft((d) => ({ ...d, extra: e.target.value }))}
-                          className="heritage-input"
-                        >
-                          <option value="">— Chọn —</option>
-                          <option value="Thu">Thu</option>
-                          <option value="Chi">Chi</option>
-                        </select>
-                      )}
+                      <select
+                        value={draft.extra}
+                        onChange={(e) => setDraft((d) => ({ ...d, extra: e.target.value }))}
+                        className="heritage-input"
+                      >
+                        <option value="">— Chọn —</option>
+                        <option value="Thu">Thu</option>
+                        <option value="Chi">Chi</option>
+                      </select>
                     </Field>
                   )}
                 </div>
-                <FormActions onCancel={resetForm} saving={saving} saveLabel="Lưu danh mục" />
+                <FormActions onCancel={resetForm} saving={saving} />
               </FieldGroup>
             </HeritageForm>
           </div>
 
-          <div className="overflow-x-auto rounded-[2px] border border-line">
+          <div className="table-scroll rounded-[2px] border border-line">
             <table className="archival-table">
               <thead>
                 <tr>

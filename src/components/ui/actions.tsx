@@ -105,10 +105,10 @@ export const RetryButton = named(RefreshCw, 'Thử lại', 'secondary');
 export const CloseButton = named(X, 'Đóng', 'secondary');
 export const CancelButton = named(X, 'Hủy', 'secondary');
 
-export const SaveButton: React.FC<ButtonProps & { saving?: boolean }> = ({
+/** Luôn mang tên "Lưu"; tiêu đề khung chứa form cho biết lưu cái gì. */
+export const SaveButton: React.FC<Omit<ButtonProps, 'children'> & { saving?: boolean }> = ({
   saving = false,
   disabled,
-  children = 'Lưu',
   ...props
 }) => (
   <Button
@@ -118,7 +118,7 @@ export const SaveButton: React.FC<ButtonProps & { saving?: boolean }> = ({
     disabled={disabled || saving}
     icon={<Save className="h-4 w-4" />}
   >
-    {saving ? 'Đang lưu...' : children}
+    {saving ? 'Đang lưu...' : 'Lưu'}
   </Button>
 );
 
@@ -142,17 +142,15 @@ export const EditButton: React.FC<
 export const FormActions: React.FC<{
   onCancel: () => void;
   saving?: boolean;
-  /** Chỉ đổi khi một màn hình có hai form, ví dụ "Lưu tham số" */
-  saveLabel?: string;
   note?: React.ReactNode;
-}> = ({ onCancel, saving, saveLabel, note = <RequiredNote /> }) => (
+}> = ({ onCancel, saving, note = <RequiredNote /> }) => (
   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
     {note}
     <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
       <CancelButton
         onClick={(event) => guardUnsaved(onCancel, event.currentTarget.closest('form'))}
       />
-      <SaveButton saving={saving}>{saveLabel}</SaveButton>
+      <SaveButton saving={saving} />
     </div>
   </div>
 );

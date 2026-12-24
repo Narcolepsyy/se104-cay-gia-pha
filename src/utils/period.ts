@@ -75,39 +75,71 @@ export function yearGroups(fromYear: number, toYear: number) {
   return { size, groups };
 }
 
-/** Chia khoảng ngày thành tối đa 12 cột: theo tuần trong tháng, theo tháng, theo quý hoặc theo năm. */
-export function timeGroups(from: string, to: string): TimeGroup[] {
-  const monthIndex = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
-  const months = monthIndex(to) - monthIndex(from) + 1;
+const monthIndex = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
+
+/** Nhãn của cột chỉ gồm một phần tháng, quý hoặc năm: ghi rõ ngày đầu và ngày cuối. */
+function daysLabel(from: string, to: string): string {
+  const [first, last] = [formatDateVN(from), formatDateVN(to)];
+  const [dayOnly, year] = [(date: string) => date.slice(0, 5), (date: string) => date.slice(6)];
+  if (from === to) return dayOnly(first);
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${first.slice(0, 2)}–${dayOnly(last)}`;
+  if (year(first) === year(last)) return `${dayOnly(first)}–${dayOnly(last)} ${year(last)}`;
+  return `${dayOnly(first)} ${year(first)}–${dayOnly(last)} ${year(last)}`;
+}
+
+/**
+ * Chia kỳ xem thành tối đa 12 cột: theo tuần trong tháng, theo tháng, theo quý hoặc theo năm.
+ * Bỏ phần sau `lastDay`; kỳ tự chọn hoặc không giới hạn thì bỏ cả phần trước phiếu đầu tiên (`firstDay`).
+ * Cột ở hai đầu bị cắt theo đúng ngày đã chọn.
+ */
+export function timeGroups(
+  { kind, from, to }: Period,
+  firstDay: string,
+  lastDay: string
+): TimeGroup[] {
+  const byCalendar = kind === 'month' || kind === 'quarter' || kind === 'year';
+  const start = byCalendar || from > firstDay ? from : firstDay;
+  const end = to && to < lastDay ? to : lastDay;
+  if (start > end) return [];
+
+  const clipped = (groups: TimeGroup[]) =>
+    groups
+      .filter((group) => group.to >= start && group.from <= end)
+      .map((group) => {
+        const first = group.from < from ? from : group.from;
+        const last = to && group.to > to ? to : group.to;
+        const whole = first === group.from && last === group.to;
+        return { label: whole ? group.label : daysLabel(first, last), from: first, to: last };
+      });
+
+  const months = monthIndex(end) - monthIndex(start) + 1;
   if (months === 1) {
-    const prefix = from.slice(0, 8);
-    const last = Number(
-      monthsRange(Number(from.slice(0, 4)), Number(from.slice(5, 7)), 1).to.slice(8)
+    const month = monthsRange(Number(start.slice(0, 4)), Number(start.slice(5, 7)), 1);
+    const day = (n: number) => start.slice(0, 8) + pad(n);
+    return clipped(
+      [
+        [day(1), day(7)],
+        [day(8), day(14)],
+        [day(15), day(21)],
+        [day(22), month.to],
+      ].map(([a, b]) => ({ label: daysLabel(a, b), from: a, to: b }))
     );
-    return [
-      [1, 7],
-      [8, 14],
-      [15, 21],
-      [22, last],
-    ].map(([a, b]) => ({
-      label: `${pad(a)}–${pad(b)}/${from.slice(5, 7)}`,
-      from: prefix + pad(a),
-      to: prefix + pad(b),
-    }));
   }
   const size = months <= MAX_GROUPS ? 1 : 3;
-  const firstIndex = Math.floor(monthIndex(from) / size) * size;
-  const count = Math.floor(monthIndex(to) / size) - firstIndex / size + 1;
+  const firstIndex = Math.floor(monthIndex(start) / size) * size;
+  const count = Math.floor(monthIndex(end) / size) - firstIndex / size + 1;
   if (count > MAX_GROUPS)
-    return yearGroups(Number(from.slice(0, 4)), Number(to.slice(0, 4))).groups;
-  return Array.from({ length: count }, (_, i) => {
-    const index = firstIndex + i * size;
-    const [year, month] = [Math.floor(index / 12), (index % 12) + 1];
-    // Chỉ ghi năm ở cột đầu và ở tháng 1 để 12 nhãn không dính vào nhau
-    const monthLabel = i === 0 || month === 1 ? `T${month} ${year}` : `T${month}`;
-    return {
-      label: size === 1 ? monthLabel : `Quý ${Math.ceil(month / 3)} ${year}`,
-      ...monthsRange(year, month, size),
-    };
-  });
+    return clipped(yearGroups(Number(start.slice(0, 4)), Number(end.slice(0, 4))).groups);
+  return clipped(
+    Array.from({ length: count }, (_, i) => {
+      const index = firstIndex + i * size;
+      const [year, month] = [Math.floor(index / 12), (index % 12) + 1];
+      const name = size === 1 ? `T${month}` : `Quý ${Math.ceil(month / 3)}`;
+      // Chỉ ghi năm ở cột đầu và ở đầu mỗi năm để các nhãn không dính vào nhau
+      return {
+        label: i === 0 || month === 1 ? `${name} ${year}` : name,
+        ...monthsRange(year, month, size),
+      };
+    })
+  );
 }

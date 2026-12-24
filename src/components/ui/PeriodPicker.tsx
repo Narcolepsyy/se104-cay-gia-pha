@@ -36,7 +36,7 @@ export const PeriodPicker: React.FC<{
 
   return (
     <>
-      <Field label="Kỳ xem" className="w-40">
+      <Field label="Kỳ xem" className="w-40 min-w-0">
         <select
           value={value.kind}
           onChange={(e) => {
@@ -53,7 +53,7 @@ export const PeriodPicker: React.FC<{
         </select>
       </Field>
       {value.kind === 'month' && (
-        <Field label="Tháng" className="w-28">
+        <Field label="Tháng" className="w-28 min-w-0">
           <select
             value={month}
             onChange={(e) => onChange(periodAround('month', `${year}-${e.target.value}-01`))}
@@ -68,7 +68,7 @@ export const PeriodPicker: React.FC<{
         </Field>
       )}
       {value.kind === 'quarter' && (
-        <Field label="Quý" className="w-24">
+        <Field label="Quý" className="w-24 min-w-0">
           <select
             value={quarterOf(value.from)}
             onChange={(e) =>
@@ -90,7 +90,7 @@ export const PeriodPicker: React.FC<{
         </Field>
       )}
       {byCalendar && (
-        <Field label="Năm" className="w-24">
+        <Field label="Năm" className="w-24 min-w-0">
           <select
             value={year}
             onChange={(e) => onChange(periodAround(value.kind, `${e.target.value}-${month}-01`))}
@@ -104,13 +104,13 @@ export const PeriodPicker: React.FC<{
           </select>
         </Field>
       )}
-      <Field label="Từ ngày" className="w-36" error={errors.from}>
+      <Field label="Từ ngày" className="w-36 min-w-0" error={errors.from}>
         <DateInput
           value={value.from}
           onChange={(from) => onChange({ kind: 'range', from, to: value.to })}
         />
       </Field>
-      <Field label="Đến ngày" className="w-36" error={errors.to}>
+      <Field label="Đến ngày" className="w-36 min-w-0" error={errors.to}>
         <DateInput
           value={value.to}
           onChange={(to) => onChange({ kind: 'range', from: value.from, to })}

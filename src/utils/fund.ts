@@ -1,5 +1,6 @@
 import type { KetThuc, LoaiThuChi, PhieuChiQuy, PhieuThuQuy } from '../types/models';
 import { isCondolenceReason } from './fundReasons';
+import type { TimeGroup } from './period';
 
 /** Khớp với MAX_VOUCHER_AMOUNT ở backend/src/utils/money.ts */
 export const MAX_VOUCHER_AMOUNT = 999_999_999_999;
@@ -50,3 +51,31 @@ export function condolencePaid(
       .join(', '),
   };
 }
+
+/** Phần của một phiếu cần cho việc cộng sổ. */
+export interface CashEntry {
+  type: 'thu' | 'chi';
+  date: string;
+  amount: number;
+}
+
+export const sumOf = (entries: CashEntry[], type: CashEntry['type']) =>
+  entries.reduce((sum, entry) => (entry.type === type ? sum + entry.amount : sum), 0);
+
+/** Tồn quỹ khi hết ngày `day`, hoặc trước ngày đó nếu `inclusive` là false. */
+export function balanceAt(entries: CashEntry[], day: string, inclusive = true): number {
+  const past = entries.filter((entry) => entry.date < day || (inclusive && entry.date === day));
+  return sumOf(past, 'thu') - sumOf(past, 'chi');
+}
+
+/** Thu, chi trong từng cột của biểu đồ và tồn quỹ khi hết ngày cuối của cột đó. */
+export const cashFlow = (entries: CashEntry[], groups: TimeGroup[]) =>
+  groups.map(({ label, from, to }) => {
+    const inside = entries.filter((entry) => entry.date >= from && entry.date <= to);
+    return {
+      label,
+      thu: sumOf(inside, 'thu'),
+      chi: sumOf(inside, 'chi'),
+      balance: balanceAt(entries, to),
+    };
+  });

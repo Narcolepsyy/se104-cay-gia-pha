@@ -304,7 +304,9 @@ export const AnnualReportPage: React.FC = () => {
               </div>
             ))}
           </dl>
-          <div className="grid grid-cols-1 gap-x-10 gap-y-6 p-5 xl:grid-cols-[1.9fr_1fr]">
+          <div
+            className={`grid grid-cols-1 gap-x-10 gap-y-6 p-5 ${groups.length <= 6 ? 'xl:grid-cols-[1.9fr_1fr]' : ''}`}
+          >
             {movementChart}
             {achievementChart}
           </div>
@@ -320,7 +322,7 @@ export const AnnualReportPage: React.FC = () => {
           >
             <div className="max-h-[420px] overflow-auto">
               <table className="archival-table">
-                <thead className="sticky top-0 z-10">
+                <thead>
                   <tr>
                     {BM51_COLUMNS.map((name, i) => (
                       <th key={name} className={i < 2 ? 'text-center' : 'text-right'}>
@@ -360,7 +362,7 @@ export const AnnualReportPage: React.FC = () => {
             badge={`Tổng: ${totalAchievements}`}
             bodyClassName="p-0"
           >
-            <div className="overflow-x-auto">
+            <div className="table-scroll">
               <table className="archival-table">
                 <thead>
                   <tr>

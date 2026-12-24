@@ -18,6 +18,7 @@ import {
   updateReceipt,
 } from '../services/fund.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { formatVnd } from '../utils/money.js';
 import { sendOk } from '../utils/response.js';
 import { fundInputSchema } from '../validators/fund.validator.js';
 
@@ -46,7 +47,12 @@ fundRouter.post(
       req.auth!.maThanhVien!,
       fundInputSchema.parse(req.body)
     );
-    sendOk(res, 'Đã lập phiếu thu.', created, 201);
+    sendOk(
+      res,
+      `Đã lập phiếu thu ${created.maPhieuThu}, số tiền ${formatVnd(created.soTienThu)}.`,
+      created,
+      201
+    );
   })
 );
 
@@ -64,7 +70,7 @@ fundRouter.put(
       req.auth!.maThanhVien!,
       fundInputSchema.parse(req.body)
     );
-    sendOk(res, `Đã lưu thay đổi của phiếu thu ${id}.`, updated);
+    sendOk(res, `Đã lưu phiếu thu ${id}, số tiền ${formatVnd(updated.soTienThu)}.`, updated);
   })
 );
 
@@ -75,11 +81,9 @@ fundRouter.delete(
   requireTreeAccess,
   requireLinkedMember,
   asyncHandler(async (req, res) => {
-    sendOk(
-      res,
-      'Đã xóa phiếu thu.',
-      await deleteReceipt(String(req.params.treeId), String(req.params.id))
-    );
+    const id = String(req.params.id);
+    const deleted = await deleteReceipt(String(req.params.treeId), id);
+    sendOk(res, `Đã xóa phiếu thu ${id}.`, deleted);
   })
 );
 
@@ -105,7 +109,12 @@ fundRouter.post(
       req.auth!.maThanhVien!,
       fundInputSchema.parse(req.body)
     );
-    sendOk(res, 'Đã lập phiếu chi.', created, 201);
+    sendOk(
+      res,
+      `Đã lập phiếu chi ${created.maPhieuChi}, số tiền ${formatVnd(created.soTienChi)}.`,
+      created,
+      201
+    );
   })
 );
 
@@ -123,7 +132,7 @@ fundRouter.put(
       req.auth!.maThanhVien!,
       fundInputSchema.parse(req.body)
     );
-    sendOk(res, `Đã lưu thay đổi của phiếu chi ${id}.`, updated);
+    sendOk(res, `Đã lưu phiếu chi ${id}, số tiền ${formatVnd(updated.soTienChi)}.`, updated);
   })
 );
 
@@ -134,11 +143,9 @@ fundRouter.delete(
   requireTreeAccess,
   requireLinkedMember,
   asyncHandler(async (req, res) => {
-    sendOk(
-      res,
-      'Đã xóa phiếu chi.',
-      await deleteDisbursement(String(req.params.treeId), String(req.params.id))
-    );
+    const id = String(req.params.id);
+    const deleted = await deleteDisbursement(String(req.params.treeId), id);
+    sendOk(res, `Đã xóa phiếu chi ${id}.`, deleted);
   })
 );
 
