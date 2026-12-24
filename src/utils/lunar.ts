@@ -234,6 +234,17 @@ function toSolarIso(s: { day: number; month: number; year: number }): string {
   return `${s.year}-${String(s.month).padStart(2, '0')}-${String(s.day).padStart(2, '0')}`;
 }
 
+/** Lễ giỗ đầu rơi vào năm âm lịch kế tiếp, không phải chính ngày mất. */
+export function firstAnniversaryAfterDeath(
+  lunarDay: number,
+  lunarMonth: number,
+  deathIso: string
+): string {
+  const dayAfter = parseIsoToLocalDate(deathIso);
+  dayAfter.setDate(dayAfter.getDate() + 1);
+  return getNextAnniversaryInfo(lunarDay, lunarMonth, dayAfter).solarIso;
+}
+
 export function getNextAnniversaryInfo(
   lunarDay: number,
   lunarMonth: number,

@@ -3,6 +3,7 @@ import { Calendar, CalendarHeart, Flower2, Pencil, Save, Wallet } from 'lucide-r
 import { createDeathApi, deleteDeathApi, updateDeathApi } from '../services/deathApi';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { KetThuc } from '../types/models';
+import { condolencePaid } from '../utils/fund';
 import { formatDateTimeVN, isValidDateInput, nowDateTimeLocal } from '../utils/format';
 import { formatLunarShort, solarIsoToLunar } from '../utils/lunar';
 import { revealForm } from '../utils/revealForm';
@@ -28,6 +29,8 @@ export const RecordDeathPage: React.FC = () => {
     treeMembers,
     treeDeaths,
     treeEvents,
+    treeExpenses,
+    dinhMucPhungVieng,
     activeTreeId,
     prefill,
     clearPrefill,
@@ -123,6 +126,7 @@ export const RecordDeathPage: React.FC = () => {
       maDiaDiem: requireChoice(maDiaDiem, 'địa điểm mai táng'),
     });
     setErrors(problems);
+    setFeedback(null);
     if (Object.keys(problems).length > 0) return;
 
     setSaving(true);
@@ -139,6 +143,8 @@ export const RecordDeathPage: React.FC = () => {
     setSaving(false);
     if (res.ok && res.data) {
       replaceDeathLocal(res.data.member, res.data);
+      // Sự kiện khác có thể đã đổi người chủ trì hoặc được gỡ
+      void refreshDatabase();
       resetForm();
       setFeedback({ type: 'success', message: res.message });
     } else {
@@ -148,6 +154,7 @@ export const RecordDeathPage: React.FC = () => {
   };
 
   const handleDelete = async (record: KetThuc) => {
+    setFeedback(null);
     const res = await deleteDeathApi(activeTreeId, record.maKetThuc);
     if (res.ok && res.data) {
       replaceDeathLocal(res.data.member, null);
@@ -361,6 +368,7 @@ export const RecordDeathPage: React.FC = () => {
                   const dd = db.diaDiemMaiTang.find((d) => d.maDiaDiem === k.maDiaDiem);
                   const gioEv = anniversaryOf(k);
                   const fallbackLunar = solarIsoToLunar(k.ngayGioMat);
+                  const paid = condolencePaid(k.maThanhVien, treeExpenses, db.loaiThuChi);
                   return (
                     <tr key={k.maKetThuc}>
                       <td className="px-4 py-3 font-mono text-xs font-semibold text-[#E5C682]">
@@ -390,22 +398,27 @@ export const RecordDeathPage: React.FC = () => {
                       <td className="px-4 py-3 text-xs text-[#C8BCA8]">{dd?.tenDiaDiem ?? '—'}</td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">
-                          {canWrite('quy-dong-ho') && (
-                            <button
-                              type="button"
-                              title="Lập phiếu chi phúng viếng"
-                              onClick={() =>
-                                navigate('quy-dong-ho', {
-                                  screen: 'quy-dong-ho',
-                                  memberId: k.maThanhVien,
-                                  condolence: true,
-                                })
-                              }
-                              className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#52AC9C]/55 bg-[#142A26] px-2.5 text-xs font-semibold text-[#7BD4C2] transition hover:border-[#52AC9C]"
-                            >
-                              <Wallet className="h-3.5 w-3.5" /> Phúng viếng
-                            </button>
+                          {paid.total > 0 && (
+                            <StatusBadge variant="living">Đã chi {paid.codes}</StatusBadge>
                           )}
+                          {canWrite('quy-dong-ho') &&
+                            (paid.total === 0 || paid.total < dinhMucPhungVieng) && (
+                              <button
+                                type="button"
+                                title="Lập phiếu chi phúng viếng"
+                                onClick={() =>
+                                  navigate('quy-dong-ho', {
+                                    screen: 'quy-dong-ho',
+                                    memberId: k.maThanhVien,
+                                    condolence: true,
+                                  })
+                                }
+                                className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#52AC9C]/55 bg-[#142A26] px-2.5 text-xs font-semibold text-[#7BD4C2] transition hover:border-[#52AC9C]"
+                              >
+                                <Wallet className="h-3.5 w-3.5" />{' '}
+                                {paid.total > 0 ? 'Chi thêm' : 'Phúng viếng'}
+                              </button>
+                            )}
                           <IconButton
                             type="button"
                             title={`Sửa hồ sơ kết thúc của ${m?.hoTen}`}
