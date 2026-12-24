@@ -1,4 +1,5 @@
-import { isValidDateInput } from './format';
+import { formatVND, isValidDateInput } from './format';
+import { moneyProblem } from './typedMoney';
 
 /** Lỗi theo từng ô của một form; ô không có lỗi thì không có khóa. */
 export type FieldErrors = Record<string, string>;
@@ -34,6 +35,10 @@ export function checkInteger(
   const name = label.charAt(0).toLocaleUpperCase('vi') + label.slice(1);
   return `${name} phải là số nguyên từ ${format(min)} đến ${format(max)}.`;
 }
+
+/** Ô số tiền: chữ chưa phải số tiền đúng thì báo lỗi, không bao giờ lưu thành số khác. */
+export const checkMoney = (value: string, label: string, range: { min: number; max: number }) =>
+  moneyProblem(value) ?? checkInteger(value, label, { ...range, format: formatVND });
 
 /** Khớp với newPassword ở backend/src/schemas/auth.schema.ts */
 export function checkNewPassword(value: string): string | undefined {

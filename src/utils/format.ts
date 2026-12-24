@@ -4,7 +4,8 @@ export function formatVND(amount: number): string {
 }
 
 /** Tách hàng nghìn trong chuỗi chữ số đang gõ: "5000000" thành "5.000.000". */
-export const groupDigits = (digits: string) => digits.replace(/\B(?=(\d{3})+$)/g, '.');
+export const groupDigits = (digits: string, separator = '.') =>
+  digits.replace(/\B(?=(\d{3})+$)/g, separator);
 
 /** Số tiền rút gọn cho ô hẹp: 10500000 thành "10,5 triệu". */
 export function formatVNDShort(amount: number): string {
@@ -13,6 +14,15 @@ export function formatVNDShort(amount: number): string {
   const value = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(amount / divisor);
   return `${value}\u00A0${unit}`;
 }
+
+/** Chữ thường, bỏ dấu, để tìm "minh khoi" cũng ra "Minh Khôi"; khớp với cách tìm của máy chủ. */
+export const foldText = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .trim();
 
 export function formatDateVN(iso: string | null | undefined): string {
   if (!iso) return '—';
