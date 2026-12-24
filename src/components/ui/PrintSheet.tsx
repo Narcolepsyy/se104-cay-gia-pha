@@ -1,17 +1,39 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { createPortal } from 'react-dom';
 
 /**
- * Phiếu in riêng: chỉ hiện trên giấy và thay cho toàn bộ màn hình đang mở.
- * Đặt ngoài khung ứng dụng nên không bị vùng cuộn hay hộp thoại cắt mất dòng.
+ * Bản in riêng: chỉ hiện trên giấy và thay cho toàn bộ màn hình đang mở.
+ * Tiêu đề và các dòng `criteria` (tên cây, khoảng thời gian) nằm trong phần đầu của một bảng bao ngoài
+ * nên được lặp lại ở đầu mọi trang; bảng dữ liệu bên trong tự lặp lại hàng tên cột.
  */
-export const PrintSheet: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  useEffect(() => {
-    document.body.classList.add('printing-sheet');
-    return () => document.body.classList.remove('printing-sheet');
-  }, []);
-  return createPortal(
-    <section className="print-sheet hidden print:block">{children}</section>,
+export const PrintSheet: React.FC<{
+  title: string;
+  subtitle?: string;
+  criteria?: string[];
+  children: React.ReactNode;
+}> = ({ title, subtitle, criteria = [], children }) =>
+  createPortal(
+    <section className="print-sheet hidden print:block">
+      <table className="print-page">
+        <thead>
+          <tr>
+            <th>
+              <div className="print-title">{title}</div>
+              {subtitle && <div className="print-subtitle">{subtitle}</div>}
+              {criteria.map((line) => (
+                <div key={line} className="print-criteria">
+                  {line}
+                </div>
+              ))}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{children}</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>,
     document.body
   );
-};

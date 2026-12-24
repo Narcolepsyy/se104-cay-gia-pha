@@ -10,14 +10,10 @@ interface Particle {
   spin: number;
   opacity: number;
   phase: number;
-  kind: 'leaf' | 'petal' | 'mote' | 'ember';
+  kind: 'leaf' | 'mote' | 'ember';
 }
 
-/**
- * 60fps ambient particle canvas supporting both bright Xuan-paper ('paper')
- * and AAA historical game twilight ('twilight' — rising golden lantern embers & ink dust).
- * Automatically respects prefers-reduced-motion and never intercepts pointer events.
- */
+/** Lá, bụi và đốm đèn bay nhẹ phía sau nội dung; tắt khi máy đặt giảm chuyển động. */
 export const AmbientInkCanvas: React.FC<{
   className?: string;
   count?: number;
@@ -42,6 +38,10 @@ export const AmbientInkCanvas: React.FC<{
     let height = 0;
     let tick = 0;
 
+    const tokens = getComputedStyle(document.documentElement);
+    const gold = tokens.getPropertyValue('--gold');
+    const leaf = theme === 'twilight' ? gold : tokens.getPropertyValue('--action');
+
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -55,7 +55,7 @@ export const AmbientInkCanvas: React.FC<{
     resize();
     window.addEventListener('resize', resize);
 
-    const paperKinds: Particle['kind'][] = ['leaf', 'leaf', 'petal', 'mote'];
+    const paperKinds: Particle['kind'][] = ['leaf', 'leaf', 'mote'];
     const twilightKinds: Particle['kind'][] = ['ember', 'ember', 'ember', 'mote', 'leaf'];
 
     const particles: Particle[] = Array.from({ length: count }, (_, i) => {
@@ -98,10 +98,7 @@ export const AmbientInkCanvas: React.FC<{
           p.x = Math.random() * width;
         }
 
-        const pulse =
-          theme === 'twilight'
-            ? 0.65 + 0.35 * Math.sin(tick * 1.4 + p.phase)
-            : 1;
+        const pulse = theme === 'twilight' ? 0.65 + 0.35 * Math.sin(tick * 1.4 + p.phase) : 1;
 
         ctx.save();
         ctx.translate(p.x, p.y);
@@ -109,30 +106,22 @@ export const AmbientInkCanvas: React.FC<{
         ctx.globalAlpha = p.opacity * pulse;
 
         if (p.kind === 'ember') {
-          // Warm golden-cinnabar lantern ember with subtle glow halo
           const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, p.size * 3.2);
-          grad.addColorStop(0, '#FFF1C2');
-          grad.addColorStop(0.35, '#E4AD52');
-          grad.addColorStop(0.75, 'rgba(184, 58, 38, 0.35)');
-          grad.addColorStop(1, 'rgba(184, 58, 38, 0)');
+          grad.addColorStop(0, gold);
+          grad.addColorStop(1, 'transparent');
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.arc(0, 0, p.size * 3.2, 0, Math.PI * 2);
           ctx.fill();
         } else if (p.kind === 'leaf') {
-          ctx.fillStyle = theme === 'twilight' ? '#C9A86A' : '#2E5C55';
+          ctx.fillStyle = leaf;
           ctx.beginPath();
           ctx.moveTo(-p.size * 1.4, 0);
           ctx.quadraticCurveTo(0, -p.size * 0.42, p.size * 1.4, 0);
           ctx.quadraticCurveTo(0, p.size * 0.42, -p.size * 1.4, 0);
           ctx.fill();
-        } else if (p.kind === 'petal') {
-          ctx.fillStyle = '#9B1F24';
-          ctx.beginPath();
-          ctx.ellipse(0, 0, p.size * 0.65, p.size * 0.38, 0, 0, Math.PI * 2);
-          ctx.fill();
         } else {
-          ctx.fillStyle = theme === 'twilight' ? '#E5C682' : '#A67C2E';
+          ctx.fillStyle = gold;
           ctx.beginPath();
           ctx.arc(0, 0, p.size * 0.45, 0, Math.PI * 2);
           ctx.fill();

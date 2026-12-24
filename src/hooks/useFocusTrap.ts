@@ -1,0 +1,64 @@
+import { useEffect, useRef } from 'react';
+import { firstField, isVisible } from '../utils/revealForm';
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
+/** Các lớp đang mở chồng lên nhau; chỉ lớp trên cùng nhận phím Tab và Esc. */
+const layers: HTMLElement[] = [];
+
+export const topLayer = (): HTMLElement | undefined => layers[layers.length - 1];
+
+/**
+ * Giữ con trỏ trong lớp vừa mở: đặt vào phần tử có data-autofocus hoặc ô đầu tiên,
+ * Tab chạy vòng bên trong, Esc gọi `onEscape`, đóng lại thì con trỏ về chỗ cũ.
+ */
+export function useFocusTrap(
+  container: React.RefObject<HTMLElement | null>,
+  onEscape: () => void
+): void {
+  const escape = useRef(onEscape);
+  escape.current = onEscape;
+  const opener = useRef<Element | null>(null);
+
+  useEffect(() => {
+    const layer = container.current;
+    if (!layer) return;
+    opener.current ??= document.activeElement;
+    layers.push(layer);
+    const start =
+      layer.querySelector<HTMLElement>('[data-autofocus]') ??
+      firstField(layer) ??
+      layer.querySelector<HTMLElement>(FOCUSABLE);
+    start?.focus({ preventScroll: true });
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (topLayer() !== layer) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        escape.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = [...layer.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(isVisible);
+      if (items.length === 0) return;
+      const [first, last] = [items[0], items[items.length - 1]];
+      const outside = !layer.contains(document.activeElement);
+      if (event.shiftKey && (outside || document.activeElement === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (outside || document.activeElement === last)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      layers.splice(layers.indexOf(layer), 1);
+      if (document.activeElement !== document.body) return;
+      if (opener.current instanceof HTMLElement && opener.current.isConnected) {
+        opener.current.focus({ preventScroll: true });
+      }
+    };
+  }, [container]);
+}

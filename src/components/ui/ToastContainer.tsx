@@ -1,14 +1,25 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
-import { useGenealogy } from '../../store/GenealogyContext';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import { subscribeApiToasts, type ApiToastEvent } from '../../services/apiClient';
+import { CloseButton } from './actions';
 
 const MAX_TOASTS = 4;
 const AUTO_DISMISS_MS = 5000;
 
+const TOAST_STYLES = {
+  success: {
+    icon: CheckCircle2,
+    tone: 'border-success/40 border-l-success bg-action-soft text-success',
+  },
+  warning: {
+    icon: AlertTriangle,
+    tone: 'border-warning/40 border-l-warning bg-warning-soft text-warning',
+  },
+  info: { icon: Info, tone: 'border-line border-l-line-strong bg-panel text-normal' },
+  error: { icon: AlertCircle, tone: 'border-danger/40 border-l-danger bg-danger-soft text-danger' },
+};
+
 export const ToastContainer: React.FC = () => {
-  const { theme } = useGenealogy();
-  const isLight = theme === 'light';
   const [toasts, setToasts] = useState<ApiToastEvent[]>([]);
 
   useEffect(() => {
@@ -45,53 +56,19 @@ export const ToastContainer: React.FC = () => {
       className="no-print fixed bottom-16 right-4 z-[80] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2.5 lg:bottom-5 lg:right-5"
     >
       {toasts.map((toast) => {
-        const Icon =
-          toast.type === 'success'
-            ? CheckCircle2
-            : toast.type === 'warning'
-              ? AlertTriangle
-              : toast.type === 'info'
-                ? Info
-                : AlertCircle;
-
-        const palette =
-          toast.type === 'success'
-            ? isLight
-              ? 'border-[#A7CCC2] border-l-[#245C52] bg-[#F2FBF8] text-[#17443C]'
-              : 'border-[#52AC9C]/45 border-l-[#52AC9C] bg-[#122622]/96 text-[#D8F3EC]'
-            : toast.type === 'warning'
-              ? isLight
-                ? 'border-[#DEC28A] border-l-[#B87C18] bg-[#FFF9ED] text-[#6E490E]'
-                : 'border-[#D69838]/55 border-l-[#E5A93C] bg-[#291E0F]/96 text-[#FCE3AE]'
-              : toast.type === 'info'
-                ? isLight
-                  ? 'border-[#C9B38B] border-l-[#8C641B] bg-[#FAF6EC] text-[#3B3025]'
-                  : 'border-[#C9A45C]/40 border-l-[#E5C682] bg-[#1B1713]/96 text-[#F5EFE2]'
-                : isLight
-                  ? 'border-[#DFB5B8] border-l-[#9B1F24] bg-[#FEF2F2] text-[#7A181D]'
-                  : 'border-[#E05259]/55 border-l-[#E05259] bg-[#3B1316]/96 text-[#FFE8E9]';
-
+        const { icon: Icon, tone } = TOAST_STYLES[toast.type];
         return (
           <div
             key={toast.id}
             role={toast.type === 'error' ? 'alert' : 'status'}
-            className={`animate-seal-in flex items-start gap-2.5 rounded-[3px] border border-l-[3px] px-3.5 py-3 shadow-lg backdrop-blur-md ${palette}`}
+            className={`animate-seal-in flex items-start gap-2.5 rounded-[3px] border border-l-4 px-3.5 py-3 text-sm shadow-lg ${tone}`}
           >
-            <Icon className="mt-0.5 h-4 w-4 shrink-0" />
-            <div className="min-w-0 flex-1">
-              {toast.title && (
-                <div className="text-xs font-bold leading-tight">{toast.title}</div>
-              )}
-              <div className="mt-0.5 text-xs leading-snug opacity-95">{toast.message}</div>
+            <Icon className="mt-1.5 h-4 w-4 shrink-0" />
+            <div className="min-w-0 flex-1 py-1">
+              {toast.title && <div className="font-bold leading-tight">{toast.title}</div>}
+              <div className="leading-snug">{toast.message}</div>
             </div>
-            <button
-              type="button"
-              onClick={() => dismiss(toast.id)}
-              aria-label="Đóng thông báo"
-              className="shrink-0 p-0.5 opacity-70 transition hover:opacity-100"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+            <CloseButton onClick={() => dismiss(toast.id)} />
           </div>
         );
       })}

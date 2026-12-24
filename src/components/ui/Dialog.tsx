@@ -1,0 +1,155 @@
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Trash2 } from 'lucide-react';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { guardUnsaved, registerUnsavedPrompt } from '../../utils/unsaved';
+import { Button, CancelButton, CloseButton, DangerButton } from './actions';
+
+/**
+ * Hộp thoại dùng chung. X ở góc trên phải; nội dung tự đặt nút Hủy hoặc Đóng ở góc dưới phải.
+ * Đóng bằng cách nào cũng hỏi lại khi form bên trong có dữ liệu chưa lưu.
+ */
+export const ModalDialog: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  maxWidthClass?: string;
+  children: React.ReactNode;
+}> = ({ open, ...panel }) =>
+  open ? createPortal(<DialogPanel {...panel} />, document.body) : null;
+
+const DialogPanel: React.FC<Omit<React.ComponentProps<typeof ModalDialog>, 'open'>> = ({
+  onClose,
+  title,
+  subtitle,
+  maxWidthClass = 'max-w-lg',
+  children,
+}) => {
+  const panel = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const close = () => guardUnsaved(onClose, panel.current);
+  useFocusTrap(panel, close);
+
+  return (
+    <div
+      ref={panel}
+      className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 text-strong"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+    >
+      <div className="fixed inset-0 bg-black/60" onClick={close} />
+      <div
+        className={`lacquer-panel animate-unfurl relative z-10 flex max-h-[94vh] w-full flex-col rounded-[3px] border border-line ${maxWidthClass}`}
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-line bg-raised px-6 py-3">
+          <div className="min-w-0">
+            <h3 id={titleId} className="text-lg font-bold text-strong">
+              {title}
+            </h3>
+            {subtitle && <p className="mt-0.5 text-sm text-normal">{subtitle}</p>}
+          </div>
+          <CloseButton onClick={close} />
+        </div>
+        <div className="overflow-y-auto px-6 py-5">{children}</div>
+      </div>
+    </div>
+  );
+};
+
+/** Hỏi lại trước một việc khó lấy lại. Con trỏ đặt ở nút an toàn, `confirm` là nút làm thật. */
+export const ConfirmDialog: React.FC<{
+  open: boolean;
+  title: string;
+  message: React.ReactNode;
+  cancelLabel?: string;
+  confirm: React.ReactNode;
+  onClose: () => void;
+}> = ({ open, title, message, cancelLabel, confirm, onClose }) => (
+  <ModalDialog open={open} onClose={onClose} title={title} maxWidthClass="max-w-md">
+    <div className="space-y-5">
+      <div className="space-y-3 text-sm leading-relaxed text-normal">{message}</div>
+      <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <CancelButton data-autofocus="" onClick={onClose}>
+          {cancelLabel}
+        </CancelButton>
+        {confirm}
+      </div>
+    </div>
+  </ModalDialog>
+);
+
+/** Bấm là hỏi lại trong hộp thoại, nói rõ xóa cái gì (`what`) và hậu quả (`consequence`). */
+export const DeleteButton: React.FC<
+  Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onClick'> & {
+    what: string;
+    consequence: string;
+    iconOnly?: boolean;
+    onConfirm: () => void;
+  }
+> = ({ what, consequence, iconOnly = false, onConfirm, ...props }) => {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <Button
+        title={`Xóa ${what}`}
+        aria-label={`Xóa ${what}`}
+        {...props}
+        onClick={() => setAsking(true)}
+        tone="dangerQuiet"
+        iconOnly={iconOnly}
+        icon={<Trash2 className="h-4 w-4 shrink-0" />}
+      >
+        Xóa
+      </Button>
+      <ConfirmDialog
+        open={asking}
+        title={`Xóa ${what}?`}
+        message={consequence}
+        confirm={
+          <DangerButton
+            icon={<Trash2 className="h-4 w-4" />}
+            onClick={() => {
+              setAsking(false);
+              onConfirm();
+            }}
+          >
+            Xóa
+          </DangerButton>
+        }
+        onClose={() => setAsking(false)}
+      />
+    </>
+  );
+};
+
+/** Hỏi lại khi sắp rời một form còn dữ liệu chưa lưu; đặt một lần ở gốc ứng dụng. */
+export const UnsavedDialog: React.FC = () => {
+  const [leave, setLeave] = useState<(() => void) | null>(null);
+
+  useEffect(() => {
+    registerUnsavedPrompt((next) => setLeave(() => next));
+    return () => registerUnsavedPrompt(null);
+  }, []);
+
+  return (
+    <ConfirmDialog
+      open={leave !== null}
+      title="Bỏ thông tin chưa lưu?"
+      message="Bạn đã nhập thông tin nhưng chưa bấm Lưu. Nếu rời đi bây giờ, phần vừa nhập sẽ mất."
+      cancelLabel="Ở lại"
+      confirm={
+        <DangerButton
+          onClick={() => {
+            setLeave(null);
+            leave?.();
+          }}
+        >
+          Rời đi, không lưu
+        </DangerButton>
+      }
+      onClose={() => setLeave(null)}
+    />
+  );
+};

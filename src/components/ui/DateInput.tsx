@@ -9,7 +9,8 @@ import {
   todayIso,
 } from '../../utils/format';
 import { editTypedDate } from '../../utils/typedDate';
-import { useGenealogy } from '../../store/GenealogyContext';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { CloseButton, SecondaryButton } from './actions';
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -31,8 +32,6 @@ export const DateInput: React.FC<
     withTime?: boolean;
   }
 > = ({ value, onChange, withTime = false, className = '', disabled, onBlur, ...props }) => {
-  const { theme } = useGenealogy();
-  const isLight = theme === 'light';
   const [text, setText] = useState(() => displayOf(value, withTime));
   const [open, setOpen] = useState(false);
   const lastSent = useRef(value);
@@ -79,17 +78,7 @@ export const DateInput: React.FC<
   };
 
   return (
-    <div
-      ref={wrapper}
-      className="relative"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape' && open) {
-          e.stopPropagation();
-          setOpen(false);
-          input.current?.focus();
-        }
-      }}
-    >
+    <div ref={wrapper} className="relative">
       <input
         {...props}
         ref={input}
@@ -113,9 +102,7 @@ export const DateInput: React.FC<
         onClick={() => setOpen((prev) => !prev)}
         aria-label="Chọn ngày trên lịch"
         aria-expanded={open}
-        className={`absolute inset-y-0 right-0 flex w-9 items-center justify-center disabled:opacity-40 ${
-          isLight ? 'text-[#7D5614] hover:text-[#9B1F24]' : 'text-[#D4B16A] hover:text-[#FAF4E6]'
-        }`}
+        className="absolute inset-y-0 right-0 flex w-9 items-center justify-center disabled:opacity-40 text-muted hover:text-action"
       >
         <CalendarDays className="h-4 w-4" />
       </button>
@@ -124,8 +111,8 @@ export const DateInput: React.FC<
           ref={popup}
           anchor={wrapper}
           selected={isValidDateInput(value, withTime) ? value.slice(0, 10) : ''}
-          isLight={isLight}
           onPick={pick}
+          onClose={() => setOpen(false)}
         />
       )}
     </div>
@@ -140,9 +127,9 @@ const CalendarPopup: React.FC<{
   ref: React.RefObject<HTMLDivElement | null>;
   anchor: React.RefObject<HTMLDivElement | null>;
   selected: string;
-  isLight: boolean;
   onPick: (day: string) => void;
-}> = ({ ref, anchor, selected, isLight, onPick }) => {
+  onClose: () => void;
+}> = ({ ref, anchor, selected, onPick, onClose }) => {
   const today = todayIso();
   const [year, setYear] = useState(Number((selected || today).slice(0, 4)));
   const [month, setMonth] = useState(Number((selected || today).slice(5, 7)));
@@ -176,25 +163,19 @@ const CalendarPopup: React.FC<{
     };
   }, [anchor, ref, year, month]);
 
-  // Lịch nằm ngoài form nên đưa con trỏ vào để dùng được bằng bàn phím
-  useEffect(() => {
-    ref.current?.querySelector('select')?.focus({ preventScroll: true });
-  }, [ref]);
+  // Lịch nằm ngoài form nên phải giữ con trỏ ở trong để dùng được bằng bàn phím
+  useFocusTrap(ref, onClose);
 
   const leading = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7;
   const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const hover = isLight ? 'hover:bg-[#F0E4C8]' : 'hover:bg-[#33291C]';
+  const hover = 'hover:bg-raised';
 
   return createPortal(
     <div
       ref={ref}
       role="group"
       aria-label="Lịch chọn ngày"
-      className={`fixed z-[60] w-[17rem] max-w-[80vw] rounded-[2px] border p-3 text-xs shadow-xl ${
-        isLight
-          ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#1B1714]'
-          : 'border-[#C9A45C]/50 bg-[#1B1713] text-[#FAF4E6]'
-      }`}
+      className="fixed z-[60] w-[18rem] max-w-[80vw] rounded-[2px] border p-3 text-sm shadow-xl border-line bg-field text-strong"
     >
       <div className="mb-2 flex items-center gap-1.5">
         <button
@@ -209,7 +190,7 @@ const CalendarPopup: React.FC<{
           aria-label="Tháng"
           value={month}
           onChange={(e) => setMonth(Number(e.target.value))}
-          className="heritage-input !w-auto flex-1 !px-1.5 !py-1 !text-xs"
+          className="heritage-input !w-auto flex-1 !px-1.5 !py-1"
         >
           {Array.from({ length: 12 }, (_, i) => (
             <option key={i} value={i + 1}>
@@ -222,7 +203,7 @@ const CalendarPopup: React.FC<{
           aria-label="Năm"
           value={year}
           onChange={(e) => setYear(Number(e.target.value.slice(0, 4)))}
-          className="heritage-input !w-[4.5rem] !px-1.5 !py-1 !text-xs"
+          className="heritage-input !w-[4.5rem] !px-1.5 !py-1"
         />
         <button
           type="button"
@@ -244,7 +225,7 @@ const CalendarPopup: React.FC<{
             const iso = `${year}-${pad(month)}-${pad(i + 1)}`;
             const tone =
               iso === selected
-                ? 'btn-solid-crimson bg-[#9B1F24] font-bold text-[#FFF8EB]'
+                ? 'bg-action-fill font-bold text-on-fill'
                 : `${hover} ${iso === today ? 'font-bold underline underline-offset-4' : ''}`;
             return (
               <button
@@ -259,6 +240,10 @@ const CalendarPopup: React.FC<{
               </button>
             );
           })}
+      </div>
+      <div className="mt-2 flex justify-between border-t border-line pt-2">
+        <SecondaryButton onClick={() => onPick(today)}>Hôm nay</SecondaryButton>
+        <CloseButton onClick={onClose} />
       </div>
     </div>,
     document.body

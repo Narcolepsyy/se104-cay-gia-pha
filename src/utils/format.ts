@@ -3,6 +3,9 @@ export function formatVND(amount: number): string {
   return `${new Intl.NumberFormat('vi-VN').format(Math.round(amount))}\u00A0đ`;
 }
 
+/** Tách hàng nghìn trong chuỗi chữ số đang gõ: "5000000" thành "5.000.000". */
+export const groupDigits = (digits: string) => digits.replace(/\B(?=(\d{3})+$)/g, '.');
+
 /** Số tiền rút gọn cho ô hẹp: 10500000 thành "10,5 triệu". */
 export function formatVNDShort(amount: number): string {
   const [divisor, unit] = amount >= 1e9 ? [1e9, 'tỷ'] : [1e6, 'triệu'];

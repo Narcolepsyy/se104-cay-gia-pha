@@ -19,12 +19,12 @@ export const MarriageKnotIcon: React.FC<IconProps> = ({ className = '', size = 2
     className={className}
     aria-hidden="true"
   >
-    <circle cx="14" cy="14" r="13" fill="var(--bg-lacquer)" stroke="var(--imperial-gold)" strokeWidth="1.25" />
+    <circle cx="14" cy="14" r="13" fill="var(--panel)" stroke="var(--gold)" strokeWidth="1.25" />
     {/* Two delicate interlocking wedding rings */}
-    <circle cx="11.2" cy="14" r="4.6" stroke="var(--imperial-gold-bright)" strokeWidth="1.5" />
-    <circle cx="16.8" cy="14" r="4.6" stroke="var(--cinnabar)" strokeWidth="1.5" />
+    <circle cx="11.2" cy="14" r="4.6" stroke="var(--gold)" strokeWidth="1.5" />
+    <circle cx="16.8" cy="14" r="4.6" stroke="var(--action)" strokeWidth="1.5" />
     {/* Tiny diamond knot at intersection */}
-    <path d="M14 12.1L15.4 14L14 15.9L12.6 14Z" fill="var(--imperial-gold-bright)" />
+    <path d="M14 12.1L15.4 14L14 15.9L12.6 14Z" fill="var(--gold)" />
   </svg>
 );
 
