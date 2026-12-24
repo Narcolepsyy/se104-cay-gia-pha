@@ -35,7 +35,10 @@ async function requireAchievement(db: Db, treeId: string, id: string) {
   return existing;
 }
 
-async function validateInput(db: Db, treeId: string, input: AchievementInput) {
+const sameText = (text: string) =>
+  text.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi');
+
+async function validateInput(db: Db, treeId: string, input: AchievementInput, currentId?: string) {
   const [member, type] = await Promise.all([
     db.thanhVien.findFirst({
       where: { maThanhVien: input.maThanhVien, maCayGiaPha: treeId },
@@ -59,6 +62,25 @@ async function validateInput(db: Db, treeId: string, input: AchievementInput) {
   }
   if (deathDay && day > deathDay) {
     throw invalidDate(`Ngày phát sinh không được sau ngày ${member.hoTen} mất (${formatDateVn(deathDay)}).`);
+  }
+  const sameDay = await db.ghiNhanThanhTich.findMany({
+    where: {
+      maThanhVien: input.maThanhVien,
+      maLoaiThanhTich: input.maLoaiThanhTich,
+      ngayPhatSinh: { startsWith: day },
+      maGhiNhan: { not: currentId },
+    },
+  });
+  const duplicate = sameDay.find(
+    (row) => sameText(row.noiDungThanhTich) === sameText(input.noiDungThanhTich)
+  );
+  if (duplicate) {
+    throw fieldError(
+      'noiDungThanhTich',
+      `Thành tích này của ${member.hoTen} đã được ghi nhận, mã ${duplicate.maGhiNhan}. Nếu là thành tích khác, hãy ghi rõ nội dung để phân biệt.`,
+      'ACHIEVEMENT_EXISTS',
+      409
+    );
   }
   return { ...input, ngayPhatSinh: day };
 }
@@ -91,7 +113,7 @@ export async function createAchievement(treeId: string, input: AchievementInput)
 export async function updateAchievement(treeId: string, id: string, input: AchievementInput) {
   return writeLock(async () => {
     const existing = await requireAchievement(prisma, treeId, id);
-    const data = await validateInput(prisma, treeId, input);
+    const data = await validateInput(prisma, treeId, input, id);
     const reward = existing.phieuChiThuong;
     if (
       reward &&
