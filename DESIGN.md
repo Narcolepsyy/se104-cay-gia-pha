@@ -1,59 +1,82 @@
-# Design System: Gia Phả Việt (Dual-Realm Imperial Lacquer & Xuan Paper Chronicle)
+# Design System: Gia Phả Việt
 
-Canonical design system for **Hệ Thống Quản Lý Cây Gia Phả** (Nhóm 16 – SE104.R11, UIT), inspired by **The Palace Museum (`dpm.org.cn`)**, **Digital Dunhuang**, **AllHistory (`全历史`)**, and classical East Asian / Vietnamese woodblock chronicles (*Gia Phả Khắc Bản*) and silk-mounted handscrolls (*Trường Quyển – 长卷*).
+Visual system of **Hệ Thống Quản Lý Cây Gia Phả** (Nhóm 16, SE104.R11, UIT). The look is a quiet paper archive: neutral paper surfaces, one cool jade for everything the user can act on, thin gold ornament, and a red seal as the logo.
 
-## 1. Visual Theme & Atmosphere (Dual-Realm Architecture — Light Default)
+Values live in [`src/index.css`](./src/index.css). Pages use token classes (`text-strong`, `bg-panel`, `border-line`…); no page contains a hex colour.
 
-Museum-grade **Dual-Realm Historical Archive** defaulting to **Light Realm** with seamless toggling (`T` shortcut or header control) between two harmonious realms:
-- **Light Realm — Bạch Nhật Tuyên Chỉ** *(Sunlit Dawn Xuan Paper & Bronze-Gold, **Primary / Default Theme**)*: Unbleached Xuan rice paper (`#F3EDE0`, `#FBF8F1`) with mineral fiber grain, bronze-gold hairlines (`#9A742B`), Palace Cinnabar chop seals (`#9B1F24`), drifting bamboo leaves/petals (`AmbientInkCanvas` paper mode), and WCAG AAA contrast harmonization across all 13 screens.
-- **Dark Realm — Dạ Đăng Sơn Mài** *(Obsidian Lacquer & Imperial Brass-Gold, Secondary Toggle)*: Deep obsidian lacquer (`#0E1112`, `#161310`) with warm brass-gold hairlines (`#D4B16A`), glowing amber embers (`AmbientInkCanvas` twilight mode), and cinnabar chop seals (`#B3232A`).
-- **Accessibility & Print**: Elderly-friendly legibility (`Cỡ chữ lớn` toggle scaling root font `15px` → `17px`), `prefers-reduced-motion` support, and monochrome `#000000` academic `@media print` layouts for `BM3`, `BM5.1/5.2`, `BM7`, `BM8`.
+## 1. Themes
 
-## 2. Color Palette & Roles (Dual-Realm Five-Mineral Pigment System)
+Light is the default. `Alt+T` or the header button switches to dark. Both themes use the same token names and the same roles, so a component is written once.
 
-### Light Realm — Bạch Nhật Tuyên Chỉ (Primary / Default)
-- **Xuan Rice Paper (`#F3EDE0`)**: Primary sunlit canvas with warm mineral fiber grain.
-- **Archival Ivory (`#FBF8F1` / `#F5EFE2`)**: Paper index sidebar rail, masthead bar, and folio containers.
-- **Input Parchment (`#FFFDF8`)**: Crisp form inputs with `rgba(166, 124, 46, 0.36)` bronze hairlines.
-- **Sumi Charcoal Ink (`#1B1714` / `#4F453B` / `#76695B`)**: High-contrast serif titles, warm umber body text, and stone metadata.
-- **Palace Cinnabar (`#9B1F24`, deep `#751418`)**: Carved square chop seal (*Ấn Triện*), primary CTA buttons (`.btn-solid-crimson`), active rules, and urgent anniversary badges.
-- **Song Mineral Jade (`#245C52`)**: Living member indicators, Phiếu Thu (`BM8.1`), secondary kinship callouts, and RBAC tags.
-- **Oxidized Bronze-Gold (`#9A742B` / `#B38A35`)**: `1px` orthogonal pedigree lines, `BrassCorner` & `HuiwenCorner` ornaments, `CloudDivider`, and silk brocade borders.
+## 2. Colour roles
 
-### Dark Realm — Dạ Đăng Sơn Mài (Secondary Toggle)
-- **Obsidian Canvas (`#0E1112`)**: Secondary twilight backdrop with subtle celadon/cinnabar radial mist and fractal noise.
-- **Lacquer Surface (`#161310` / `#1D1814`)**: Panel surfaces, sidebar rail, masthead, and elevated cards.
-- **Input Inkwell (`#0D0B09`)**: Recessed form inputs with `rgba(201, 164, 92, 0.28)` brass hairlines.
-- **Ivory Ink (`#FAF4E6` / `#C8BCA8` / `#918473`)**: Primary serif headings, parchment body copy, and muted archival indices.
-- **Cinnabar (`#B3232A`, deep `#87161C`)**, **Celadon Jade (`#52AC9C`)**, **Imperial Brass-Gold (`#D4B16A` / `#EAD092`)**: Luminous twilight pigment counterparts.
+| Token | Role | Light | Dark |
+| :--- | :--- | :--- | :--- |
+| `strong` | Headings, names, amounts | `#1b1714` | `#f6f1e6` |
+| `normal` | Body and table text | `#463c32` | `#d3cabb` |
+| `muted` | Hints, units, secondary data | `#665a4c` | `#aa9f8d` |
+| `action` | Links, active menu and tabs, focus ring | `#1f5a50` | `#7bd4c2` |
+| `success`, `warning`, `danger` | State text, always with words | `#1f5a50`, `#7d4f0c`, `#9b1f24` | `#7bd4c2`, `#ebc476`, `#f59da1` |
+| `action-fill`, `danger-fill` | Filled buttons, with `on-fill` text | `#245c52`, `#9b1f24` | `#1f6b5e`, `#a3262c` |
+| `page`, `panel`, `raised`, `well`, `field` | Background, card, card header, inset, input | neutral paper | neutral black |
+| `line`, `line-strong` | Dividers, control borders (at least 3:1) | `#d6cdba`, `#95886f` | `#3b372f`, `#7d7463` |
+| `gold` | Ornament and pedigree lines only | `#a67c2e` | `#c9a45c` |
 
-## 3. Typography Rules
+- Jade is the only action and selection colour.
+- Red is for the seal logo, deleting (or restoring over data) and errors. Never for headings, dates or numbers.
+- All text is at least 4.5:1 on its background. Text over a picture sits on an opaque panel.
 
-- **Noto Serif** (`.font-heritage`): Authoritative Vietnamese serif for book-cover titles (`36px`, `700`), page headers (`24px–28px`, `700`), ancestor plaque names (`14px`, `700`), and two-way kinship callouts (`30px`, `700`).
-- **Be Vietnam Pro**: Crisp Vietnamese body sans-serif (`15px` base, `17px` `.text-elderly` mode) across forms, filters, and dense archival tables.
-- **Monospace (`font-mono`)**: Uppercase tracked archival indices (`10px–11px`, `0.12em–0.20em`), entity IDs (`TV001`, `CGP01`), and lifespan years (`1920 — 1998`).
+## 3. Typography
 
-## 4. Component Library & Custom Iconography
+- One family, **Be Vietnam Pro**, on screen and on paper. Eight subset files (400–700, Latin and Vietnamese) are bundled in `src/assets/fonts`, so no internet is needed. `them-so-deu-cot.py` in the same folder is the script that added equal-width digits (`tnum`) to them; tables and amounts use it.
+- Table, form and button text is 14 px or more; nothing is below 12 px at the default zoom of the pedigree. "Chữ lớn" scales the root from 16 px to 18 px and everything follows.
+- Headings use sentence case. No all-caps labels except menu groups and printed titles.
 
-- **Structural Primitives (`Primitives.tsx`)**: `PageHeader`, `HeritageCard`, `FeedbackBanner`, `HeritageSeal`, `.heritage-input`, `.heritage-label`, `.archival-table`, `.btn-solid-crimson`, `.btn-solid-jade`.
-- **Classical Ornaments (`HeritageArt.tsx`)**: `BrassCorner`, `HuiwenCorner` (`回纹` meander corners), `CloudDivider` (`祥云` gilded cloud divider), and `CarvedSeal` (recessed double-border vermilion chop stamp).
-- **Archival Genealogy Components (`ArchivalComponents.tsx` & `ArchivalIcons.tsx`)**: `AncestralAvatar` (with generational ring colors & lotus deceased badge), `PedigreeLegendBar`, `MarriageKnotIcon` (*Đồng Tâm Kết*), `MemorialLotusIcon` (*Hoa Sen Tưởng Niệm*), `AncestralHallIcon` (*Từ Đường*), `LongevityMedallionIcon` (*Khánh Thọ*).
-- **Application Shell (`AppShell.tsx`)**: Sticky `230px` paper/lacquer index rail (`I.`–`V.`), silk-trimmed top utility bar with clan switcher, theme toggle, sound toggle, elderly font toggle, plus responsive mobile slide drawer and bottom tab bar.
+## 4. Shared components (`src/components/ui`)
 
-## 5. Motion, Ambient Canvas & Tactile Audio System
+| File | Contents |
+| :--- | :--- |
+| `actions.tsx` | One component per common action: `SaveButton`, `AddButton`, `EditButton`, `CancelButton`, `CloseButton`, `PrintButton`, `ExportCsvButton`, `ResetFilterButton`, `RetryButton`, and `FormActions` |
+| `Dialog.tsx` | `ModalDialog`, `ConfirmDialog`, `DeleteButton` |
+| `Field.tsx` | `HeritageForm`, `Field`, `MoneyInput` |
+| `Primitives.tsx` | `PageHeader`, `HeritageCard`, `FieldGroup`, `FeedbackBanner`, `StatusBadge`, `SegmentedControl` |
+| `Charts.tsx` | `ColumnChart`, `BarChart` |
+| `PeriodPicker.tsx`, `DateInput.tsx`, `PrintSheet.tsx` | Period filter, date entry, printed sheet |
 
-- **CSS Keyframes (`index.css`)**:
-  - `scroll-unfurl` (`.animate-unfurl`, `380ms cubic-bezier(0.22, 1, 0.36, 1)`): Panel and screen entrance unfurling.
-  - `seal-stamp-in` (`.animate-seal-in`, `460ms`): Ceremonial chop-seal impression for alerts and badges.
-  - `mist-drift` (`.animate-mist-drift`, `30s ease-in-out infinite alternate`): Slow atmospheric Shanshui mist drift.
-  - `incense-glow` (`.animate-incense-pulse`, `2.4s ease-in-out infinite`): Urgent lunar anniversary amber glow.
-  - `arch-stroke-draw` (`.animate-arch-draw`, `900ms`): Animated SVG bloodline/LCA arch stroke drawing.
-- **Micro-Interactions**: `.game-cta-sheen` (metallic gold light sweep `680ms`), `.seal-press` (tactile chop-stamp press `scale(0.985)`), `.brush-link` (Palace Museum gold brush underline `240ms`).
-- **60fps Ambient Particle Canvas (`AmbientInkCanvas.tsx`)**: Rising golden lantern embers & ink dust in Dark Realm (`twilight`); drifting bamboo leaves & petals in Light Realm (`paper`).
-- **Web Audio Pentatonic Sound Cues (`gameAudio.ts`)**: Zero-dependency synthesized bamboo woodblock click (`playWoodClick`), D-major pentatonic guzheng hover chime (`playBloodlineChime`), and ceremonial seal-stamp drum + bronze bell (`playSealStamp`).
+Do not write a page-level button for an action that already has a component: text, icon, colour and size come from `actions.tsx`.
 
-## 6. Layout Principles & 13-Screen Architecture
+**Order and place**
 
-- **Desktop (`1280px–1440px`)**: `230px` sticky index rail + silk-trimmed top bar + full-bleed `.handscroll-canvas` pedigree view + quiet archival detail margin.
-- **Mobile (`390px–767px`)**: Compact single-row utility header, touch-scrollable pedigree canvas, stacked forms, and fixed silk-trimmed bottom tab bar.
-- **13 Canonical Screens**: `MH01` Login, `MH02` Dashboard Tree, `MH03 (BM1)` Admit Member, `MH04 (BM2)` Achievement, `MH05 (BM3)` Member Search, `MH06 (BM4)` Record Death, `MH07 (BM5)` Annual Report, `MH08 (QĐ6)` Rules & Settings, `MH09 (BM7)` Events & Lunar Anniversaries, `MH10 (BM8)` Clan Fund, `MH11 (BM9)` Kinship Lookup (LCA), `MH12 (BM10)` Multi-Tree, `MH13 (BM11)` Accounts & RBAC.
+- Page header, right side: links to other screens, then Xuất CSV, In, and the main button last.
+- Form: `* bắt buộc nhập` on the left; Hủy then Lưu at the bottom right. Lưu names what it saves only where a screen has two forms.
+- Dialog: "Đóng" with an X at the top right, Hủy or Đóng at the bottom right. A delete dialog names the object and the consequence, and starts on Hủy.
+- Lists: filters in a titled card, reset at the right end, row actions right-aligned with Xóa last.
+
+**Behaviour**
+
+- Opening a screen with a form or filter puts the cursor in its first field; other screens leave it alone.
+- `useFocusTrap` keeps Tab inside the top layer, closes on Esc and returns focus to the opener.
+- `useUnsaved` compares a form with its last saved values. Leaving by menu, shortcut, Back, tree switch, sign-out or closing a dialog asks first only if something changed.
+- Shortcuts are listed once in `utils/shortcuts.ts`; the menu, the "Phím tắt" dialog (`F1`) and the key handlers read that list. Plain keys do nothing while typing.
+
+## 5. Charts
+
+Plain HTML and CSS bars, no chart library. Each chart has a title, the unit, a value on every non-zero bar and, for two or more series, a legend.
+
+- Series colours are fixed per meaning: 1 for births, income and single-series charts; 2 for marriages and expenses; 3 for deaths and balance (`--chart-1..3`). They pass the colour-blind and contrast checks on both panels.
+- Long ranges are grouped (5, 10, 20 years; months, quarters, years for the fund). The report states the grouping under the chart.
+- On paper each series also gets its own fill pattern.
+
+## 6. Print
+
+`PrintSheet` replaces the screen on paper: A4, black on white. The title, tree name and period sit in the head of a wrapping table, so the browser repeats them with the column headings on every page.
+
+## 7. Motion and sound
+
+Panels fade in (`animate-unfurl`), and leaves or embers drift behind the login page and the pedigree (`AmbientInkCanvas`). Both stop under `prefers-reduced-motion`. Sound cues (`gameAudio.ts`) can be muted in the header.
+
+## 8. Layout
+
+- **Desktop (1280 px and wider)**: menu rail, top bar, content up to about 1360 px. Tables fit 1366 px without sideways scrolling.
+- **Pedigree**: detailed plaques at a readable zoom; "Xem toàn cây" switches to name-only plaques and hides the right column so the whole tree fits.
+- **Mobile (390 px)**: menu drawer, bottom bar, stacked forms; wide tables scroll inside their card.

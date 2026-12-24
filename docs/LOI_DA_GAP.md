@@ -112,14 +112,36 @@ Một kỳ vọng test cũ đã đổi: rà soát mừng thọ của năm 2026 t
 | H04 | Tài khoản Thành viên có lựa chọn "Không liên kết" nhưng lại bắt buộc liên kết | Dùng chung một nhãn cho mọi nhóm | Ghi "Chọn thành viên" khi bắt buộc |
 | H05 | Khôi phục thành công mà thông báo lỗi cũ còn ở góc màn hình | Lỗi sao lưu hiện ở hai chỗ | Chỉ hiện trong thẻ Sao lưu |
 
-## 7. Lưu ý khi nâng cấp
+## 7. Đợt 5: sửa giao diện theo nguyên tắc thiết kế của giảng viên
+
+| Mã | Lỗi | Nguyên nhân | Cách sửa |
+| :--- | :--- | :--- | :--- |
+| U01, U10 | Nút Lưu có 7 tên và 5 biểu tượng; Thêm, Sửa, In, Làm mới mỗi trang một kiểu | Mỗi trang tự viết nút | Mỗi việc một nút dùng chung trong `actions.tsx`; form chỉ còn Hủy và Lưu |
+| U02 | Tìm thấy thành viên rồi vẫn phải sang màn hình khác tìm lại để sửa | Tra cứu và hồ sơ không nối với form sửa | Thêm nút Sửa trên từng dòng và trong hồ sơ; lưu hoặc hủy xong về đúng kết quả đang tìm; tài khoản không có quyền thì không thấy nút |
+| U03 | Trang báo không có quyền không có lối ra | Chỉ có một câu chữ | Có tên màn hình và nút Đóng về Phả đồ |
+| U04 | Bản in nhiều trang chỉ có tiêu đề ở trang đầu | Tiêu đề nằm ngoài bảng | `PrintSheet` đặt tiêu đề, tên cây và kỳ vào phần đầu bảng để trình duyệt lặp lại |
+| U05, U12, U23 | Chữ 9–11 px, xem toàn cây thì tên còn 6 px; chữ xám quá nhạt | Cỡ và màu ghi thẳng ở từng chỗ | Chữ bảng và form từ 14 px, không chữ nào dưới 12 px; xem toàn cây dùng thẻ chỉ có tên; chữ phụ đạt 4,5:1 |
+| U06, U27 | Báo cáo dài mất biểu đồ, quỹ và trang chủ chỉ có số | Biểu đồ chỉ vẽ được ít cột | Bộ biểu đồ dùng chung, tự gộp năm hoặc quý, có đơn vị, chú thích và số trên cột, in được |
+| U07 | Sổ quỹ không chọn được kỳ | Chỉ lọc theo loại phiếu | Chọn tháng, quý, năm hoặc khoảng ngày; có tồn đầu kỳ, tổng thu, tổng chi, tồn cuối kỳ trên màn hình, bản in và CSV |
+| U08, U15 | Con trỏ chạy ra sau hộp thoại; mở màn hình phải bấm chuột vào ô đầu | Mỗi hộp thoại tự xử lý phím | `useFocusTrap` dùng chung; lịch có Hôm nay và Đóng |
+| U09 | Chữ trên ảnh ở trang đăng nhập khó đọc | Chữ đặt thẳng lên ảnh | Chữ nằm trên khối nền đặc |
+| U21, U24, U26 | Ba phông chữ, 45 màu chữ; bảng nền tối cuộn thì chữ lẫn vào tiêu đề | Mã màu rải trong trang, nền tiêu đề trong suốt | Một phông kèm sẵn trong app, một bộ màu trong `index.css`, tiêu đề bảng nền đặc |
+| U13, U14 | Form tiếp nhận không chia nhóm; báo cáo và khung lọc xếp lộn xộn | Các ô nối nhau thành một khối | Chia nhóm Quan hệ và Thông tin cá nhân; báo cáo theo thứ tự chọn năm, tổng hợp, biểu đồ, bảng |
+| U16 | Bấm nhầm menu hay Esc là mất hết chữ đang gõ | Không so với dữ liệu đã lưu | Hỏi lại khi rời form có thay đổi, kể cả nút Back, đổi cây và đăng xuất |
+| U17 | Xóa chỉ hỏi "Chắc chắn?" | Nút xóa đổi chữ tại chỗ | Hộp thoại nêu tên đối tượng và hậu quả, con trỏ đặt ở Hủy |
+| U18, U28 | Mất mạng thì ghi 0 kết quả; nút đóng thông báo nhỏ và mờ | Lỗi và không có dữ liệu dùng chung một câu | Dải báo chung có Thử lại và Đóng, bảng ghi "Chưa tải được danh sách" |
+| U19 | Hai màn hình không có phím tắt, không có chỗ xem phím | Danh sách phím nằm trong khung trang | 12 màn hình đều có phím; bảng Phím tắt mở bằng nút hoặc `F1`; phím đổi nền thành `Alt+T` |
+| U11, U20, U22 | Ô số liệu lệch hàng; hàng nút đặt chỗ khác nhau; ô đang chọn viền đỏ như báo lỗi | Căn giữa theo nội dung, màu đỏ dùng cho mọi việc | Bốn ô cùng một mẫu; nút chính ngoài cùng bên phải; ô đang chọn viền xanh ngọc, đỏ chỉ cho lỗi và xóa |
+| U25 | Gõ số tiền không có dấu chấm nên dễ thừa số 0 | Ô nhập số thường | `MoneyInput` tự chia nhóm ba số khi gõ |
+
+## 8. Lưu ý khi nâng cấp
 
 - Chạy `npm run db:migrate` trong `backend/` (Docker tự chạy). Migration sẽ dừng nếu dữ liệu cũ vi phạm ràng buộc, chẳng hạn phiếu có số tiền bằng 0.
 - File sao lưu tải về không chứa mật khẩu. Khi khôi phục, tài khoản đang có trên máy chủ giữ mật khẩu hiện tại; tài khoản không còn trên máy chủ bị khóa cho đến khi được đặt mật khẩu mới.
 - File sao lưu tạo trước đợt 2 vẫn khôi phục được: tham số nhận ngày áp dụng mặc định 01/01/2025, phiếu thưởng cũ được gắn với thành tích khi khớp duy nhất theo người nhận và định mức.
 - Bản sao lưu trên máy chủ nằm trong `BACKUP_DIR` và có chứa mật khẩu đã băm, nên không đưa thư mục này lên Git.
 
-## 8. Chưa làm
+## 9. Chưa làm
 
 - Báo cáo ghi ASP.NET và SQL Server, còn code dùng Express và SQLite. Nhóm cần chọn sửa báo cáo hay sửa code.
 - Chưa lưu ảnh chân dung thành viên.
