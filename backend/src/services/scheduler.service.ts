@@ -25,7 +25,7 @@ export async function runDueLongevityScan(todayIso = getVietnamTodayIso()): Prom
   if (year === undefined) return 0;
   let created = 0;
   for (const { maCayGiaPha } of await prisma.cayGiaPha.findMany({ select: { maCayGiaPha: true } })) {
-    created += (await scanLongevityEvents(maCayGiaPha, year)).createdCount;
+    created += (await scanLongevityEvents(maCayGiaPha, year, todayIso)).createdCount;
   }
   return created;
 }

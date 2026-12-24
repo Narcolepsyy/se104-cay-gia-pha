@@ -4,6 +4,7 @@ import { AppError, fieldError } from '../utils/errors.js';
 import { writeLock } from '../utils/lock.js';
 import {
   daysUntilSolarDate,
+  firstAnniversaryAfterDeath,
   getNextAnniversaryInfo,
   parseIsoToLocalDate,
   solarDateForLunarInYear,
@@ -53,26 +54,33 @@ function enrichEvent(
   refDate: Date,
   reminderWindowDays: number
 ) {
-  const displaySolarDate =
-    ev.loaiSuKien === 'Giỗ' && ev.ngayAmLich && ev.thangAmLich
-      ? solarDateForLunarInYear(ev.ngayAmLich, ev.thangAmLich, year)
-      : ev.ngayDienRa;
+  if (ev.loaiSuKien !== 'Giỗ' || !ev.ngayAmLich || !ev.thangAmLich) {
+    return { ...ev, displaySolarDate: ev.ngayDienRa, nextAnniversary: null };
+  }
 
-  const nextInfo =
-    ev.loaiSuKien === 'Giỗ' && ev.ngayAmLich && ev.thangAmLich
-      ? getNextAnniversaryInfo(ev.ngayAmLich, ev.thangAmLich, refDate)
-      : null;
-
+  const deathDay = ev.ketThuc?.ngayGioMat;
+  const first = deathDay
+    ? firstAnniversaryAfterDeath(ev.ngayAmLich, ev.thangAmLich, deathDay)
+    : null;
+  const next = getNextAnniversaryInfo(ev.ngayAmLich, ev.thangAmLich, refDate).solarIso;
+  const solarIso = first && first > next ? first : next;
+  const daysRemaining = daysUntilSolarDate(solarIso, refDate);
   return {
     ...ev,
-    displaySolarDate,
-    nextAnniversary: nextInfo
-      ? {
-          ...nextInfo,
-          isUrgent: nextInfo.daysRemaining <= reminderWindowDays,
-        }
-      : null,
+    displaySolarDate: solarDateForLunarInYear(ev.ngayAmLich, ev.thangAmLich, year),
+    nextAnniversary: {
+      solarIso,
+      daysRemaining,
+      isUrgent: daysRemaining <= reminderWindowDays,
+    },
   };
+}
+
+/** Sự kiện có diễn ra trong năm đang xem không; lễ giỗ tính từ giỗ đầu trở đi. */
+function happensInYear(ev: ReturnType<typeof enrichEvent>, year: number): boolean {
+  const day = ev.displaySolarDate;
+  const deathDay = ev.loaiSuKien === 'Giỗ' ? ev.ketThuc?.ngayGioMat.slice(0, 10) : undefined;
+  return day.startsWith(`${year}-`) && (deathDay === undefined || day > deathDay);
 }
 
 export async function listEvents(
@@ -102,13 +110,12 @@ export async function listEvents(
     include: eventInclude,
   });
 
-  let enriched = rows.map((ev) => enrichEvent(ev, year, refDate, soNgayNhacGioTruoc));
-
-  if (query.onlyUpcoming === 'true') {
-    enriched = enriched.filter(
-      (ev) => ev.nextAnniversary !== null && ev.nextAnniversary.daysRemaining <= soNgayNhacGioTruoc
+  // Nhắc giỗ tính theo ngày giỗ sắp tới, có thể đã sang đầu năm sau nên không xét năm đang xem
+  const enriched = rows
+    .map((ev) => enrichEvent(ev, year, refDate, soNgayNhacGioTruoc))
+    .filter((ev) =>
+      query.onlyUpcoming === 'true' ? ev.nextAnniversary?.isUrgent : happensInYear(ev, year)
     );
-  }
 
   enriched.sort((a, b) => {
     const cmp = a.displaySolarDate.localeCompare(b.displaySolarDate);
@@ -242,14 +249,22 @@ export async function getUpcomingEvents(
   };
 }
 
-export function scanLongevityEvents(treeId: string, yearInput?: number) {
-  return writeLock(() => createMissingLongevityEvents(treeId, yearInput));
+export function scanLongevityEvents(
+  treeId: string,
+  yearInput?: number,
+  todayIso = getVietnamTodayIso()
+) {
+  return writeLock(() => createMissingLongevityEvents(treeId, yearInput, todayIso));
 }
 
-async function createMissingLongevityEvents(treeId: string, yearInput?: number) {
+async function createMissingLongevityEvents(
+  treeId: string,
+  yearInput: number | undefined,
+  todayIso: string
+) {
   await ensureTreeExists(treeId);
-  const year = yearInput ?? parseIsoToLocalDate(getVietnamTodayIso()).getFullYear();
-  const refDate = parseIsoToLocalDate(getVietnamTodayIso());
+  const refDate = parseIsoToLocalDate(todayIso);
+  const year = yearInput ?? refDate.getFullYear();
   const reminderDays = await getReminderWindowDays();
 
   const [milestones, livingMembers, existingEvents, allEventIds] = await Promise.all([
@@ -326,8 +341,10 @@ async function createMissingLongevityEvents(treeId: string, yearInput?: number) 
     });
   }
 
+  // Lễ tổ chức mùng 4 Tết: ngày đó đã qua thì không lập lịch cho một buổi lễ trong quá khứ
+  const missedCount = mung4TetSolar < todayIso ? toCreate.length : 0;
   const createdRows =
-    toCreate.length === 0
+    toCreate.length === 0 || missedCount > 0
       ? []
       : await prisma.$transaction(
           toCreate.map((data) =>
@@ -340,6 +357,8 @@ async function createMissingLongevityEvents(treeId: string, yearInput?: number) 
 
   return {
     year,
+    celebrationDate: mung4TetSolar,
+    missedCount,
     createdCount: createdRows.length,
     createdEvents: createdRows.map((row) => enrichEvent(row, year, refDate, reminderDays)),
   };
@@ -571,8 +590,10 @@ async function applyEventUpdate(treeId: string, eventId: string, input: Partial<
     throw new AppError('Nhân vật chính phải thuộc cùng cây gia phả.', 400);
   }
 
-  if (input.maNguoiChuTri && input.maNguoiChuTri !== existing.maNguoiChuTri) {
-    await assertHost(treeId, input.maNguoiChuTri);
+  const maNguoiChuTri = input.maNguoiChuTri ?? existing.maNguoiChuTri;
+  const movedToFuture = dateChanged && ngayDienRa >= getVietnamTodayIso();
+  if (maNguoiChuTri !== existing.maNguoiChuTri || movedToFuture) {
+    await assertHost(treeId, maNguoiChuTri);
   }
 
   let maMocTuoi = existing.maMocTuoi;

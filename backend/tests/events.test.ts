@@ -156,23 +156,36 @@ test('GET /api/trees/:treeId/events/upcoming reacts live to THAMSO.SoNgayNhacGio
     bodyMilestone.data.longevityCandidates.some((c: any) => c.member.maThanhVien === 'TV007')
   );
 
-  // Scan longevity creates missing events and is idempotent on second run
-  const scan1 = await fetch(`${ctx.baseUrl}/api/trees/CGP01/events/scan-longevity`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
-    body: JSON.stringify({ year: 2026 }),
+  // Scan longevity creates the missing events of a coming year and is idempotent on second run
+  const scan = async (year: number) => {
+    const res = await fetch(`${ctx.baseUrl}/api/trees/CGP01/events/scan-longevity`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ year }),
+    });
+    assert.equal(res.status, 200);
+    return (await res.json()) as any;
+  };
+  const nextYear = new Date().getFullYear() + 1;
+  await ctx.prisma.thanhVien.update({
+    where: { maThanhVien: 'TV007' },
+    data: { ngayGioSinh: `${nextYear - 70}-10-03T04:50` },
   });
-  assert.equal(scan1.status, 200);
-  const scan1Body = (await scan1.json()) as any;
-  assert.equal(scan1Body.data.createdCount, 3); // TV004, TV006, TV007 (TV003 already has SK004)
+  const nextYearRes = await fetch(
+    `${ctx.baseUrl}/api/trees/CGP01/events/upcoming?year=${nextYear}`,
+    { headers: { Authorization: `Bearer ${adminToken}` } }
+  );
+  const missing = ((await nextYearRes.json()) as any).data.longevityCandidates.filter(
+    (c: any) => !c.hasEvent
+  );
+  assert.ok(missing.some((c: any) => c.member.maThanhVien === 'TV007'));
+  assert.equal((await scan(nextYear)).data.createdCount, missing.length);
+  assert.equal((await scan(nextYear)).data.createdCount, 0);
 
-  const scan2 = await fetch(`${ctx.baseUrl}/api/trees/CGP01/events/scan-longevity`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
-    body: JSON.stringify({ year: 2026 }),
-  });
-  const scan2Body = (await scan2.json()) as any;
-  assert.equal(scan2Body.data.createdCount, 0);
+  // Ngày mùng 4 Tết đã qua thì không tạo lễ trong quá khứ và nói rõ lý do
+  const past = await scan(2025);
+  assert.equal(past.data.createdCount, 0);
+  if (past.data.missedCount > 0) assert.match(past.message, /01\/02\/2025.*đã qua/);
 });
 
 test('POST/PUT/DELETE events enforce validation, death-linked protection, and write RBAC', async () => {

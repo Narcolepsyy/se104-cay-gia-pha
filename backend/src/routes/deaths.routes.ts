@@ -31,7 +31,12 @@ deathsRouter.post(
   asyncHandler(async (req, res) => {
     const body = createDeathSchema.parse(req.body);
     const created = await createDeath(String(req.params.treeId).trim(), body);
-    sendOk(res, 'Đã ghi nhận kết thúc.', created, 201);
+    sendOk(
+      res,
+      [`Đã ghi nhận kết thúc của ${created.member.hoTen}.`, ...created.notes].join(' '),
+      created,
+      201
+    );
   })
 );
 
@@ -46,7 +51,11 @@ deathsRouter.put(
       String(req.params.id).trim(),
       updateDeathSchema.parse(req.body)
     );
-    sendOk(res, `Đã cập nhật hồ sơ kết thúc của ${updated.member.hoTen}.`, updated);
+    sendOk(
+      res,
+      [`Đã cập nhật hồ sơ kết thúc của ${updated.member.hoTen}.`, ...updated.notes].join(' '),
+      updated
+    );
   })
 );
 

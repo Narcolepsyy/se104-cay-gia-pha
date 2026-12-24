@@ -234,6 +234,17 @@ export function daysUntilSolarDate(targetIso: string, fromDate = new Date()): nu
   return Math.round((targetMidnight.getTime() - fromMidnight.getTime()) / (1000 * 60 * 60 * 24));
 }
 
+/** Lễ giỗ đầu rơi vào năm âm lịch kế tiếp, không phải chính ngày mất. */
+export function firstAnniversaryAfterDeath(
+  lunarDay: number,
+  lunarMonth: number,
+  deathIso: string
+): string {
+  const dayAfter = parseIsoToLocalDate(deathIso);
+  dayAfter.setDate(dayAfter.getDate() + 1);
+  return getNextAnniversaryInfo(lunarDay, lunarMonth, dayAfter).solarIso;
+}
+
 export function getNextAnniversaryInfo(
   lunarDay: number,
   lunarMonth: number,

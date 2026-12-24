@@ -13,6 +13,7 @@ import {
   updateEventSchema,
 } from '../schemas/events.schema.js';
 import * as eventsService from '../services/events.service.js';
+import { formatDateVn } from '../utils/dates.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendOk } from '../utils/response.js';
 
@@ -39,7 +40,9 @@ eventsRouter.post(
     const body = scanLongevitySchema.parse(req.body ?? {});
     const result = await eventsService.scanLongevityEvents(String(req.params.treeId), body.year);
     const msg =
-      result.createdCount === 0
+      result.missedCount > 0
+        ? `Lễ mừng thọ năm ${result.year} tổ chức vào mùng 4 Tết (${formatDateVn(result.celebrationDate)}), ngày này đã qua nên không lập lịch nữa. Hãy chọn năm ${result.year + 1} để lập lịch trước.`
+        : result.createdCount === 0
         ? `Đã rà soát năm ${result.year}: tất cả các cụ chạm mốc tuổi mừng thọ đều đã có trong danh sách.`
         : `Đã phát hiện và khởi tạo tự động ${result.createdCount} sự kiện Mừng thọ cho năm ${result.year}.`;
     sendOk(res, msg, result);

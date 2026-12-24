@@ -1,11 +1,16 @@
 import type { Prisma, ThanhVien } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
-import { nextCode } from '../utils/codeGen.js';
+import { getVietnamTodayIso, nextCode } from '../utils/codeGen.js';
 import { addMonths, formatDateVn } from '../utils/dates.js';
 import { AppError, fieldError } from '../utils/errors.js';
 import { isCondolenceReason } from '../utils/fundReasons.js';
 import { writeLock } from '../utils/lock.js';
-import { solarIsoToLunar, solarDateForLunarInYear } from '../utils/lunar.js';
+import {
+  firstAnniversaryAfterDeath,
+  parseIsoToLocalDate,
+  solarDateForLunarInYear,
+  solarIsoToLunar,
+} from '../utils/lunar.js';
 import { spouseRelationIds } from '../utils/relations.js';
 import {
   normalizeBirthDateTime,
@@ -147,11 +152,17 @@ async function validateDetails(db: Db, member: ThanhVien, input: DeathDetails) {
     }
   }
 
+  const firstAnniversary = firstAnniversaryAfterDeath(lunar.day, lunar.month, date);
+  const thisYear = solarDateForLunarInYear(
+    lunar.day,
+    lunar.month,
+    parseIsoToLocalDate(getVietnamTodayIso()).getFullYear()
+  );
   return {
     death: { ngayGioMat: date, maNguyenNhan: input.maNguyenNhan, maDiaDiem: input.maDiaDiem },
     event: {
       maNguoiChuTri: host.maThanhVien,
-      ngayDienRa: solarDateForLunarInYear(lunar.day, lunar.month, new Date().getFullYear()),
+      ngayDienRa: thisYear > firstAnniversary ? thisYear : firstAnniversary,
       ngayAmLich: lunar.day,
       thangAmLich: lunar.month,
       diaDiem: input.diaDiemCung.trim() || DEFAULT_WORSHIP_PLACE,
@@ -178,6 +189,42 @@ async function createAnniversary(
       ghiChu: 'Tạo tự động từ hồ sơ kết thúc',
     },
   });
+}
+
+/**
+ * Các sự kiện sau ngày mất có người này tham gia: việc đang chủ trì chuyển sang người chủ trì
+ * trong hồ sơ kết thúc, lễ mừng thọ của chính người mất thì gỡ bỏ.
+ */
+async function handOverEvents(db: Db, member: ThanhVien, deathIso: string, hostId: string) {
+  const { maThanhVien } = member;
+  const deathDay = deathIso.slice(0, 10);
+  const upcoming = { OR: [{ loaiSuKien: 'Giỗ' }, { ngayDienRa: { gt: deathDay } }] };
+
+  const removed = await db.suKien.findMany({
+    where: { maNhanVatChinh: maThanhVien, loaiSuKien: 'Mừng thọ', ngayDienRa: { gt: deathDay } },
+    orderBy: { ngayDienRa: 'asc' },
+  });
+  await db.suKien.deleteMany({ where: { maSuKien: { in: removed.map((row) => row.maSuKien) } } });
+
+  const moved =
+    hostId === maThanhVien
+      ? []
+      : await db.suKien.findMany({
+          where: { maNguoiChuTri: maThanhVien, ...upcoming },
+          orderBy: { maSuKien: 'asc' },
+        });
+  await db.suKien.updateMany({
+    where: { maSuKien: { in: moved.map((row) => row.maSuKien) } },
+    data: { maNguoiChuTri: hostId },
+  });
+
+  const host = await db.thanhVien.findUniqueOrThrow({ where: { maThanhVien: hostId } });
+  const names = (rows: typeof moved) => rows.map((row) => `"${row.tenSuKien}"`).join(', ');
+  return [
+    moved.length > 0 &&
+      `${host.hoTen} thay ${member.hoTen} chủ trì ${moved.length} sự kiện: ${names(moved)}.`,
+    removed.length > 0 && `Đã gỡ lễ mừng thọ sau ngày mất: ${names(removed)}.`,
+  ].filter((note): note is string => Boolean(note));
 }
 
 export async function createDeath(treeId: string, input: DeathInput) {
@@ -208,8 +255,9 @@ export async function createDeath(treeId: string, input: DeathInput) {
         where: { maThanhVien: member.maThanhVien },
         data: { trangThai: 'Đã mất' },
       });
+      const notes = await handOverEvents(tx, member, death.ngayGioMat, data.event.maNguoiChuTri);
       const event = await createAnniversary(tx, updated, death.maKetThuc, data.event);
-      return { death, event, member: updated };
+      return { death, event, member: updated, notes };
     })
   );
 }
@@ -239,16 +287,36 @@ export async function updateDeath(treeId: string, id: string, input: DeathDetail
       const event = anniversary
         ? await tx.suKien.update({ where: { maSuKien: anniversary.maSuKien }, data: data.event })
         : await createAnniversary(tx, member, id, data.event);
-      return { death, event, member };
+      const notes = await handOverEvents(tx, member, death.ngayGioMat, data.event.maNguoiChuTri);
+      return { death, event, member, notes };
     })
   );
 }
 
-/** Xóa hồ sơ kết thúc: thành viên trở lại "Còn sống", lễ giỗ của người đó mất theo. */
+/**
+ * Xóa hồ sơ kết thúc: thành viên trở lại "Còn sống", lễ giỗ của người đó mất theo.
+ * Đã chi phúng viếng thì phải xóa phiếu chi trước, nếu không sổ quỹ có phiếu viếng người còn sống.
+ */
 export async function deleteDeath(treeId: string, id: string) {
   return writeLock(() =>
     prisma.$transaction(async (tx) => {
-      const { maThanhVien } = await requireDeath(tx, treeId, id);
+      const { maThanhVien, thanhVien } = await requireDeath(tx, treeId, id);
+      const vouchers = await tx.phieuChiQuy.findMany({
+        where: { maThanhVienNhan: maThanhVien },
+        include: { loaiThuChi: true },
+        orderBy: { maPhieuChi: 'asc' },
+      });
+      const condolences = vouchers.filter((row) => isCondolenceReason(row.loaiThuChi));
+      if (condolences.length > 0) {
+        const listed = condolences
+          .map((row) => `${row.maPhieuChi} ngày ${formatDateVn(row.ngayChi)}`)
+          .join(', ');
+        throw new AppError(
+          `Không thể xóa hồ sơ kết thúc của ${thanhVien.hoTen} vì đã chi phúng viếng (phiếu ${listed}). Hãy xóa phiếu chi này ở màn hình Thu chi quỹ trước.`,
+          409,
+          { code: 'CONDOLENCE_EXISTS' }
+        );
+      }
       await tx.suKien.deleteMany({ where: { maNhanVatChinh: maThanhVien, loaiSuKien: 'Giỗ' } });
       await tx.ketThuc.delete({ where: { maKetThuc: id } });
       const member = await tx.thanhVien.update({
