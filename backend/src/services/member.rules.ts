@@ -972,5 +972,5 @@ export function buildDeleteConflictMessage(
   if (refs.phieuThu > 0) parts.push(`${refs.phieuThu} phiếu thu quỹ`);
   if (refs.phieuChi > 0) parts.push(`${refs.phieuChi} phiếu chi quỹ`);
   if (parts.length === 0) return null;
-  return `Không thể xóa thành viên ${member.hoTen} (${member.maThanhVien}) vì đang được tham chiếu bởi: ${parts.join(', ')}.`;
+  return `Không thể xóa thành viên ${member.hoTen} (${member.maThanhVien}) vì đang có: ${parts.join(', ')}.`;
 }

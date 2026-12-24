@@ -289,10 +289,12 @@ export const openApiSpec = {
       },
       delete: {
         tags: ['Trees (MH12)'],
-        summary: 'Xóa cây gia phả (yêu cầu ?force=true nếu còn thành viên)',
+        summary: 'Xóa cây gia phả rỗng',
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: 'force', in: 'query', schema: { type: 'boolean' } }],
-        responses: { '200': { description: 'Đã xóa' }, '409': { description: 'Cây duy nhất hoặc còn dữ liệu' } },
+        responses: {
+          '200': { description: 'Đã xóa' },
+          '409': { description: 'Cây duy nhất, hoặc còn thành viên, sự kiện, phiếu thu chi (kèm số lượng)' },
+        },
       },
     },
     '/trees/{treeId}/summary': {
@@ -391,6 +393,24 @@ export const openApiSpec = {
         responses: { '201': { description: 'Ghi nhận thành công' } },
       },
     },
+    '/trees/{treeId}/deaths/{id}': {
+      parameters: [
+        { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
+        { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+      ],
+      put: {
+        tags: ['Deaths (MH06)'],
+        summary: 'Sửa hồ sơ kết thúc, ngày giỗ đổi theo ngày mất (RBAC write: ket-thuc)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Cập nhật thành công' }, '400': { description: 'Ngày mất mâu thuẫn dữ liệu đã có' } },
+      },
+      delete: {
+        tags: ['Deaths (MH06)'],
+        summary: 'Xóa hồ sơ kết thúc: thành viên về "Còn sống", lễ giỗ tự tạo bị xóa theo (RBAC write: ket-thuc)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Đã xóa' }, '404': { description: 'Không tìm thấy' } },
+      },
+    },
     '/trees/{treeId}/achievements': {
       parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
       get: {
@@ -421,7 +441,7 @@ export const openApiSpec = {
         tags: ['Achievements (MH04)'],
         summary: 'Xóa thành tích (RBAC write: thanh-tich)',
         security: [{ bearerAuth: [] }],
-        responses: { '200': { description: 'Xóa thành công' } },
+        responses: { '200': { description: 'Xóa thành công' }, '409': { description: 'Thành tích đã được chi thưởng' } },
       },
     },
     '/trees/{treeId}/reports/demographics': {
@@ -477,13 +497,13 @@ export const openApiSpec = {
     '/settings/params': {
       get: {
         tags: ['Settings (MH08)'],
-        summary: 'Lấy tham số hệ thống',
+        summary: 'Lấy tham số kèm ngày áp dụng, giá trị trước đó, người sửa và giới hạn cho phép',
         security: [{ bearerAuth: [] }],
         responses: { '200': { description: 'Danh sách THAMSO' } },
       },
       put: {
         tags: ['Settings (MH08)'],
-        summary: 'Cập nhật tham số hệ thống (RBAC write: quy-dinh)',
+        summary: 'Đổi một hoặc nhiều tham số; ngày áp dụng là hôm nay (RBAC write: quy-dinh)',
         security: [{ bearerAuth: [] }],
         responses: { '200': { description: 'Cập nhật thành công' } },
       },
@@ -552,9 +572,10 @@ export const openApiSpec = {
       },
       post: {
         tags: ['Clan Fund (MH10)'],
-        summary: 'Lập phiếu chi (kiểm tra tồn quỹ, RBAC write: quy-dong-ho + liên kết thành viên)',
+        summary:
+          'Lập phiếu chi (RBAC write: quy-dong-ho + liên kết thành viên). Khen thưởng phải có achievementId',
         security: [{ bearerAuth: [] }],
-        responses: { '201': { description: 'Đã lập phiếu chi' }, '409': { description: 'Vượt tồn quỹ' } },
+        responses: { '201': { description: 'Đã lập phiếu chi' }, '409': { description: 'Vượt tồn quỹ tính đến ngày chi, hoặc thành tích đã được thưởng' } },
       },
     },
     '/trees/{treeId}/fund/disbursements/{id}': {

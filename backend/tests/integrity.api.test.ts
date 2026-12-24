@@ -271,6 +271,10 @@ test('Khôi phục được bản sao lưu tạo trước khi có ngày áp dụ
   for (const row of old.database.phieuChiQuy) delete row.maGhiNhan;
 
   assert.equal((await call('POST', '/backup/restore', old)).status, 200);
+  const relinked = await ctx.prisma.phieuChiQuy.findUniqueOrThrow({
+    where: { maPhieuChi: 'PC001' },
+  });
+  assert.equal(relinked.maGhiNhan, 'TT002');
   const params = (await call('GET', '/settings/params')).data;
   assert.deepEqual(
     params.map((row: any) => [row.tenThamSo, row.giaTri, row.ngayApDung]),

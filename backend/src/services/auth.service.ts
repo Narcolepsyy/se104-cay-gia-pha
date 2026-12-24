@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { getVietnamTodayIso } from '../utils/codeGen.js';
-import { AppError } from '../utils/errors.js';
+import { AppError, fieldError } from '../utils/errors.js';
 import { INPUT_FUNCTIONS, listFunctions } from './access.service.js';
 
 export interface SafeAccount {
@@ -26,9 +26,7 @@ export interface SafeAccount {
   };
 }
 
-function sanitizeAccount<T extends { matKhauHash: string }>(
-  account: T
-): Omit<T, 'matKhauHash'> {
+function sanitizeAccount<T extends { matKhauHash: string }>(account: T): Omit<T, 'matKhauHash'> {
   const { matKhauHash: _removed, ...safe } = account;
   return safe;
 }
@@ -72,8 +70,7 @@ export async function login(tenDangNhap: string, matKhau: string) {
         },
       },
     });
-    account =
-      all.find((t) => t.tenDangNhap.toLowerCase() === cleanUser.toLowerCase()) ?? null;
+    account = all.find((t) => t.tenDangNhap.toLowerCase() === cleanUser.toLowerCase()) ?? null;
   }
 
   if (!account) {
@@ -200,11 +197,7 @@ export async function refreshSession(tenDangNhap: string) {
   };
 }
 
-export async function changePassword(
-  tenDangNhap: string,
-  matKhauCu: string,
-  matKhauMoi: string
-) {
+export async function changePassword(tenDangNhap: string, matKhauCu: string, matKhauMoi: string) {
   const account = await prisma.taiKhoan.findUnique({ where: { tenDangNhap } });
   if (!account) {
     throw new AppError('Không tìm thấy tài khoản.', 404);
@@ -212,11 +205,11 @@ export async function changePassword(
 
   const isCurrentValid = await bcrypt.compare(matKhauCu, account.matKhauHash);
   if (!isCurrentValid) {
-    throw new AppError('Mật khẩu hiện tại không chính xác.', 400);
+    throw fieldError('matKhauCu', 'Mật khẩu hiện tại không chính xác.');
   }
 
   if (matKhauCu === matKhauMoi) {
-    throw new AppError('Mật khẩu mới phải khác mật khẩu hiện tại.', 400);
+    throw fieldError('matKhauMoi', 'Mật khẩu mới phải khác mật khẩu hiện tại.');
   }
 
   const nextHash = await bcrypt.hash(matKhauMoi, 10);
@@ -283,10 +276,10 @@ export async function getAccountByUsername(username: string) {
 
 function assertMemberLinked(maNhomQuyen: string, maThanhVien: string | null) {
   if (maNhomQuyen === 'NQ_MEMBER' && !maThanhVien) {
-    throw new AppError(
+    throw fieldError(
+      'maThanhVien',
       'Tài khoản nhóm Thành viên phải liên kết với một thành viên trong phả hệ.',
-      400,
-      { code: 'MEMBER_LINK_REQUIRED' }
+      'MEMBER_LINK_REQUIRED'
     );
   }
 }
@@ -314,7 +307,12 @@ export async function createAccount(input: {
     select: { tenDangNhap: true },
   });
   if (existingAccounts.some((a) => a.tenDangNhap.toLowerCase() === cleanUser.toLowerCase())) {
-    throw new AppError(`Tên đăng nhập "${cleanUser}" đã tồn tại.`, 409);
+    throw fieldError(
+      'tenDangNhap',
+      `Tên đăng nhập "${cleanUser}" đã tồn tại.`,
+      'USERNAME_EXISTS',
+      409
+    );
   }
 
   const role = await prisma.nhomNguoiDung.findUnique({
@@ -330,12 +328,14 @@ export async function createAccount(input: {
   if (maThanhVien) {
     const member = await prisma.thanhVien.findUnique({ where: { maThanhVien } });
     if (!member) {
-      throw new AppError(`Thành viên "${maThanhVien}" không tồn tại trong phả hệ.`, 400);
+      throw fieldError('maThanhVien', `Thành viên "${maThanhVien}" không tồn tại trong phả hệ.`);
     }
     const conflict = await prisma.taiKhoan.findFirst({ where: { maThanhVien } });
     if (conflict) {
-      throw new AppError(
+      throw fieldError(
+        'maThanhVien',
         `Thành viên ${maThanhVien} đã được liên kết với tài khoản "${conflict.tenDangNhap}". Mỗi thành viên chỉ gắn tối đa 1 tài khoản.`,
+        'MEMBER_ALREADY_LINKED',
         409
       );
     }
@@ -414,7 +414,10 @@ export async function updateAccount(
       where: { maThanhVien: input.maThanhVien },
     });
     if (!member) {
-      throw new AppError(`Thành viên "${input.maThanhVien}" không tồn tại trong phả hệ.`, 400);
+      throw fieldError(
+        'maThanhVien',
+        `Thành viên "${input.maThanhVien}" không tồn tại trong phả hệ.`
+      );
     }
     const conflict = await prisma.taiKhoan.findFirst({
       where: {
@@ -423,8 +426,10 @@ export async function updateAccount(
       },
     });
     if (conflict) {
-      throw new AppError(
+      throw fieldError(
+        'maThanhVien',
         `Thành viên ${input.maThanhVien} đã được liên kết với tài khoản "${conflict.tenDangNhap}". Mỗi thành viên chỉ gắn tối đa 1 tài khoản.`,
+        'MEMBER_ALREADY_LINKED',
         409
       );
     }
@@ -452,7 +457,8 @@ export async function updateAccount(
     data.trangThai = input.trangThai;
   }
   if (input.hoTenHienThi !== undefined) {
-    data.hoTenHienThi = input.hoTenHienThi.trim() || linkedMemberName || existing.hoTenHienThi || username;
+    data.hoTenHienThi =
+      input.hoTenHienThi.trim() || linkedMemberName || existing.hoTenHienThi || username;
   }
 
   const updated = await prisma.taiKhoan.update({

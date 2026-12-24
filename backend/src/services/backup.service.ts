@@ -62,6 +62,44 @@ function invalidBackup(message: string): AppError {
   return new AppError(`File sao lưu không hợp lệ: ${message}`, 400, { code: 'INVALID_BACKUP' });
 }
 
+/**
+ * File tạo trước khi phiếu thưởng tham chiếu thành tích: nối lại theo đúng quy tắc của migration
+ * param_dates_and_reward_link, chỉ khi phiếu và thành tích khớp một-một.
+ */
+function linkOldRewards(snapshot: Snapshot): Snapshot {
+  const quotaOf = new Map(
+    snapshot.loaiThanhTich.map((row) => [row.maLoaiThanhTich, Number(row.dinhMucKhenThuong)])
+  );
+  const pairs = snapshot.phieuChiQuy
+    .filter((voucher) => voucher.maLoaiThuChi === 'LTC04')
+    .flatMap((voucher) =>
+      snapshot.ghiNhanThanhTich
+        .filter(
+          (item) =>
+            item.maThanhVien === voucher.maThanhVienNhan &&
+            String(item.ngayPhatSinh) <= String(voucher.ngayChi) &&
+            quotaOf.get(item.maLoaiThanhTich) === Number(voucher.soTienChi)
+        )
+        .map((item) => ({ voucher: voucher.maPhieuChi, achievement: item.maGhiNhan }))
+    );
+  const linkOf = new Map(
+    pairs
+      .filter(
+        (pair) =>
+          pairs.filter((p) => p.voucher === pair.voucher || p.achievement === pair.achievement)
+            .length === 1
+      )
+      .map((pair) => [pair.voucher, pair.achievement])
+  );
+  return {
+    ...snapshot,
+    phieuChiQuy: snapshot.phieuChiQuy.map((row) => ({
+      ...row,
+      maGhiNhan: linkOf.get(row.maPhieuChi) ?? null,
+    })),
+  };
+}
+
 /** Chỉ giữ các cột có trong lược đồ và kiểm tra kiểu của từng cột. */
 function parseSnapshot(payload: unknown): Snapshot {
   const file = payload as { schemaVersion?: unknown; database?: unknown } | null;
@@ -99,7 +137,8 @@ function parseSnapshot(payload: unknown): Snapshot {
       return clean;
     });
   }
-  return snapshot;
+  const linksRecorded = (database.phieuChiQuy as Row[]).some((row) => 'maGhiNhan' in row);
+  return linksRecorded ? snapshot : linkOldRewards(snapshot);
 }
 
 async function readDatabase(): Promise<Snapshot> {
@@ -242,9 +281,9 @@ export async function restoreBackup(payload: unknown) {
           for (const table of TABLES) {
             if (data[table].length > 0) await delegate(tx, table).createMany({ data: data[table] });
           }
-          const broken = await tx.$queryRawUnsafe<{ table: string }[]>('PRAGMA foreign_key_check');
+          const broken = await tx.$queryRawUnsafe<unknown[]>('PRAGMA foreign_key_check');
           if (broken.length > 0) {
-            throw invalidBackup(`phần ${broken[0].table} tham chiếu tới dữ liệu không tồn tại.`);
+            throw invalidBackup('có hồ sơ liên kết tới dữ liệu không tồn tại.');
           }
         },
         { timeout: 60_000, maxWait: 10_000 }
