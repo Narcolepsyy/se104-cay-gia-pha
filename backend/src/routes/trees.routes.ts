@@ -1,6 +1,4 @@
-import { Prisma } from '@prisma/client';
 import { Router, type RequestHandler } from 'express';
-import { prisma } from '../db/prisma.js';
 import {
   requireAuth,
   requirePermission,
@@ -10,7 +8,7 @@ import { treeScope } from '../middleware/treeScope.js';
 import { treeBodySchema } from '../schemas/tree.schema.js';
 import {
   createTree,
-  deleteTreeCascade,
+  deleteTree,
   exportTree,
   listTrees,
   treeSummary,
@@ -85,39 +83,9 @@ treesRouter.delete(
   requireWritePermission('da-pha-he'),
   treeScope,
   requireTreeOwner,
-  asyncHandler(async (req, res) => {
-    const treeId: string = res.locals.treeId;
-    const force = req.query.force === 'true';
-    const [totalTrees, soThanhVien] = await Promise.all([
-      prisma.cayGiaPha.count(),
-      prisma.thanhVien.count({ where: { maCayGiaPha: treeId } }),
-    ]);
-    if (totalTrees <= 1) {
-      sendError(res, 'Không thể xóa cây gia phả duy nhất của hệ thống.', 409);
-      return;
-    }
-    if (soThanhVien > 0 && !force) {
-      sendError(
-        res,
-        `Cây còn ${soThanhVien} thành viên. Gọi lại với ?force=true để xóa toàn bộ dữ liệu của cây.`,
-        409
-      );
-      return;
-    }
-    try {
-      await deleteTreeCascade(treeId);
-    } catch (err) {
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003') {
-        sendError(
-          res,
-          'Không thể xóa: còn dữ liệu của cây khác đang tham chiếu tới cây này.',
-          409
-        );
-        return;
-      }
-      throw err;
-    }
-    sendOk(res, `Đã xóa cây gia phả "${res.locals.tree.tenCayGiaPha}" (${treeId}).`);
+  asyncHandler(async (_req, res) => {
+    await deleteTree(res.locals.treeId);
+    sendOk(res, `Đã xóa cây gia phả "${res.locals.tree.tenCayGiaPha}" (${res.locals.treeId}).`);
   })
 );
 

@@ -166,3 +166,18 @@ export async function requireTreeAccess(
     next(err);
   }
 }
+
+/** Các màn hình có danh sách chọn thành viên hoặc hiển thị hồ sơ thành viên. */
+export const requireMemberView = requireAnyPermission(
+  'dashboard',
+  'da-pha-he',
+  'tra-cuu',
+  'tiep-nhan',
+  'thanh-tich',
+  'ket-thuc',
+  'su-kien',
+  'xung-ho',
+  'bao-cao',
+  'quy-dong-ho',
+  'tai-khoan'
+);

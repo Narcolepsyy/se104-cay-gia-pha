@@ -125,7 +125,7 @@ test('Chỉ quản lý được cây của mình; tên cây không trùng; có g
   assert.equal((await call('GET', '/trees/CGP02/fund/receipts', editor)).status, 403);
   assert.equal((await call('PUT', '/members/TV019', editor, { diaChi: 'x' })).status, 403);
   assert.equal((await call('PUT', '/members/TV015', editor, { diaChi: 'Hà Nội' })).status, 200);
-  assert.equal((await call('DELETE', '/trees/CGP01?force=true', editor)).status, 403);
+  assert.equal((await call('DELETE', '/trees/CGP01', editor)).status, 403);
 
   const existing = await ctx.prisma.cayGiaPha.findUniqueOrThrow({ where: { maCayGiaPha: 'CGP01' } });
   const duplicate = await call('POST', '/trees', editor, {
@@ -185,7 +185,10 @@ test('YC4: người chủ trì lễ giỗ phải còn sống và khác người 
   const memberId = only.data.maThanhVien;
   const res = await call('POST', `/trees/${id}/deaths`, admin, { ...death, maThanhVien: memberId, maNguoiChuTri: memberId });
   assert.equal(res.status, 201);
-  assert.equal((await call('DELETE', `/trees/${id}?force=true`, admin)).status, 200);
+  assert.equal((await call('DELETE', `/trees/${id}`, admin)).status, 409);
+  assert.equal((await call('DELETE', `/trees/${id}/deaths/${res.data.death.maKetThuc}`, admin)).status, 200);
+  assert.equal((await call('DELETE', `/members/${memberId}`, admin)).status, 200);
+  assert.equal((await call('DELETE', `/trees/${id}`, admin)).status, 200);
 });
 
 test('YC7: ngày và loại sự kiện hợp lệ, mừng thọ gắn đúng mốc tuổi và được nhắc', async () => {
@@ -215,19 +218,20 @@ test('YC7: ngày và loại sự kiện hợp lệ, mừng thọ gắn đúng m�
 test('YC8: chi khen thưởng và phúng viếng theo định mức QĐ8, ghi đồng thời không làm âm quỹ', async () => {
   const url = '/trees/CGP01/fund/disbursements';
   const award = await ctx.prisma.ghiNhanThanhTich.findFirstOrThrow({
-    where: { thanhVien: { maCayGiaPha: 'CGP01' }, loaiThanhTich: { dinhMucKhenThuong: { gt: 0 } } },
+    where: { thanhVien: { maCayGiaPha: 'CGP01' }, loaiThanhTich: { dinhMucKhenThuong: { gt: 0 } }, phieuChiThuong: null },
     include: { loaiThanhTich: true },
   });
   const quota = award.loaiThanhTich.dinhMucKhenThuong;
   const reward = { memberId: award.maThanhVien, reasonId: 'LTC04', date: today, amount: quota };
-  assert.equal((await call('POST', url, admin, reward)).data.code, 'ACHIEVEMENT_TYPE_REQUIRED');
-  const typed = { ...reward, achievementTypeId: award.maLoaiThanhTich };
+  assert.equal((await call('POST', url, admin, reward)).data.code, 'ACHIEVEMENT_REQUIRED');
+  const typed = { ...reward, achievementId: award.maGhiNhan };
   const over = await call('POST', url, admin, { ...typed, amount: quota + 1 });
   assert.equal(over.status, 400);
-  assert.match(over.message, /QĐ8/);
+  assert.match(over.data.fieldErrors.amount[0], /định mức/);
   const paid = await call('POST', url, admin, typed);
   assert.equal(paid.status, 201);
   assert.match(paid.data.ghiChu, /Khen thưởng/);
+  assert.equal(paid.data.maGhiNhan, award.maGhiNhan);
 
   const limit = (await ctx.prisma.thamSo.findUniqueOrThrow({ where: { tenThamSo: 'DinhMucPhungVieng' } })).giaTri;
   const condolence = { memberId: 'TV015', reasonId: 'LTC05', date: today, amount: limit + 1 };
@@ -292,7 +296,8 @@ test('Sao lưu và khôi phục: trả lại đúng dữ liệu, từ chối fil
   const downloaded = (await call('GET', `/backups/${created.data.fileName}`, admin)).data;
   assert.ok(downloaded.database.taiKhoan.every((a: any) => a.matKhauHash === ''));
 
-  assert.equal((await call('DELETE', '/trees/CGP02?force=true', admin)).status, 200);
+  await ctx.prisma.suKien.deleteMany({ where: { maCayGiaPha: 'CGP02' } });
+  await ctx.prisma.phieuThuQuy.deleteMany({ where: { maCayGiaPha: 'CGP02' } });
   assert.equal((await call('DELETE', '/accounts/baoquoc_locked', admin)).status, 200);
   const damaged = await counts();
   assert.notDeepEqual(damaged, before);

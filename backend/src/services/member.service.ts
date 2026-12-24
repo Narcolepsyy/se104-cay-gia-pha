@@ -1,6 +1,9 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
 import { nextCode } from '../utils/codeGen.js';
-import { AppError } from '../utils/errors.js';
+import { formatDateVn } from '../utils/dates.js';
+import { AppError, fieldError } from '../utils/errors.js';
+import { writeLock } from '../utils/lock.js';
 import {
   buildDeleteConflictMessage,
   computeDependentGenerationUpdates,
@@ -12,18 +15,29 @@ import {
   type MemberReferenceCounts,
   type UpdateMemberPayload,
 } from './member.rules.js';
+import { getParam } from './params.service.js';
 
-async function loadCatalogs(tx: typeof prisma | Parameters<Parameters<typeof prisma.$transaction>[0]>[0]): Promise<MemberCatalogs> {
-  const [loaiQuanHe, queQuan, ngheNghiep] = await Promise.all([
-    tx.loaiQuanHe.findMany({ select: { maLoaiQuanHe: true, tenLoaiQuanHe: true } }),
-    tx.queQuan.findMany({ select: { maQueQuan: true } }),
-    tx.ngheNghiep.findMany({ select: { maNgheNghiep: true } }),
-  ]);
+async function loadCatalogs(tx: Prisma.TransactionClient, treeId: string): Promise<MemberCatalogs> {
+  const [loaiQuanHe, queQuan, ngheNghiep, deaths, tuoiLamChaMeToiThieu, tuoiKetHonToiThieu] =
+    await Promise.all([
+      tx.loaiQuanHe.findMany({ select: { maLoaiQuanHe: true, tenLoaiQuanHe: true } }),
+      tx.queQuan.findMany({ select: { maQueQuan: true } }),
+      tx.ngheNghiep.findMany({ select: { maNgheNghiep: true } }),
+      tx.ketThuc.findMany({
+        where: { thanhVien: { maCayGiaPha: treeId } },
+        select: { maThanhVien: true, ngayGioMat: true },
+      }),
+      getParam(tx, 'TuoiLamChaMeToiThieu'),
+      getParam(tx, 'TuoiKetHonToiThieu'),
+    ]);
 
   return {
     loaiQuanHe,
     queQuanIds: new Set(queQuan.map((q) => q.maQueQuan)),
     ngheNghiepIds: new Set(ngheNghiep.map((n) => n.maNgheNghiep)),
+    tuoiLamChaMeToiThieu,
+    tuoiKetHonToiThieu,
+    ngayMat: new Map(deaths.map((d) => [d.maThanhVien, d.ngayGioMat])),
   };
 }
 
@@ -48,7 +62,7 @@ export async function createMemberInTree(
   treeId: string,
   input: CreateMemberPayload
 ): Promise<MemberRecord> {
-  return prisma.$transaction(async (tx) => {
+  return writeLock(() => prisma.$transaction(async (tx) => {
     const tree = await tx.cayGiaPha.findUnique({
       where: { maCayGiaPha: treeId },
       select: { maCayGiaPha: true },
@@ -62,7 +76,7 @@ export async function createMemberInTree(
     const [membersInTree, allIds, catalogs] = await Promise.all([
       tx.thanhVien.findMany({ where: { maCayGiaPha: treeId } }),
       tx.thanhVien.findMany({ select: { maThanhVien: true } }),
-      loadCatalogs(tx),
+      loadCatalogs(tx, treeId),
     ]);
 
     const resolved = resolveAndValidateMemberCreation({
@@ -97,14 +111,45 @@ export async function createMemberInTree(
         trangThai: 'Còn sống',
       },
     });
-  });
+  }));
+}
+
+/** Ngày sinh mới không được sau ngày mất, thành tích và phiếu quỹ đã ghi nhận. */
+async function assertBirthBeforeRecords(tx: Prisma.TransactionClient, memberId: string, birth: string) {
+  const [death, achievement, receipt, disbursement] = await Promise.all([
+    tx.ketThuc.findUnique({ where: { maThanhVien: memberId } }),
+    tx.ghiNhanThanhTich.findFirst({
+      where: { maThanhVien: memberId },
+      orderBy: { ngayPhatSinh: 'asc' },
+    }),
+    tx.phieuThuQuy.findFirst({ where: { maThanhVienDong: memberId }, orderBy: { ngayThu: 'asc' } }),
+    tx.phieuChiQuy.findFirst({ where: { maThanhVienNhan: memberId }, orderBy: { ngayChi: 'asc' } }),
+  ]);
+  const birthDay = birth.slice(0, 10);
+  const conflicts = [
+    death && death.ngayGioMat < birth && `đã mất ngày ${formatDateVn(death.ngayGioMat.slice(0, 10))}`,
+    achievement &&
+      achievement.ngayPhatSinh.slice(0, 10) < birthDay &&
+      `có thành tích ngày ${formatDateVn(achievement.ngayPhatSinh.slice(0, 10))}`,
+    receipt && receipt.ngayThu < birthDay && `có phiếu thu ${receipt.maPhieuThu} ngày ${formatDateVn(receipt.ngayThu)}`,
+    disbursement &&
+      disbursement.ngayChi < birthDay &&
+      `có phiếu chi ${disbursement.maPhieuChi} ngày ${formatDateVn(disbursement.ngayChi)}`,
+  ].filter(Boolean);
+  if (conflicts.length > 0) {
+    throw fieldError(
+      'ngayGioSinh',
+      `Ngày sinh không hợp lệ vì thành viên ${conflicts.join(', ')}.`,
+      'INVALID_DATE'
+    );
+  }
 }
 
 export async function updateMemberById(
   memberId: string,
   input: UpdateMemberPayload
 ): Promise<MemberRecord> {
-  return prisma.$transaction(async (tx) => {
+  return writeLock(() => prisma.$transaction(async (tx) => {
     const existing = await tx.thanhVien.findUnique({
       where: { maThanhVien: memberId },
     });
@@ -116,7 +161,7 @@ export async function updateMemberById(
 
     const [membersInTree, catalogs] = await Promise.all([
       tx.thanhVien.findMany({ where: { maCayGiaPha: existing.maCayGiaPha } }),
-      loadCatalogs(tx),
+      loadCatalogs(tx, existing.maCayGiaPha),
     ]);
 
     const resolved = resolveAndValidateMemberUpdate({
@@ -126,28 +171,8 @@ export async function updateMemberById(
       catalogs,
     });
 
-    const birthDay = resolved.ngayGioSinh.slice(0, 10);
-    const [death, firstAchievement] = await Promise.all([
-      tx.ketThuc.findUnique({ where: { maThanhVien: memberId }, select: { ngayGioMat: true } }),
-      tx.ghiNhanThanhTich.findFirst({
-        where: { maThanhVien: memberId },
-        orderBy: { ngayPhatSinh: 'asc' },
-        select: { ngayPhatSinh: true },
-      }),
-    ]);
-    if (death && death.ngayGioMat < resolved.ngayGioSinh) {
-      throw new AppError('Ngày sinh không được sau ngày mất đã ghi nhận.', 400, {
-        code: 'INVALID_DATE',
-        fieldErrors: { ngayGioSinh: [`Thành viên đã mất ngày ${death.ngayGioMat.slice(0, 10)}.`] },
-      });
-    }
-    if (firstAchievement && firstAchievement.ngayPhatSinh.slice(0, 10) < birthDay) {
-      throw new AppError('Ngày sinh không được sau ngày đạt thành tích đã ghi nhận.', 400, {
-        code: 'INVALID_DATE',
-        fieldErrors: {
-          ngayGioSinh: [`Có thành tích ngày ${firstAchievement.ngayPhatSinh.slice(0, 10)}.`],
-        },
-      });
+    if (resolved.ngayGioSinh !== existing.ngayGioSinh) {
+      await assertBirthBeforeRecords(tx, memberId, resolved.ngayGioSinh);
     }
 
     const updated = await tx.thanhVien.update({
@@ -184,7 +209,7 @@ export async function updateMemberById(
     }
 
     return updated;
-  });
+  }));
 }
 
 export async function deleteMemberById(memberId: string): Promise<{
@@ -192,7 +217,7 @@ export async function deleteMemberById(memberId: string): Promise<{
   hoTen: string;
   maCayGiaPha: string;
 }> {
-  return prisma.$transaction(async (tx) => {
+  return writeLock(() => prisma.$transaction(async (tx) => {
     const existing = await tx.thanhVien.findUnique({
       where: { maThanhVien: memberId },
       select: { maThanhVien: true, hoTen: true, maCayGiaPha: true },
@@ -259,5 +284,5 @@ export async function deleteMemberById(memberId: string): Promise<{
     });
 
     return existing;
-  });
+  }));
 }

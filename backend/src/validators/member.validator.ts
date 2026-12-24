@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { personName } from '../utils/text.js';
 
 const nullableIdSchema = z
   .string()
@@ -9,11 +10,7 @@ const nullableIdSchema = z
   .optional();
 
 export const createMemberSchema = z.object({
-  hoTen: z
-    .string({ required_error: 'Vui lòng nhập Họ và tên thành viên.' })
-    .trim()
-    .min(1, 'Họ và tên không được để trống.')
-    .max(200, 'Họ và tên không được vượt quá 200 ký tự.'),
+  hoTen: personName,
   gioiTinh: z.enum(['Nam', 'Nữ'], {
     errorMap: () => ({ message: 'Giới tính chỉ chấp nhận "Nam" hoặc "Nữ".' }),
   }),
@@ -48,12 +45,7 @@ export const createMemberSchema = z.object({
 
 export const updateMemberSchema = z
   .object({
-    hoTen: z
-      .string()
-      .trim()
-      .min(1, 'Họ và tên không được để trống.')
-      .max(200, 'Họ và tên không được vượt quá 200 ký tự.')
-      .optional(),
+    hoTen: personName.optional(),
     gioiTinh: z
       .enum(['Nam', 'Nữ'], {
         errorMap: () => ({ message: 'Giới tính chỉ chấp nhận "Nam" hoặc "Nữ".' }),

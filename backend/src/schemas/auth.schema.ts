@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_NAME_LENGTH, titleText } from '../utils/text.js';
 
 const emptyToNull = (val: unknown) => {
   if (val === undefined) return undefined;
@@ -9,6 +10,13 @@ const emptyToNull = (val: unknown) => {
   }
   return val;
 };
+
+const newPassword = z
+  .string({ required_error: 'Vui lòng nhập mật khẩu.' })
+  .min(1, 'Vui lòng nhập mật khẩu.')
+  .refine((value) => value.trim().length > 0, 'Mật khẩu không được chỉ gồm khoảng trắng.')
+  .refine((value) => value.length >= 6, 'Mật khẩu phải có ít nhất 6 ký tự.')
+  .refine((value) => value.length <= 72, 'Mật khẩu tối đa 72 ký tự.');
 
 export const loginSchema = z.preprocess(
   (raw) => {
@@ -40,8 +48,13 @@ export const changePasswordSchema = z.preprocess(
   },
   z.object({
     matKhauCu: z.string({ required_error: 'Vui lòng nhập mật khẩu hiện tại.' }).min(1, 'Vui lòng nhập mật khẩu hiện tại.'),
-    matKhauMoi: z.string({ required_error: 'Vui lòng nhập mật khẩu mới.' }).min(6, 'Mật khẩu mới phải có tối thiểu 6 ký tự.'),
+    matKhauMoi: newPassword,
   })
+);
+
+const displayName = z.preprocess(
+  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  titleText('Tên hiển thị', MAX_NAME_LENGTH).optional()
 );
 
 export const accountStatusEnum = z.enum(['Kích hoạt', 'Khóa']);
@@ -50,28 +63,23 @@ export const createAccountSchema = z.object({
   tenDangNhap: z
     .string()
     .trim()
+    .min(1, 'Vui lòng nhập tên đăng nhập.')
     .min(3, 'Tên đăng nhập phải có tối thiểu 3 ký tự.')
     .max(50, 'Tên đăng nhập tối đa 50 ký tự.')
-    .regex(/^[a-zA-Z0-9._-]+$/, 'Tên đăng nhập chỉ được gồm chữ cái, số, dấu chấm, gạch dưới hoặc gạch nối.'),
-  matKhau: z.string().min(6, 'Mật khẩu khởi tạo phải có tối thiểu 6 ký tự.'),
+    .regex(/^[a-zA-Z0-9._-]+$/, 'Tên đăng nhập chỉ gồm chữ cái không dấu, số, dấu chấm, gạch dưới hoặc gạch nối.'),
+  matKhau: newPassword,
   maThanhVien: z.preprocess(emptyToNull, z.string().nullable().optional()),
   maNhomQuyen: z.string().trim().min(1, 'Vui lòng chọn nhóm quyền.'),
   trangThai: accountStatusEnum.optional().default('Kích hoạt'),
-  hoTenHienThi: z.string().trim().max(120).optional(),
+  hoTenHienThi: displayName,
 });
 
 export const updateAccountSchema = z.object({
-  matKhau: z.preprocess(
-    (val) => {
-      if (typeof val === 'string' && val.trim() === '') return undefined;
-      return val;
-    },
-    z.string().min(6, 'Mật khẩu mới phải có tối thiểu 6 ký tự.').optional()
-  ),
+  matKhau: z.preprocess((value) => (value === '' ? undefined : value), newPassword.optional()),
   maThanhVien: z.preprocess(emptyToNull, z.string().nullable().optional()),
   maNhomQuyen: z.string().trim().min(1, 'Mã nhóm quyền không được để trống.').optional(),
   trangThai: accountStatusEnum.optional(),
-  hoTenHienThi: z.string().trim().max(120).optional(),
+  hoTenHienThi: displayName,
 });
 
 export const updateAccountStatusSchema = z.object({

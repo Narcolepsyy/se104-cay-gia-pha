@@ -1,13 +1,33 @@
 import { prisma } from '../db/prisma.js';
-import { AppError } from '../utils/errors.js';
+import { getVietnamTodayIso } from '../utils/codeGen.js';
+import { AppError, fieldError } from '../utils/errors.js';
 import { spouseRelationIds } from '../utils/relations.js';
 
+const MIN_REPORT_YEAR = 1800;
+const MAX_REPORT_YEARS = 200;
+
 export function parseReportRange(from: unknown, to: unknown) {
-  const fromYear = Number(from);
-  const toYear = Number(to);
-  const currentYear = new Date().getFullYear();
-  if (!Number.isInteger(fromYear) || !Number.isInteger(toYear) || fromYear < 1800 || toYear > currentYear || fromYear > toYear || toYear - fromYear > 100) {
-    throw new AppError('Khoảng năm báo cáo không hợp lệ.', 400, { code: 'INVALID_YEAR_RANGE' });
+  const currentYear = Number(getVietnamTodayIso().slice(0, 4));
+  const parseYear = (field: string, value: unknown) => {
+    const text = String(value ?? '').trim();
+    if (!text) throw fieldError(field, 'Vui lòng nhập năm.', 'INVALID_YEAR_RANGE');
+    const year = Number(text);
+    if (!Number.isInteger(year) || year < MIN_REPORT_YEAR || year > currentYear) {
+      throw fieldError(
+        field,
+        `Năm phải là số nguyên từ ${MIN_REPORT_YEAR} đến ${currentYear}.`,
+        'INVALID_YEAR_RANGE'
+      );
+    }
+    return year;
+  };
+  const fromYear = parseYear('fromYear', from);
+  const toYear = parseYear('toYear', to);
+  if (fromYear > toYear) {
+    throw fieldError('fromYear', 'Từ năm không được sau Đến năm.', 'INVALID_YEAR_RANGE');
+  }
+  if (toYear - fromYear + 1 > MAX_REPORT_YEARS) {
+    throw fieldError('fromYear', `Mỗi báo cáo tối đa ${MAX_REPORT_YEARS} năm.`, 'INVALID_YEAR_RANGE');
   }
   return { fromYear, toYear };
 }

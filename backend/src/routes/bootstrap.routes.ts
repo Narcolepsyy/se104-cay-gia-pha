@@ -11,7 +11,7 @@ bootstrapRouter.get(
   requireAuth,
   asyncHandler(async (req, res) => {
     const database = await bootstrapService.getSnapshotFor(req.auth!);
-    sendOk(res, 'Tải dữ liệu gia phả từ CSDL thành công.', { database });
+    sendOk(res, 'Đã tải dữ liệu gia phả.', { database });
   })
 );
 

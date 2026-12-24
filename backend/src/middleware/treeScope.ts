@@ -7,7 +7,7 @@ export const treeScope: RequestHandler = async (req, res, next) => {
     const raw = req.params.treeId ?? req.query.treeId ?? req.header('x-tree-id');
     const treeId = typeof raw === 'string' ? raw.trim() : '';
     if (!treeId) {
-      sendError(res, 'Thiếu mã cây gia phả (treeId).', 400);
+      sendError(res, 'Chưa chọn cây gia phả.', 400);
       return;
     }
     const tree = await prisma.cayGiaPha.findUnique({ where: { maCayGiaPha: treeId } });

@@ -1,8 +1,10 @@
-import { randomUUID } from 'node:crypto';
-import type { Prisma } from '@prisma/client';
+import type { LoaiThuChi, Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
-import { AppError } from '../utils/errors.js';
-import { withLock } from '../utils/lock.js';
+import { getVietnamTodayIso, nextCode } from '../utils/codeGen.js';
+import { formatDateVn } from '../utils/dates.js';
+import { AppError, fieldError } from '../utils/errors.js';
+import { isCondolenceReason, isRewardReason } from '../utils/fundReasons.js';
+import { writeLock } from '../utils/lock.js';
 import {
   disbursementToJson,
   formatVnd,
@@ -10,6 +12,8 @@ import {
   receiptToJson,
   toMoney,
 } from '../utils/money.js';
+import { normalizeDateOnly } from './member.rules.js';
+import { getParam } from './params.service.js';
 
 export type FundPayload = {
   memberId: string;
@@ -17,142 +21,222 @@ export type FundPayload = {
   date: string;
   amount: number;
   note?: string;
-  achievementTypeId?: string | null;
+  achievementId?: string | null;
 };
 
 type Db = Prisma.TransactionClient;
 
-const REWARD_REASON = 'LTC04';
-const CONDOLENCE_REASON = 'LTC05';
-
-function isRewardReason(reason: { maLoaiThuChi: string; tenLoaiThuChi: string }): boolean {
-  return (
-    reason.maLoaiThuChi === REWARD_REASON ||
-    reason.tenLoaiThuChi.toLocaleLowerCase('vi').includes('khen thưởng')
-  );
-}
-
-function isCondolenceReason(reason: { maLoaiThuChi: string; tenLoaiThuChi: string }): boolean {
-  return (
-    reason.maLoaiThuChi === CONDOLENCE_REASON ||
-    reason.tenLoaiThuChi.toLocaleLowerCase('vi').includes('phúng viếng')
-  );
-}
-
 async function requireTree(treeId: string) {
-  if (!await prisma.cayGiaPha.findUnique({ where: { maCayGiaPha: treeId }, select: { maCayGiaPha: true } })) throw new AppError('Không tìm thấy cây gia phả.', 404);
+  const tree = await prisma.cayGiaPha.findUnique({
+    where: { maCayGiaPha: treeId },
+    select: { maCayGiaPha: true },
+  });
+  if (!tree) throw new AppError('Không tìm thấy cây gia phả.', 404);
 }
 
 async function validate(treeId: string, actorMemberId: string, input: FundPayload, kind: 'Thu' | 'Chi') {
   await requireTree(treeId);
-  if (!Number.isSafeInteger(input.amount) || input.amount <= 0) throw new AppError('Số tiền phải là số nguyên lớn hơn 0.', 400);
-  if (input.amount > MAX_VOUCHER_AMOUNT) throw new AppError(`Số tiền mỗi phiếu tối đa ${formatVnd(MAX_VOUCHER_AMOUNT)}.`, 400);
-  const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? new Date(`${input.date}T00:00:00Z`) : new Date(NaN);
-  const vietnamToday = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== input.date || input.date > vietnamToday) throw new AppError('Ngày lập phiếu không hợp lệ.', 400);
+  if (!Number.isSafeInteger(input.amount) || input.amount <= 0) {
+    throw fieldError('amount', 'Số tiền phải là số nguyên lớn hơn 0.');
+  }
+  if (input.amount > MAX_VOUCHER_AMOUNT) {
+    throw fieldError('amount', `Số tiền mỗi phiếu tối đa ${formatVnd(MAX_VOUCHER_AMOUNT)}.`);
+  }
+  const day = normalizeDateOnly(input.date);
+  if (!day) throw fieldError('date', 'Ngày lập phiếu không có thật trên lịch.', 'INVALID_DATE');
+  if (day > getVietnamTodayIso()) {
+    throw fieldError('date', 'Ngày lập phiếu không được ở tương lai.', 'INVALID_DATE');
+  }
+
   const [member, actor, reason] = await Promise.all([
-    prisma.thanhVien.findFirst({ where: { maThanhVien: input.memberId, maCayGiaPha: treeId } }),
+    prisma.thanhVien.findFirst({
+      where: { maThanhVien: input.memberId, maCayGiaPha: treeId },
+      include: { ketThuc: true },
+    }),
     prisma.thanhVien.findUnique({ where: { maThanhVien: actorMemberId } }),
     prisma.loaiThuChi.findUnique({ where: { maLoaiThuChi: input.reasonId } }),
   ]);
-  if (!member || !actor || !reason || reason.phanLoai !== kind) throw new AppError('Thành viên, thủ quỹ hoặc loại thu chi không hợp lệ cho cây này.', 400);
+  if (!member) throw fieldError('memberId', 'Thành viên không thuộc cây gia phả này.');
+  if (!actor) throw new AppError('Tài khoản chưa liên kết với thành viên để lập phiếu.', 400);
+  if (!reason || reason.phanLoai !== kind) {
+    throw fieldError('reasonId', `Loại thu chi không phải khoản ${kind}.`);
+  }
+
+  const birthDay = member.ngayGioSinh.slice(0, 10);
+  if (day < birthDay) {
+    throw fieldError(
+      'date',
+      `Ngày lập phiếu không được trước ngày sinh của ${member.hoTen} (${formatDateVn(birthDay)}).`,
+      'INVALID_DATE'
+    );
+  }
+  const deathDay = member.ketThuc?.ngayGioMat.slice(0, 10);
+  if (deathDay && day > deathDay && !(kind === 'Chi' && isCondolenceReason(reason))) {
+    throw fieldError(
+      'date',
+      `Ngày lập phiếu không được sau ngày ${member.hoTen} mất (${formatDateVn(deathDay)}).`,
+      'INVALID_DATE'
+    );
+  }
   return reason;
 }
 
-async function getBalance(db: Db, treeId: string): Promise<number> {
+/**
+ * Số tiền còn chi được vào một ngày: mức tồn quỹ thấp nhất cuối mỗi ngày, tính từ ngày đó trở đi.
+ * Nhờ vậy một phiếu ghi lùi ngày không làm sổ quỹ âm ở bất kỳ thời điểm nào.
+ */
+async function getAvailable(db: Db, treeId: string, fromDay: string): Promise<number> {
   const [receipts, disbursements] = await Promise.all([
-    db.phieuThuQuy.aggregate({ where: { maCayGiaPha: treeId }, _sum: { soTienThu: true } }),
-    db.phieuChiQuy.aggregate({ where: { maCayGiaPha: treeId }, _sum: { soTienChi: true } }),
+    db.phieuThuQuy.findMany({ where: { maCayGiaPha: treeId }, select: { ngayThu: true, soTienThu: true } }),
+    db.phieuChiQuy.findMany({ where: { maCayGiaPha: treeId }, select: { ngayChi: true, soTienChi: true } }),
   ]);
-  return toMoney(receipts._sum.soTienThu) - toMoney(disbursements._sum.soTienChi);
+  const changes = new Map<string, number>([[fromDay, 0]]);
+  const add = (day: string, amount: number) => changes.set(day, (changes.get(day) ?? 0) + amount);
+  receipts.forEach((row) => add(row.ngayThu, toMoney(row.soTienThu)));
+  disbursements.forEach((row) => add(row.ngayChi, -toMoney(row.soTienChi)));
+
+  let balance = 0;
+  let lowest = Infinity;
+  for (const day of [...changes.keys()].sort()) {
+    balance += changes.get(day)!;
+    if (day >= fromDay) lowest = Math.min(lowest, balance);
+  }
+  return lowest;
 }
 
-/** QĐ8: chi khen thưởng theo định mức của loại thành tích, chi phúng viếng theo tham số hệ thống. */
-async function applyQuota(
-  input: FundPayload,
-  reason: { maLoaiThuChi: string; tenLoaiThuChi: string }
-): Promise<string> {
+/** QĐ8: mỗi bản ghi thành tích được thưởng một lần, không quá định mức của loại thành tích đó. */
+async function validateReward(input: FundPayload) {
+  if (!input.achievementId) {
+    throw fieldError(
+      'achievementId',
+      'Vui lòng chọn thành tích được khen thưởng.',
+      'ACHIEVEMENT_REQUIRED'
+    );
+  }
+  const achievement = await prisma.ghiNhanThanhTich.findUnique({
+    where: { maGhiNhan: input.achievementId },
+    include: { loaiThanhTich: true, phieuChiThuong: true },
+  });
+  if (!achievement || achievement.maThanhVien !== input.memberId) {
+    throw fieldError(
+      'achievementId',
+      'Thành tích này không phải của người nhận.',
+      'ACHIEVEMENT_NOT_RECORDED'
+    );
+  }
+  const { loaiThanhTich: type, phieuChiThuong: paid } = achievement;
+  if (paid) {
+    throw fieldError(
+      'achievementId',
+      `Thành tích này đã được khen thưởng bằng phiếu chi ${paid.maPhieuChi} ngày ${formatDateVn(paid.ngayChi)}.`,
+      'ACHIEVEMENT_ALREADY_REWARDED',
+      409
+    );
+  }
+  if (input.date < achievement.ngayPhatSinh.slice(0, 10)) {
+    throw fieldError(
+      'date',
+      `Ngày chi không được trước ngày đạt thành tích (${formatDateVn(achievement.ngayPhatSinh.slice(0, 10))}).`,
+      'INVALID_DATE'
+    );
+  }
+  if (input.amount > type.dinhMucKhenThuong) {
+    throw fieldError(
+      'amount',
+      `Vượt định mức khen thưởng: tối đa ${formatVnd(type.dinhMucKhenThuong)} cho "${type.tenLoaiThanhTich}".`,
+      'QUOTA_EXCEEDED',
+      400,
+      { quota: type.dinhMucKhenThuong }
+    );
+  }
+  return type;
+}
+
+/** Kiểm tra định mức của khoản chi, trả về thành tích được thưởng (nếu có) và ghi chú trên phiếu. */
+async function applyQuota(input: FundPayload, reason: LoaiThuChi) {
   const note = input.note?.trim() ?? '';
   if (isRewardReason(reason)) {
-    if (!input.achievementTypeId) {
-      throw new AppError('Vui lòng chọn loại thành tích được khen thưởng.', 400, {
-        code: 'ACHIEVEMENT_TYPE_REQUIRED',
-      });
-    }
-    const [type, achieved] = await Promise.all([
-      prisma.loaiThanhTich.findUnique({ where: { maLoaiThanhTich: input.achievementTypeId } }),
-      prisma.ghiNhanThanhTich.count({
-        where: { maThanhVien: input.memberId, maLoaiThanhTich: input.achievementTypeId },
-      }),
-    ]);
-    if (!type) throw new AppError('Loại thành tích không hợp lệ.', 400);
-    if (achieved === 0) {
-      throw new AppError(
-        `Người nhận chưa có thành tích "${type.tenLoaiThanhTich}" được ghi nhận.`,
-        400,
-        { code: 'ACHIEVEMENT_NOT_RECORDED' }
-      );
-    }
-    if (input.amount > type.dinhMucKhenThuong) {
-      throw new AppError(
-        `Định mức chi khen thưởng không đúng quy định QĐ8: tối đa ${formatVnd(type.dinhMucKhenThuong)} cho "${type.tenLoaiThanhTich}".`,
-        400,
-        { code: 'QUOTA_EXCEEDED', quota: type.dinhMucKhenThuong }
-      );
-    }
-    return [`Khen thưởng: ${type.tenLoaiThanhTich}`, note].filter(Boolean).join('. ');
+    const type = await validateReward(input);
+    return {
+      maGhiNhan: input.achievementId!,
+      ghiChu: [`Khen thưởng: ${type.tenLoaiThanhTich}`, note].filter(Boolean).join('. '),
+    };
   }
   if (isCondolenceReason(reason)) {
-    const quota = await prisma.thamSo.findUnique({ where: { tenThamSo: 'DinhMucPhungVieng' } });
-    if (quota && input.amount > quota.giaTri) {
-      throw new AppError(
-        `Mức chi phúng viếng vượt định mức QĐ8: tối đa ${formatVnd(quota.giaTri)}.`,
+    const quota = await getParam(prisma, 'DinhMucPhungVieng');
+    if (input.amount > quota) {
+      throw fieldError(
+        'amount',
+        `Vượt định mức chi phúng viếng: tối đa ${formatVnd(quota)}.`,
+        'QUOTA_EXCEEDED',
         400,
-        { code: 'QUOTA_EXCEEDED', quota: quota.giaTri }
+        { quota }
       );
     }
   }
-  return note;
+  return { maGhiNhan: null, ghiChu: note };
 }
 
 export async function listReceipts(treeId: string) {
   await requireTree(treeId);
-  return (await prisma.phieuThuQuy.findMany({ where: { maCayGiaPha: treeId }, orderBy: { ngayThu: 'desc' } })).map(receiptToJson);
+  const rows = await prisma.phieuThuQuy.findMany({
+    where: { maCayGiaPha: treeId },
+    orderBy: { ngayThu: 'desc' },
+  });
+  return rows.map(receiptToJson);
 }
+
 export async function listDisbursements(treeId: string) {
   await requireTree(treeId);
-  return (await prisma.phieuChiQuy.findMany({ where: { maCayGiaPha: treeId }, orderBy: { ngayChi: 'desc' } })).map(disbursementToJson);
+  const rows = await prisma.phieuChiQuy.findMany({
+    where: { maCayGiaPha: treeId },
+    orderBy: { ngayChi: 'desc' },
+  });
+  return rows.map(disbursementToJson);
 }
+
 export async function getFundSummary(treeId: string) {
   await requireTree(treeId);
+  const loaiThuChi = { select: { tenLoaiThuChi: true } } as const;
   const [receipts, disbursements] = await Promise.all([
-    prisma.phieuThuQuy.findMany({ where: { maCayGiaPha: treeId }, select: { soTienThu: true, maLoaiThuChi: true, loaiThuChi: { select: { tenLoaiThuChi: true } } } }),
-    prisma.phieuChiQuy.findMany({ where: { maCayGiaPha: treeId }, select: { soTienChi: true, maLoaiThuChi: true, loaiThuChi: { select: { tenLoaiThuChi: true } } } }),
+    prisma.phieuThuQuy.findMany({
+      where: { maCayGiaPha: treeId },
+      select: { soTienThu: true, maLoaiThuChi: true, loaiThuChi },
+    }),
+    prisma.phieuChiQuy.findMany({
+      where: { maCayGiaPha: treeId },
+      select: { soTienChi: true, maLoaiThuChi: true, loaiThuChi },
+    }),
   ]);
-  const totalIn = receipts.reduce((n, r) => n + toMoney(r.soTienThu), 0);
-  const totalOut = disbursements.reduce((n, r) => n + toMoney(r.soTienChi), 0);
-  const byType = new Map<string, { maLoaiThuChi: string; tenLoaiThuChi: string; totalIn: number; totalOut: number }>();
-  for (const row of receipts) {
-    const item = byType.get(row.maLoaiThuChi) ?? { maLoaiThuChi: row.maLoaiThuChi, tenLoaiThuChi: row.loaiThuChi.tenLoaiThuChi, totalIn: 0, totalOut: 0 };
-    item.totalIn += toMoney(row.soTienThu);
+
+  type Total = { maLoaiThuChi: string; tenLoaiThuChi: string; totalIn: number; totalOut: number };
+  const byType = new Map<string, Total>();
+  const totalOf = (row: { maLoaiThuChi: string; loaiThuChi: { tenLoaiThuChi: string } }): Total => {
+    const item = byType.get(row.maLoaiThuChi) ?? {
+      maLoaiThuChi: row.maLoaiThuChi,
+      tenLoaiThuChi: row.loaiThuChi.tenLoaiThuChi,
+      totalIn: 0,
+      totalOut: 0,
+    };
     byType.set(row.maLoaiThuChi, item);
-  }
-  for (const row of disbursements) {
-    const item = byType.get(row.maLoaiThuChi) ?? { maLoaiThuChi: row.maLoaiThuChi, tenLoaiThuChi: row.loaiThuChi.tenLoaiThuChi, totalIn: 0, totalOut: 0 };
-    item.totalOut += toMoney(row.soTienChi);
-    byType.set(row.maLoaiThuChi, item);
-  }
-  return { totalIn, totalOut, balance: totalIn - totalOut, byType: [...byType.values()] };
+    return item;
+  };
+  for (const row of receipts) totalOf(row).totalIn += toMoney(row.soTienThu);
+  for (const row of disbursements) totalOf(row).totalOut += toMoney(row.soTienChi);
+
+  const totals = [...byType.values()];
+  const totalIn = totals.reduce((sum, item) => sum + item.totalIn, 0);
+  const totalOut = totals.reduce((sum, item) => sum + item.totalOut, 0);
+  return { totalIn, totalOut, balance: totalIn - totalOut, byType: totals };
 }
-/** Mọi thao tác ghi quỹ xếp hàng: số dư được đọc và phiếu được ghi trong cùng một lượt. */
-const fundWrite = <T>(task: () => Promise<T>) => withLock('fund', task);
 
 export async function createReceipt(treeId: string, actorMemberId: string, input: FundPayload) {
-  return fundWrite(async () => {
+  return writeLock(async () => {
     await validate(treeId, actorMemberId, input, 'Thu');
+    const ids = await prisma.phieuThuQuy.findMany({ select: { maPhieuThu: true } });
     const created = await prisma.phieuThuQuy.create({
       data: {
-        maPhieuThu: `PT-${randomUUID()}`,
+        maPhieuThu: nextCode('PT', ids.map((row) => row.maPhieuThu)),
         maCayGiaPha: treeId,
         maThanhVienDong: input.memberId,
         maLoaiThuChi: input.reasonId,
@@ -167,29 +251,33 @@ export async function createReceipt(treeId: string, actorMemberId: string, input
 }
 
 export async function createDisbursement(treeId: string, actorMemberId: string, input: FundPayload) {
-  return fundWrite(async () => {
+  return writeLock(async () => {
     const reason = await validate(treeId, actorMemberId, input, 'Chi');
-    const note = await applyQuota(input, reason);
-    const created = await prisma.$transaction(async (tx) => {
-      const balance = await getBalance(tx, treeId);
-      if (input.amount > balance) {
-        throw new AppError(`Số tiền chi vượt tồn quỹ hiện tại (${formatVnd(balance)}).`, 409, {
-          code: 'INSUFFICIENT_FUNDS',
-          balance,
-        });
-      }
-      return tx.phieuChiQuy.create({
-        data: {
-          maPhieuChi: `PC-${randomUUID()}`,
-          maCayGiaPha: treeId,
-          maThanhVienNhan: input.memberId,
-          maLoaiThuChi: input.reasonId,
-          ngayChi: input.date,
-          soTienChi: input.amount,
-          maThuQuy: actorMemberId,
-          ghiChu: note,
-        },
-      });
+    const quota = await applyQuota(input, reason);
+    const available = await getAvailable(prisma, treeId, input.date);
+    if (input.amount > available) {
+      const when =
+        input.date < getVietnamTodayIso() ? `tính từ ngày ${formatDateVn(input.date)}` : 'hiện tại';
+      throw fieldError(
+        'amount',
+        `Số tiền chi vượt tồn quỹ ${when}: còn chi được ${formatVnd(available)}.`,
+        'INSUFFICIENT_FUNDS',
+        409,
+        { balance: available }
+      );
+    }
+    const ids = await prisma.phieuChiQuy.findMany({ select: { maPhieuChi: true } });
+    const created = await prisma.phieuChiQuy.create({
+      data: {
+        maPhieuChi: nextCode('PC', ids.map((row) => row.maPhieuChi)),
+        maCayGiaPha: treeId,
+        maThanhVienNhan: input.memberId,
+        maLoaiThuChi: input.reasonId,
+        ngayChi: input.date,
+        soTienChi: input.amount,
+        maThuQuy: actorMemberId,
+        ...quota,
+      },
     });
     return disbursementToJson(created);
   });
@@ -197,24 +285,24 @@ export async function createDisbursement(treeId: string, actorMemberId: string, 
 
 export async function deleteReceipt(treeId: string, id: string) {
   await requireTree(treeId);
-  return fundWrite(async () => {
-    const deleted = await prisma.$transaction(async (tx) => {
-      const item = await tx.phieuThuQuy.findFirst({
-        where: { maPhieuThu: id, maCayGiaPha: treeId },
-      });
-      if (!item) throw new AppError('Không tìm thấy phiếu thu.', 404);
-      if ((await getBalance(tx, treeId)) < toMoney(item.soTienThu)) {
-        throw new AppError('Không thể xóa phiếu thu vì sẽ làm tồn quỹ âm.', 409);
-      }
-      return tx.phieuThuQuy.delete({ where: { maPhieuThu: id } });
+  return writeLock(async () => {
+    const item = await prisma.phieuThuQuy.findFirst({
+      where: { maPhieuThu: id, maCayGiaPha: treeId },
     });
-    return receiptToJson(deleted);
+    if (!item) throw new AppError('Không tìm thấy phiếu thu.', 404);
+    if ((await getAvailable(prisma, treeId, item.ngayThu)) < toMoney(item.soTienThu)) {
+      throw new AppError(
+        `Không thể xóa phiếu thu ${id} vì sổ quỹ sẽ bị âm từ ngày ${formatDateVn(item.ngayThu)} trở đi.`,
+        409
+      );
+    }
+    return receiptToJson(await prisma.phieuThuQuy.delete({ where: { maPhieuThu: id } }));
   });
 }
 
 export async function deleteDisbursement(treeId: string, id: string) {
   await requireTree(treeId);
-  return fundWrite(async () => {
+  return writeLock(async () => {
     const item = await prisma.phieuChiQuy.findFirst({
       where: { maPhieuChi: id, maCayGiaPha: treeId },
     });

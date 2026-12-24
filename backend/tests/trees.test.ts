@@ -96,7 +96,7 @@ test('Vòng đời cây: tạo -> xem -> sửa -> tổng quan -> xuất -> xóa'
   assert.equal((await api(`/api/trees/${id}`)).status, 404);
 });
 
-test('Xóa cây còn dữ liệu: 409 nếu thiếu ?force=true, xóa sạch nếu có force', async () => {
+test('Xóa cây còn dữ liệu bị chặn kèm số liệu; dọn hết thì xóa được', async () => {
   const id: string = (await api('/api/trees', { method: 'POST', body: JSON.stringify(validTree) })).body.data.maCayGiaPha;
   const base = { maCayGiaPha: id, ngayPhatSinh: '2000-01-01', gioiTinh: 'Nam', ngayGioSinh: '2000-01-01T06:00', maQueQuan: 'QQ01', maNgheNghiep: 'NN01' };
   await ctx.prisma.thanhVien.create({ data: { ...base, maThanhVien: `${id}-A`, hoTen: 'Test A' } });
@@ -106,10 +106,15 @@ test('Xóa cây còn dữ liệu: 409 nếu thiếu ?force=true, xóa sạch n�
             tenSuKien: 'Giỗ thử', loaiSuKien: 'Giỗ', ngayDienRa: '2026-12-01' },
   });
 
-  assert.equal((await api(`/api/trees/${id}`, { method: 'DELETE' })).status, 409);
+  for (const url of [`/api/trees/${id}`, `/api/trees/${id}?force=true`]) {
+    const blocked = await api(url, { method: 'DELETE' });
+    assert.equal(blocked.status, 409);
+    assert.match(blocked.body.message, /2 thành viên, 1 sự kiện, 0 phiếu/);
+  }
   assert.equal(await ctx.prisma.thanhVien.count({ where: { maCayGiaPha: id } }), 2);
 
-  assert.equal((await api(`/api/trees/${id}?force=true`, { method: 'DELETE' })).status, 200);
-  assert.equal(await ctx.prisma.thanhVien.count({ where: { maCayGiaPha: id } }), 0);
-  assert.equal(await ctx.prisma.suKien.count({ where: { maCayGiaPha: id } }), 0);
+  await ctx.prisma.suKien.deleteMany({ where: { maCayGiaPha: id } });
+  await ctx.prisma.thanhVien.delete({ where: { maThanhVien: `${id}-B` } });
+  await ctx.prisma.thanhVien.delete({ where: { maThanhVien: `${id}-A` } });
+  assert.equal((await api(`/api/trees/${id}`, { method: 'DELETE' })).status, 200);
 });

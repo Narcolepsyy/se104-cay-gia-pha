@@ -22,6 +22,9 @@ const catalogs: MemberCatalogs = {
   ],
   queQuanIds: new Set(['QQ01', 'QQ02']),
   ngheNghiepIds: new Set(['NN01', 'NN02', 'NN13']),
+  tuoiLamChaMeToiThieu: 16,
+  tuoiKetHonToiThieu: 16,
+  ngayMat: new Map(),
 };
 
 const baseMembers: MemberRecord[] = [
@@ -358,8 +361,8 @@ test('rejects invalid birth dates, birth order, marriage date, and catalogs', ()
         input: {
           hoTen: 'Con Sai Giới Tính Cha Mẹ',
           gioiTinh: 'Nam',
-          ngayGioSinh: '1980-01-01T08:00',
-          ngayPhatSinh: '1980-01-01',
+          ngayGioSinh: '2000-01-01T08:00',
+          ngayPhatSinh: '2000-01-01',
           maQueQuan: 'QQ01',
           maNgheNghiep: 'NN13',
           maThanhVienCu: 'TV003',
@@ -565,4 +568,80 @@ test('graph handles 300 nodes and ignores missing links', () => {
   assert.equal(graph.links.length, 299);
   assert.equal(graph.stats.total, 300);
   assert.ok(performance.now() - start < 2000);
+});
+
+const child = {
+  hoTen: 'Con Thử',
+  gioiTinh: 'Nam' as const,
+  maQueQuan: 'QQ01',
+  maNgheNghiep: 'NN01',
+  maLoaiQuanHe: 'LQH01',
+};
+const createChild = (anchor: string, day: string, overrides: Partial<MemberCatalogs> = {}) =>
+  resolveAndValidateMemberCreation({
+    treeId: 'CGP01',
+    input: { ...child, maThanhVienCu: anchor, ngayGioSinh: `${day}T08:00`, ngayPhatSinh: day },
+    membersInTree: baseMembers,
+    catalogs: { ...catalogs, ...overrides },
+    now: NOW,
+  });
+
+test('QĐ1: cha mẹ phải đủ tuổi tối thiểu theo tham số vào ngày sinh của con', () => {
+  // TV003 sinh 20/05/1975
+  assertAppError(() => createChild('TV003', '1991-05-19'), 400, 'INVALID_BIRTH_ORDER');
+  assertAppError(
+    () => createChild('TV003', '2000-05-20', { tuoiLamChaMeToiThieu: 26 }),
+    400,
+    'INVALID_BIRTH_ORDER'
+  );
+  assert.equal(createChild('TV003', '1991-05-20').doi, 3);
+});
+
+test('QĐ1: con không sinh sau ngày mẹ mất, hoặc quá 10 tháng sau ngày cha mất', () => {
+  const motherDead = { ngayMat: new Map([['TV002', '1980-03-01T10:00']]) };
+  assertAppError(() => createChild('TV001', '1980-03-02', motherDead), 400, 'INVALID_BIRTH_ORDER');
+  assert.equal(createChild('TV001', '1980-03-01', motherDead).maMe, 'TV002');
+
+  const fatherDead = { ngayMat: new Map([['TV001', '1980-04-30T10:00']]) };
+  assert.equal(createChild('TV001', '1981-02-28', fatherDead).maCha, 'TV001');
+  assertAppError(() => createChild('TV001', '1981-03-01', fatherDead), 400, 'INVALID_BIRTH_ORDER');
+});
+
+test('QĐ1: kết hôn khi đủ tuổi tối thiểu và khi cả hai còn sống', () => {
+  const marry = (birth: string, day: string, overrides: Partial<MemberCatalogs> = {}) =>
+    resolveAndValidateMemberCreation({
+      treeId: 'CGP01',
+      input: {
+        ...child,
+        maLoaiQuanHe: 'LQH02',
+        maThanhVienCu: 'TV003',
+        ngayGioSinh: `${birth}T08:00`,
+        ngayPhatSinh: day,
+      },
+      membersInTree: baseMembers,
+      catalogs: { ...catalogs, ...overrides },
+      now: NOW,
+    });
+  assertAppError(() => marry('1990-01-01', '2005-12-31'), 400, 'INVALID_MARRIAGE_DATE');
+  assert.equal(marry('1990-01-01', '2006-01-01').doi, 2);
+  assertAppError(
+    () => marry('1970-01-01', '2010-01-01', { ngayMat: new Map([['TV003', '2009-01-01T00:00']]) }),
+    400,
+    'INVALID_MARRIAGE_DATE'
+  );
+});
+
+test('Đổi quy định tuổi không chặn việc sửa thông tin khác của hồ sơ đã có', () => {
+  const stricter = { ...catalogs, tuoiLamChaMeToiThieu: 40, tuoiKetHonToiThieu: 40 };
+  for (const id of ['TV001', 'TV003', 'TV004']) {
+    const existing = baseMembers.find((m) => m.maThanhVien === id)!;
+    const saved = resolveAndValidateMemberUpdate({
+      existing,
+      input: { diaChi: 'Huế' },
+      membersInTree: baseMembers,
+      catalogs: stricter,
+      now: NOW,
+    });
+    assert.equal(saved.diaChi, 'Huế');
+  }
 });

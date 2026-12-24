@@ -1,8 +1,9 @@
 import { prisma } from '../db/prisma.js';
 import type { AuthContext } from '../middleware/auth.middleware.js';
 import { disbursementToJson, receiptToJson } from '../utils/money.js';
-import { describeTreeAccess, listManagedTreeIds } from './access.service.js';
+import { describeTreeAccess, listFunctions, listManagedTreeIds } from './access.service.js';
 import { BACKUP_SCHEMA_VERSION } from './backup.service.js';
+import { listParams } from './params.service.js';
 
 export async function getDatabaseSnapshot() {
   const [
@@ -59,7 +60,7 @@ export async function getDatabaseSnapshot() {
       },
     }),
     prisma.nhomNguoiDung.findMany({ orderBy: { maNhomQuyen: 'asc' } }),
-    prisma.chucNang.findMany({ orderBy: [{ nhomMenu: 'asc' }, { maChucNang: 'asc' }] }),
+    listFunctions(),
     prisma.phanQuyen.findMany(),
     prisma.thamSo.findMany({ orderBy: { tenThamSo: 'asc' } }),
     prisma.quyTacXungHo.findMany({ orderBy: { maQuyTac: 'asc' } }),
@@ -111,7 +112,11 @@ export async function getDatabaseSnapshot() {
 
 /** Ảnh chụp dữ liệu đã lọc theo quyền: phần tài khoản không được xem thì trả danh sách rỗng, không trả rồi ẩn ở giao diện. */
 export async function getSnapshotFor(auth: AuthContext) {
-  const [snapshot, managed] = await Promise.all([getDatabaseSnapshot(), listManagedTreeIds(auth)]);
+  const [snapshot, managed, thamSo] = await Promise.all([
+    getDatabaseSnapshot(),
+    listManagedTreeIds(auth),
+    listParams(),
+  ]);
   const can = (...codes: string[]) => codes.some((code) => auth.permissions.includes(code));
   const fund = can('quy-dong-ho');
   const accounts = can('tai-khoan');
@@ -121,6 +126,7 @@ export async function getSnapshotFor(auth: AuthContext) {
 
   return {
     ...snapshot,
+    thamSo,
     cayGiaPha: snapshot.cayGiaPha.map((tree) => ({
       ...tree,
       ...describeTreeAccess(auth, managed, tree),

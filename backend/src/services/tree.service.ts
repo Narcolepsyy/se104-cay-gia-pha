@@ -2,12 +2,11 @@ import { prisma } from '../db/prisma.js';
 import type { AuthContext } from '../middleware/auth.middleware.js';
 import type { TreeBody } from '../schemas/tree.schema.js';
 import { getVietnamTodayIso } from '../utils/codeGen.js';
-import { AppError } from '../utils/errors.js';
+import { AppError, fieldError } from '../utils/errors.js';
+import { writeLock } from '../utils/lock.js';
 import { disbursementToJson, receiptToJson, toMoney } from '../utils/money.js';
 import { describeTreeAccess, listManagedTreeIds } from './access.service.js';
-
-export const MAX_TREES_PARAM = 'SoCayGiaPhaToiDa';
-export const DEFAULT_MAX_TREES = 20;
+import { getParam } from './params.service.js';
 
 export async function listTrees(auth: AuthContext) {
   const [trees, maxDoi, managed] = await Promise.all([
@@ -32,20 +31,19 @@ const foldName = (value: string) =>
 
 function assertUniqueName(rows: { tenCayGiaPha: string }[], name: string) {
   if (rows.some((row) => foldName(row.tenCayGiaPha) === foldName(name))) {
-    throw new AppError(`Tên cây gia phả "${name}" đã tồn tại.`, 409, { code: 'TREE_NAME_EXISTS' });
+    throw fieldError('tenCayGiaPha', `Tên cây gia phả "${name}" đã tồn tại.`, 'TREE_NAME_EXISTS', 409);
   }
 }
 
-export async function createTree(body: TreeBody, nguoiTao: string) {
-  return prisma.$transaction(async (tx) => {
-    const [rows, limitRow] = await Promise.all([
+export function createTree(body: TreeBody, nguoiTao: string) {
+  return writeLock(() => prisma.$transaction(async (tx) => {
+    const [rows, limit] = await Promise.all([
       tx.cayGiaPha.findMany({ select: { maCayGiaPha: true, tenCayGiaPha: true, nguoiTao: true } }),
-      tx.thamSo.findUnique({ where: { tenThamSo: MAX_TREES_PARAM } }),
+      getParam(tx, 'SoCayGiaPhaToiDa'),
     ]);
     assertUniqueName(rows, body.tenCayGiaPha);
-    const limit = limitRow?.giaTri ?? DEFAULT_MAX_TREES;
     if (rows.filter((row) => row.nguoiTao === nguoiTao).length >= limit) {
-      throw new AppError(`Mỗi tài khoản chỉ được tạo tối đa ${limit} cây gia phả (QĐ10).`, 409, {
+      throw new AppError(`Mỗi tài khoản chỉ được tạo tối đa ${limit} cây gia phả.`, 409, {
         code: 'TREE_LIMIT_REACHED',
         limit,
       });
@@ -59,7 +57,7 @@ export async function createTree(body: TreeBody, nguoiTao: string) {
         ngayTao: getVietnamTodayIso(),
       },
     });
-  });
+  }));
 }
 
 export async function updateTree(maCayGiaPha: string, body: TreeBody) {
@@ -73,25 +71,39 @@ export async function updateTree(maCayGiaPha: string, body: TreeBody) {
   });
 }
 
-export function deleteTreeCascade(maCayGiaPha: string) {
-  return prisma.$transaction([
-    prisma.suKien.deleteMany({ where: { maCayGiaPha } }),
-    prisma.phieuChiQuy.deleteMany({ where: { maCayGiaPha } }),
-    prisma.phieuThuQuy.deleteMany({ where: { maCayGiaPha } }),
-    prisma.baoCaoThanhTich.deleteMany({ where: { maCayGiaPha } }),
-    prisma.baoCaoTangGiam.deleteMany({ where: { maCayGiaPha } }),
-    prisma.thanhVien.deleteMany({ where: { maCayGiaPha } }), // kéo theo thành tích, kết thúc
-    prisma.cayGiaPha.delete({ where: { maCayGiaPha } }),
+/** Cây còn dữ liệu nghiệp vụ thì không xóa được; người dùng phải xóa từng phần trước. */
+export function deleteTree(maCayGiaPha: string) {
+  return writeLock(async () => {
+    if ((await prisma.cayGiaPha.count()) <= 1) {
+      throw new AppError('Không thể xóa cây gia phả duy nhất của hệ thống.', 409);
+    }
+    const { soThanhVien, soSuKien, soPhieu } = await countTreeRecords(maCayGiaPha);
+    if (soThanhVien + soSuKien + soPhieu > 0) {
+      throw new AppError(
+        `Không thể xóa cây còn dữ liệu: ${soThanhVien} thành viên, ${soSuKien} sự kiện, ${soPhieu} phiếu thu chi.`,
+        409,
+        { code: 'TREE_NOT_EMPTY', soThanhVien, soSuKien, soPhieu }
+      );
+    }
+    await prisma.cayGiaPha.delete({ where: { maCayGiaPha } });
+  });
+}
+
+async function countTreeRecords(maCayGiaPha: string) {
+  const where = { maCayGiaPha };
+  const [soThanhVien, soSuKien, soPhieuThu, soPhieuChi] = await Promise.all([
+    prisma.thanhVien.count({ where }),
+    prisma.suKien.count({ where }),
+    prisma.phieuThuQuy.count({ where }),
+    prisma.phieuChiQuy.count({ where }),
   ]);
+  return { soThanhVien, soSuKien, soPhieuThu, soPhieuChi, soPhieu: soPhieuThu + soPhieuChi };
 }
 
 /** Số liệu quỹ chỉ trả cho người được xem quỹ của cây này. */
 export async function treeSummary(maCayGiaPha: string, includeFund: boolean) {
-  const [thanhVien, suKien, phieuThu, phieuChi, thanhTich, thu, chi] = await Promise.all([
-    prisma.thanhVien.count({ where: { maCayGiaPha } }),
-    prisma.suKien.count({ where: { maCayGiaPha } }),
-    prisma.phieuThuQuy.count({ where: { maCayGiaPha } }),
-    prisma.phieuChiQuy.count({ where: { maCayGiaPha } }),
+  const [counts, thanhTich, thu, chi] = await Promise.all([
+    countTreeRecords(maCayGiaPha),
     prisma.ghiNhanThanhTich.count({ where: { thanhVien: { maCayGiaPha } } }),
     prisma.phieuThuQuy.aggregate({ where: { maCayGiaPha }, _sum: { soTienThu: true } }),
     prisma.phieuChiQuy.aggregate({ where: { maCayGiaPha }, _sum: { soTienChi: true } }),
@@ -100,13 +112,13 @@ export async function treeSummary(maCayGiaPha: string, includeFund: boolean) {
   const tongChi = toMoney(chi._sum.soTienChi);
   return {
     maCayGiaPha,
-    soThanhVien: thanhVien,
-    soSuKien: suKien,
+    soThanhVien: counts.soThanhVien,
+    soSuKien: counts.soSuKien,
     soThanhTich: thanhTich,
     ...(includeFund
       ? {
-          soPhieuThu: phieuThu,
-          soPhieuChi: phieuChi,
+          soPhieuThu: counts.soPhieuThu,
+          soPhieuChi: counts.soPhieuChi,
           tongThu,
           tongChi,
           tonQuy: tongThu - tongChi,

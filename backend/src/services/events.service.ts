@@ -1,6 +1,7 @@
 import { prisma } from '../db/prisma.js';
 import { getVietnamTodayIso, nextCode } from '../utils/codeGen.js';
-import { AppError } from '../utils/errors.js';
+import { AppError, fieldError } from '../utils/errors.js';
+import { writeLock } from '../utils/lock.js';
 import {
   daysUntilSolarDate,
   getNextAnniversaryInfo,
@@ -9,8 +10,7 @@ import {
   solarIsoToLunar,
   solarToLunar,
 } from '../utils/lunar.js';
-
-const DEFAULT_REMINDER_DAYS = 7;
+import { getParam } from './params.service.js';
 
 async function ensureTreeExists(treeId: string) {
   const tree = await prisma.cayGiaPha.findUnique({ where: { maCayGiaPha: treeId } });
@@ -20,12 +20,7 @@ async function ensureTreeExists(treeId: string) {
   return tree;
 }
 
-async function getReminderWindowDays(): Promise<number> {
-  const param = await prisma.thamSo.findUnique({
-    where: { tenThamSo: 'SoNgayNhacGioTruoc' },
-  });
-  return param?.giaTri ?? DEFAULT_REMINDER_DAYS;
-}
+const getReminderWindowDays = () => getParam(prisma, 'SoNgayNhacGioTruoc');
 
 const eventInclude = {
   nhanVatChinh: {
@@ -247,7 +242,11 @@ export async function getUpcomingEvents(
   };
 }
 
-export async function scanLongevityEvents(treeId: string, yearInput?: number) {
+export function scanLongevityEvents(treeId: string, yearInput?: number) {
+  return writeLock(() => createMissingLongevityEvents(treeId, yearInput));
+}
+
+async function createMissingLongevityEvents(treeId: string, yearInput?: number) {
   await ensureTreeExists(treeId);
   const year = yearInput ?? parseIsoToLocalDate(getVietnamTodayIso()).getFullYear();
   const refDate = parseIsoToLocalDate(getVietnamTodayIso());
@@ -352,14 +351,14 @@ type EventMember = { maThanhVien: string; hoTen: string; ngayGioSinh: string; tr
 async function assertHost(treeId: string, hostId: string) {
   const host = await prisma.thanhVien.findUnique({ where: { maThanhVien: hostId } });
   if (!host || host.maCayGiaPha !== treeId) {
-    throw new AppError('Người chủ trì phải thuộc cùng cây gia phả.', 400);
+    throw fieldError('maNguoiChuTri', 'Người chủ trì phải thuộc cùng cây gia phả.');
   }
   if (host.trangThai === 'Còn sống') return;
   const living = await prisma.thanhVien.count({
     where: { maCayGiaPha: treeId, trangThai: 'Còn sống' },
   });
   if (living > 0) {
-    throw new AppError('Người chủ trì phải là thành viên còn sống.', 400, { code: 'INVALID_HOST' });
+    throw fieldError('maNguoiChuTri', 'Người chủ trì phải là thành viên còn sống.', 'INVALID_HOST');
   }
 }
 
@@ -377,35 +376,58 @@ async function resolveEventRules(params: {
 
   if (loaiSuKien === 'Sự kiện vui') {
     if (params.checkDate && ngayDienRa < getVietnamTodayIso()) {
-      throw new AppError('Ngày diễn ra sự kiện vui phải từ hôm nay trở đi.', 400, {
-        code: 'EVENT_DATE_PAST',
-      });
+      throw fieldError(
+        'ngayDienRa',
+        'Ngày diễn ra sự kiện vui phải từ hôm nay trở đi.',
+        'EVENT_DATE_PAST'
+      );
     }
     return null;
   }
 
   if (loaiSuKien === 'Giỗ') {
     if (member.trangThai !== 'Đã mất') {
-      throw new AppError(`Không thể lập lễ giỗ cho ${member.hoTen} vì thành viên còn sống.`, 400, {
-        code: 'MEMBER_ALIVE',
-      });
+      throw fieldError(
+        'maNhanVatChinh',
+        `Không thể lập lễ giỗ cho ${member.hoTen} vì thành viên còn sống.`,
+        'MEMBER_ALIVE'
+      );
+    }
+    const existing = await prisma.suKien.findFirst({
+      where: {
+        loaiSuKien: 'Giỗ',
+        maNhanVatChinh: member.maThanhVien,
+        ...(params.eventId ? { maSuKien: { not: params.eventId } } : {}),
+      },
+    });
+    if (existing) {
+      throw fieldError(
+        'maNhanVatChinh',
+        `${member.hoTen} đã có lễ giỗ "${existing.tenSuKien}"; mỗi người chỉ có một lễ giỗ.`,
+        'EVENT_EXISTS',
+        409
+      );
     }
     return null;
   }
 
   if (member.trangThai !== 'Còn sống') {
-    throw new AppError(`Không thể lập lễ mừng thọ cho ${member.hoTen} vì thành viên đã mất.`, 400, {
-      code: 'MEMBER_DECEASED',
-    });
+    throw fieldError(
+      'maNhanVatChinh',
+      `Không thể lập lễ mừng thọ cho ${member.hoTen} vì thành viên đã mất.`,
+      'MEMBER_DECEASED'
+    );
   }
   const year = ngayDienRa.slice(0, 4);
   const age = Number(year) - Number(member.ngayGioSinh.slice(0, 4));
   const milestone = await prisma.mocTuoiMungTho.findUnique({ where: { tuoiMungTho: age } });
   if (!milestone || (maMocTuoi && maMocTuoi !== milestone.maMocTuoi)) {
-    throw new AppError(
+    throw fieldError(
+      'ngayDienRa',
       `${member.hoTen} tròn ${age} tuổi trong năm ${year}, không khớp mốc tuổi mừng thọ.`,
+      'MILESTONE_MISMATCH',
       400,
-      { code: 'MILESTONE_MISMATCH', age }
+      { age }
     );
   }
   const duplicate = await prisma.suKien.findFirst({
@@ -419,29 +441,35 @@ async function resolveEventRules(params: {
     },
   });
   if (duplicate) {
-    throw new AppError(`Đã có lễ mừng thọ ${age} tuổi cho ${member.hoTen} trong năm ${year}.`, 409, {
-      code: 'EVENT_EXISTS',
-    });
+    throw fieldError(
+      'maNhanVatChinh',
+      `Đã có lễ mừng thọ ${age} tuổi cho ${member.hoTen} trong năm ${year}.`,
+      'EVENT_EXISTS',
+      409
+    );
   }
   return milestone.maMocTuoi;
 }
 
-export async function createEvent(
-  treeId: string,
-  input: {
-    tenSuKien: string;
-    loaiSuKien: 'Giỗ' | 'Mừng thọ' | 'Sự kiện vui';
-    maNhanVatChinh: string;
-    maNguoiChuTri: string;
-    maKetThuc?: string | null;
-    maMocTuoi?: string | null;
-    ngayDienRa: string;
-    ngayAmLich?: number | null;
-    thangAmLich?: number | null;
-    diaDiem: string;
-    ghiChu: string;
-  }
-) {
+type EventInput = {
+  tenSuKien: string;
+  loaiSuKien: 'Giỗ' | 'Mừng thọ' | 'Sự kiện vui';
+  maNhanVatChinh: string;
+  maNguoiChuTri: string;
+  maKetThuc?: string | null;
+  maMocTuoi?: string | null;
+  ngayDienRa: string;
+  ngayAmLich?: number | null;
+  thangAmLich?: number | null;
+  diaDiem: string;
+  ghiChu: string;
+};
+
+export function createEvent(treeId: string, input: EventInput) {
+  return writeLock(() => insertEvent(treeId, input));
+}
+
+async function insertEvent(treeId: string, input: EventInput) {
   await ensureTreeExists(treeId);
 
   const [mainMember, hostMember] = await Promise.all([
@@ -510,27 +538,16 @@ export async function createEvent(
   return enrichEvent(created, refDate.getFullYear(), refDate, reminderDays);
 }
 
-export async function updateEvent(
-  treeId: string,
-  eventId: string,
-  input: {
-    tenSuKien?: string;
-    loaiSuKien?: 'Giỗ' | 'Mừng thọ' | 'Sự kiện vui';
-    maNhanVatChinh?: string;
-    maNguoiChuTri?: string;
-    maMocTuoi?: string | null;
-    ngayDienRa?: string;
-    ngayAmLich?: number | null;
-    thangAmLich?: number | null;
-    diaDiem?: string;
-    ghiChu?: string;
-  }
-) {
+export function updateEvent(treeId: string, eventId: string, input: Partial<EventInput>) {
+  return writeLock(() => applyEventUpdate(treeId, eventId, input));
+}
+
+async function applyEventUpdate(treeId: string, eventId: string, input: Partial<EventInput>) {
   await ensureTreeExists(treeId);
 
   const existing = await prisma.suKien.findUnique({ where: { maSuKien: eventId } });
   if (!existing || existing.maCayGiaPha !== treeId) {
-    throw new AppError(`Không tìm thấy sự kiện "${eventId}" trong cây gia phả "${treeId}".`, 404);
+    throw new AppError(`Không tìm thấy sự kiện "${eventId}" trong cây gia phả.`, 404);
   }
 
   const loaiSuKien = (input.loaiSuKien ?? existing.loaiSuKien) as EventType;
@@ -615,12 +632,12 @@ export async function deleteEvent(treeId: string, eventId: string) {
 
   const existing = await prisma.suKien.findUnique({ where: { maSuKien: eventId } });
   if (!existing || existing.maCayGiaPha !== treeId) {
-    throw new AppError(`Không tìm thấy sự kiện "${eventId}" trong cây gia phả "${treeId}".`, 404);
+    throw new AppError(`Không tìm thấy sự kiện "${eventId}" trong cây gia phả.`, 404);
   }
 
   if (existing.maKetThuc !== null) {
     throw new AppError(
-      'Sự kiện Giỗ gắn liền với hồ sơ kết thúc không thể xóa trực tiếp; bạn chỉ có thể cập nhật người chủ trì.',
+      'Lễ giỗ gắn với hồ sơ kết thúc nên không xóa riêng được. Muốn bỏ lễ giỗ, hãy xóa hồ sơ kết thúc của người đó.',
       409
     );
   }

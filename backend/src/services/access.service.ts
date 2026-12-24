@@ -12,6 +12,28 @@ export const INPUT_FUNCTIONS = new Set([
   'tai-khoan',
 ]);
 
+/** Thứ tự menu theo quy trình nghiệp vụ, trùng với phím tắt Alt+1 đến Alt+0. */
+const FUNCTION_ORDER = [
+  'dashboard',
+  'da-pha-he',
+  'tiep-nhan',
+  'thanh-tich',
+  'ket-thuc',
+  'su-kien',
+  'quy-dong-ho',
+  'tra-cuu',
+  'xung-ho',
+  'bao-cao',
+  'quy-dinh',
+  'tai-khoan',
+];
+
+export async function listFunctions() {
+  const rows = await prisma.chucNang.findMany();
+  const position = (code: string) => (FUNCTION_ORDER.indexOf(code) + 1 || FUNCTION_ORDER.length + 1);
+  return rows.sort((a, b) => position(a.maChucNang) - position(b.maChucNang));
+}
+
 /**
  * QĐ11: Khách chỉ được xem. Thành viên được ghi ở chức năng nhập liệu đã cấp riêng; ở các màn hình
  * vừa xem vừa nhập (sự kiện, đa phả hệ, quỹ) thì quyền được cấp chỉ là quyền xem.

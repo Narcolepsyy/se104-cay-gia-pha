@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { AppError } from '../utils/errors.js';
-import { withLock } from '../utils/lock.js';
+import { writeLock } from '../utils/lock.js';
 
 export const BACKUP_SCHEMA_VERSION = 'giaphaviet-v1';
 export type BackupKind = 'auto' | 'manual' | 'pre-restore';
@@ -66,7 +66,7 @@ function invalidBackup(message: string): AppError {
 function parseSnapshot(payload: unknown): Snapshot {
   const file = payload as { schemaVersion?: unknown; database?: unknown } | null;
   if (!file || typeof file !== 'object' || file.schemaVersion !== BACKUP_SCHEMA_VERSION) {
-    throw invalidBackup(`thiếu hoặc sai phiên bản "${BACKUP_SCHEMA_VERSION}".`);
+    throw invalidBackup('đây không phải file sao lưu của phần mềm này.');
   }
   const database = file.database as Record<string, unknown> | undefined;
   if (!database || typeof database !== 'object') throw invalidBackup('không có dữ liệu.');
@@ -74,15 +74,17 @@ function parseSnapshot(payload: unknown): Snapshot {
   const snapshot: Snapshot = {};
   for (const table of TABLES) {
     const rows = database[table];
-    if (!Array.isArray(rows)) throw invalidBackup(`thiếu bảng "${table}".`);
+    if (!Array.isArray(rows)) throw invalidBackup(`thiếu phần dữ liệu "${table}".`);
     const fields = modelByKey.get(table)!.fields.filter((field) => field.kind === 'scalar');
     snapshot[table] = rows.map((row, index) => {
       if (!row || typeof row !== 'object') {
-        throw invalidBackup(`bảng "${table}", dòng ${index + 1} không đúng cấu trúc.`);
+        throw invalidBackup(`phần "${table}", dòng ${index + 1} không đúng cấu trúc.`);
       }
       const clean: Row = {};
       for (const field of fields) {
-        const value = (row as Row)[field.name] ?? null;
+        // Bản sao lưu cũ chưa có các cột thêm sau này: dùng giá trị mặc định của lược đồ
+        const fallback = field.isRequired && field.hasDefaultValue ? field.default : null;
+        const value = (row as Row)[field.name] ?? fallback;
         const valid =
           value === null
             ? !field.isRequired
@@ -90,7 +92,7 @@ function parseSnapshot(payload: unknown): Snapshot {
               ? typeof value === 'string'
               : Number.isSafeInteger(value);
         if (!valid) {
-          throw invalidBackup(`bảng "${table}", dòng ${index + 1}, cột "${field.name}".`);
+          throw invalidBackup(`phần "${table}", dòng ${index + 1}, mục "${field.name}".`);
         }
         clean[field.name] = value;
       }
@@ -203,7 +205,7 @@ export async function getBackupForDownload(fileName: string) {
 export async function restoreBackup(payload: unknown) {
   const snapshot = parseSnapshot(payload);
 
-  return withLock('fund', async () => {
+  return writeLock(async () => {
     const current = await prisma.taiKhoan.findMany({
       select: { tenDangNhap: true, matKhauHash: true },
     });
@@ -242,7 +244,7 @@ export async function restoreBackup(payload: unknown) {
           }
           const broken = await tx.$queryRawUnsafe<{ table: string }[]>('PRAGMA foreign_key_check');
           if (broken.length > 0) {
-            throw invalidBackup(`bảng ${broken[0].table} tham chiếu tới dữ liệu không tồn tại.`);
+            throw invalidBackup(`phần ${broken[0].table} tham chiếu tới dữ liệu không tồn tại.`);
           }
         },
         { timeout: 60_000, maxWait: 10_000 }
@@ -251,7 +253,7 @@ export async function restoreBackup(payload: unknown) {
       if (err instanceof AppError) throw err;
       if (err instanceof Prisma.PrismaClientKnownRequestError || err instanceof Prisma.PrismaClientUnknownRequestError) {
         console.error('[Restore]', err);
-        throw invalidBackup('dữ liệu vi phạm ràng buộc của CSDL. Dữ liệu hiện tại được giữ nguyên.');
+        throw invalidBackup('dữ liệu trong file mâu thuẫn nhau. Dữ liệu hiện tại được giữ nguyên.');
       }
       throw err;
     }

@@ -1,4 +1,5 @@
-import { AppError } from '../utils/errors.js';
+import { addMonths, ageOn, formatDateVn } from '../utils/dates.js';
+import { AppError, fieldError } from '../utils/errors.js';
 import { isChildRelation, isSpouseRelation } from '../utils/relations.js';
 
 export { isChildRelation, isSpouseRelation };
@@ -33,6 +34,10 @@ export interface MemberCatalogs {
   loaiQuanHe: LoaiQuanHeRecord[];
   queQuanIds: Set<string>;
   ngheNghiepIds: Set<string>;
+  tuoiLamChaMeToiThieu: number;
+  tuoiKetHonToiThieu: number;
+  /** Ngày giờ mất của các thành viên đã có hồ sơ kết thúc. */
+  ngayMat: Map<string, string>;
 }
 
 export interface CreateMemberPayload {
@@ -220,7 +225,7 @@ function assertValidDates(
   rawBirth: string,
   rawEventDate: string,
   now: Date
-): { ngayGioSinh: string; ngayPhatSinh: string; dobTs: number; dobDay: string } {
+): { ngayGioSinh: string; ngayPhatSinh: string; dobDay: string } {
   const fieldErrors: Record<string, string[]> = {};
   const ngayGioSinh = normalizeBirthDateTime(rawBirth);
   const ngayPhatSinh = normalizeDateOnly(rawEventDate);
@@ -229,7 +234,7 @@ function assertValidDates(
 
   if (!ngayGioSinh) {
     fieldErrors.ngayGioSinh = [
-      'Ngày giờ sinh không hợp lệ (định dạng YYYY-MM-DDTHH:mm và phải là ngày tồn tại trên lịch).',
+      'Ngày giờ sinh không hợp lệ. Nhập theo dạng ngày/tháng/năm giờ:phút, là ngày có thật trên lịch.',
     ];
   } else if (ngayGioSinh > nowMinuteIso) {
     fieldErrors.ngayGioSinh = ['Ngày giờ sinh không được lớn hơn thời điểm hiện tại.'];
@@ -237,7 +242,7 @@ function assertValidDates(
 
   if (!ngayPhatSinh) {
     fieldErrors.ngayPhatSinh = [
-      'Ngày phát sinh quan hệ không hợp lệ (định dạng YYYY-MM-DD và phải là ngày tồn tại trên lịch).',
+      'Ngày phát sinh không hợp lệ. Nhập theo dạng ngày/tháng/năm, là ngày có thật trên lịch.',
     ];
   } else if (ngayPhatSinh > todayIso) {
     fieldErrors.ngayPhatSinh = ['Ngày phát sinh quan hệ không được lớn hơn ngày hiện tại.'];
@@ -248,8 +253,7 @@ function assertValidDates(
     throw new AppError(details[0], 400, { code: 'INVALID_DATE', fieldErrors, details });
   }
 
-  const dobTs = parseComparableTimestamp(ngayGioSinh)!;
-  return { ngayGioSinh, ngayPhatSinh, dobTs, dobDay: ngayGioSinh.slice(0, 10) };
+  return { ngayGioSinh, ngayPhatSinh, dobDay: ngayGioSinh.slice(0, 10) };
 }
 
 function assertNoAncestorCycle(
@@ -279,20 +283,82 @@ function assertNoAncestorCycle(
   }
 }
 
+export const POSTHUMOUS_BIRTH_MONTHS = 10;
+
+/** QĐ1 "theo quy luật tự nhiên": trả về lý do người này không thể là cha/mẹ của đứa trẻ, hoặc null. */
+function parentBirthConflict(
+  parent: Pick<MemberRecord, 'maThanhVien' | 'hoTen' | 'gioiTinh' | 'ngayGioSinh'>,
+  childBirth: string,
+  catalogs: MemberCatalogs
+): string | null {
+  const birthDay = childBirth.slice(0, 10);
+  const parentBirth = formatDateVn(parent.ngayGioSinh.slice(0, 10));
+  if (childBirth <= parent.ngayGioSinh) {
+    return `Ngày sinh của con phải sau ngày sinh của ${parent.hoTen} (${parentBirth}).`;
+  }
+  const age = ageOn(parent.ngayGioSinh, birthDay);
+  if (age < catalogs.tuoiLamChaMeToiThieu) {
+    return `${parent.hoTen} (sinh ${parentBirth}) mới ${age} tuổi vào ngày sinh của con; quy định tối thiểu ${catalogs.tuoiLamChaMeToiThieu} tuổi.`;
+  }
+  const deathDay = catalogs.ngayMat.get(parent.maThanhVien)?.slice(0, 10);
+  if (!deathDay) return null;
+  if (parent.gioiTinh === 'Nữ' && birthDay > deathDay) {
+    return `Con không thể sinh sau ngày mẹ ${parent.hoTen} mất (${formatDateVn(deathDay)}).`;
+  }
+  if (parent.gioiTinh === 'Nam' && birthDay > addMonths(deathDay, POSTHUMOUS_BIRTH_MONTHS)) {
+    return `Con không thể sinh quá ${POSTHUMOUS_BIRTH_MONTHS} tháng sau ngày cha ${parent.hoTen} mất (${formatDateVn(deathDay)}).`;
+  }
+  return null;
+}
+
+/** Lý do hai người không thể kết hôn vào ngày này, hoặc null. */
+function marriageConflict(
+  people: Pick<MemberRecord, 'maThanhVien' | 'hoTen' | 'ngayGioSinh'>[],
+  marriageDay: string,
+  catalogs: MemberCatalogs
+): string | null {
+  for (const person of people) {
+    const birthDay = person.ngayGioSinh.slice(0, 10);
+    if (marriageDay < birthDay) {
+      return `Ngày kết hôn không được trước ngày sinh của ${person.hoTen} (${formatDateVn(birthDay)}).`;
+    }
+    const age = ageOn(birthDay, marriageDay);
+    if (age < catalogs.tuoiKetHonToiThieu) {
+      return `${person.hoTen} mới ${age} tuổi vào ngày kết hôn; quy định tối thiểu ${catalogs.tuoiKetHonToiThieu} tuổi.`;
+    }
+    const deathDay = catalogs.ngayMat.get(person.maThanhVien)?.slice(0, 10);
+    if (deathDay && marriageDay > deathDay) {
+      return `Ngày kết hôn không được sau ngày ${person.hoTen} mất (${formatDateVn(deathDay)}).`;
+    }
+  }
+  return null;
+}
+
 function resolveChildParents(params: {
   oldMember: MemberRecord;
   membersInTree: MemberRecord[];
-  relations: LoaiQuanHeRecord[];
-  dobTs: number;
+  catalogs: MemberCatalogs;
+  ngayGioSinh: string;
   selfId?: string;
   maChaMeConLai?: string | null;
   maCha?: string | null;
   maMe?: string | null;
   /** Cha/mẹ còn lại đã lưu từ trước: vẫn giữ được khi chỉ sửa thông tin khác. */
   recordedOtherParentId?: string | null;
+  /** Hồ sơ đang lưu: cha/mẹ và ngày sinh không đổi thì không xét lại theo quy định mới. */
+  existing?: MemberRecord;
 }): { maCha: string | null; maMe: string | null } {
-  const { oldMember, membersInTree, relations, dobTs, selfId } = params;
+  const { oldMember, membersInTree, catalogs, ngayGioSinh, selfId, existing } = params;
+  const relations = catalogs.loaiQuanHe;
   const byId = new Map(membersInTree.map((m) => [m.maThanhVien, m]));
+
+  const assertCanBeParent = (parent: MemberRecord) => {
+    const unchanged =
+      existing?.ngayGioSinh === ngayGioSinh &&
+      (existing.maCha === parent.maThanhVien || existing.maMe === parent.maThanhVien);
+    const conflict = unchanged ? null : parentBirthConflict(parent, ngayGioSinh, catalogs);
+    if (conflict) throw fieldError('ngayGioSinh', conflict, 'INVALID_BIRTH_ORDER');
+  };
 
   const assertParentInTree = (parentId: string, fieldName: string, expectedSex?: GioiTinh): MemberRecord => {
     if (selfId && parentId === selfId) {
@@ -320,36 +386,11 @@ function resolveChildParents(params: {
         }
       );
     }
-    const parentDobTs = parseComparableTimestamp(parent.ngayGioSinh);
-    if (parentDobTs !== null && dobTs <= parentDobTs) {
-      throw new AppError(
-        `Ngày sinh không hợp lệ: Ngày sinh của con phải lớn hơn ngày sinh của ${parent.hoTen} (${parent.ngayGioSinh.slice(0, 10)}).`,
-        400,
-        {
-          code: 'INVALID_BIRTH_ORDER',
-          fieldErrors: {
-            ngayGioSinh: [`Ngày sinh của con phải sau ngày sinh của ${parent.hoTen}.`],
-          },
-        }
-      );
-    }
+    assertCanBeParent(parent);
     return parent;
   };
 
-  // Validate anchor parent birth order
-  const oldDobTs = parseComparableTimestamp(oldMember.ngayGioSinh);
-  if (oldDobTs !== null && dobTs <= oldDobTs) {
-    throw new AppError(
-      `Ngày sinh không hợp lệ: Ngày sinh của con phải lớn hơn ngày sinh của ${oldMember.hoTen} (${oldMember.ngayGioSinh.slice(0, 10)}).`,
-      400,
-      {
-        code: 'INVALID_BIRTH_ORDER',
-        fieldErrors: {
-          ngayGioSinh: [`Ngày sinh của con phải sau ngày sinh của ${oldMember.hoTen}.`],
-        },
-      }
-    );
-  }
+  assertCanBeParent(oldMember);
 
   let maCha: string | null = oldMember.gioiTinh === 'Nam' ? oldMember.maThanhVien : null;
   let maMe: string | null = oldMember.gioiTinh === 'Nữ' ? oldMember.maThanhVien : null;
@@ -359,12 +400,12 @@ function resolveChildParents(params: {
     const father = assertParentInTree(params.maCha, 'maCha', 'Nam');
     if (oldMember.gioiTinh === 'Nam' && father.maThanhVien !== oldMember.maThanhVien) {
       throw new AppError(
-        `Mã cha (${father.maThanhVien}) mâu thuẫn với thành viên cũ là Nam (${oldMember.maThanhVien}).`,
+        `${father.hoTen} không thể là cha vì thành viên cũ ${oldMember.hoTen} là Nam.`,
         400,
         {
           code: 'PARENT_ANCHOR_MISMATCH',
           fieldErrors: {
-            maCha: [`Khi thành viên cũ là Nam, maCha phải là ${oldMember.maThanhVien}.`],
+            maCha: [`Thành viên cũ là Nam nên cha phải là ${oldMember.hoTen}.`],
           },
         }
       );
@@ -376,12 +417,12 @@ function resolveChildParents(params: {
     const mother = assertParentInTree(params.maMe, 'maMe', 'Nữ');
     if (oldMember.gioiTinh === 'Nữ' && mother.maThanhVien !== oldMember.maThanhVien) {
       throw new AppError(
-        `Mã mẹ (${mother.maThanhVien}) mâu thuẫn với thành viên cũ là Nữ (${oldMember.maThanhVien}).`,
+        `${mother.hoTen} không thể là mẹ vì thành viên cũ ${oldMember.hoTen} là Nữ.`,
         400,
         {
           code: 'PARENT_ANCHOR_MISMATCH',
           fieldErrors: {
-            maMe: [`Khi thành viên cũ là Nữ, maMe phải là ${oldMember.maThanhVien}.`],
+            maMe: [`Thành viên cũ là Nữ nên mẹ phải là ${oldMember.hoTen}.`],
           },
         }
       );
@@ -408,7 +449,7 @@ function resolveChildParents(params: {
       );
       if (oldMember.gioiTinh === 'Nam') {
         if (params.maMe !== undefined && params.maMe !== null && params.maMe !== otherParent.maThanhVien) {
-          throw new AppError('Giá trị maMe và maChaMeConLai không khớp.', 400, {
+          throw new AppError('Mẹ và cha/mẹ còn lại đã chọn không khớp nhau.', 400, {
             code: 'CONFLICTING_PARENT',
             fieldErrors: { maMe: ['Không khớp với cha/mẹ còn lại đã chọn.'] },
           });
@@ -416,7 +457,7 @@ function resolveChildParents(params: {
         maMe = otherParent.maThanhVien;
       } else {
         if (params.maCha !== undefined && params.maCha !== null && params.maCha !== otherParent.maThanhVien) {
-          throw new AppError('Giá trị maCha và maChaMeConLai không khớp.', 400, {
+          throw new AppError('Cha và cha/mẹ còn lại đã chọn không khớp nhau.', 400, {
             code: 'CONFLICTING_PARENT',
             fieldErrors: { maCha: ['Không khớp với cha/mẹ còn lại đã chọn.'] },
           });
@@ -435,19 +476,7 @@ function resolveChildParents(params: {
       );
       if (eligibleSpouses.length === 1) {
         const inferred = eligibleSpouses[0];
-        const inferredDobTs = parseComparableTimestamp(inferred.ngayGioSinh);
-        if (inferredDobTs !== null && dobTs <= inferredDobTs) {
-          throw new AppError(
-            `Ngày sinh không hợp lệ: Ngày sinh của con phải lớn hơn ngày sinh của ${inferred.hoTen} (${inferred.ngayGioSinh.slice(0, 10)}).`,
-            400,
-            {
-              code: 'INVALID_BIRTH_ORDER',
-              fieldErrors: {
-                ngayGioSinh: [`Ngày sinh của con phải sau ngày sinh của ${inferred.hoTen}.`],
-              },
-            }
-          );
-        }
+        assertCanBeParent(inferred);
         if (needsMother) maMe = inferred.maThanhVien;
         if (needsFather) maCha = inferred.maThanhVien;
       }
@@ -499,7 +528,7 @@ export function resolveAndValidateMemberCreation(params: {
   }
 
   assertCatalogValues(input.maQueQuan, input.maNgheNghiep, catalogs);
-  const { ngayGioSinh, ngayPhatSinh, dobTs, dobDay } = assertValidDates(
+  const { ngayGioSinh, ngayPhatSinh, dobDay } = assertValidDates(
     input.ngayGioSinh,
     input.ngayPhatSinh,
     now
@@ -591,8 +620,8 @@ export function resolveAndValidateMemberCreation(params: {
     const { maCha, maMe } = resolveChildParents({
       oldMember,
       membersInTree,
-      relations: catalogs.loaiQuanHe,
-      dobTs,
+      catalogs,
+      ngayGioSinh,
       maChaMeConLai: input.maChaMeConLai,
       maCha: input.maCha,
       maMe: input.maMe,
@@ -616,21 +645,12 @@ export function resolveAndValidateMemberCreation(params: {
   }
 
   // Spouse / same-generation relation (QĐ1: doi = oldMember.doi, no bloodline parent links)
-  const oldDobDay = oldMember.ngayGioSinh.slice(0, 10);
-  if (ngayPhatSinh < dobDay || ngayPhatSinh < oldDobDay) {
-    throw new AppError(
-      'Ngày kết hôn không được sớm hơn ngày sinh của cả hai vợ chồng.',
-      400,
-      {
-        code: 'INVALID_MARRIAGE_DATE',
-        fieldErrors: {
-          ngayPhatSinh: [
-            `Ngày kết hôn phải từ ngày sinh của ${hoTen} (${dobDay}) và ${oldMember.hoTen} (${oldDobDay}) trở về sau.`,
-          ],
-        },
-      }
-    );
-  }
+  const conflict = marriageConflict(
+    [{ maThanhVien: '', hoTen, ngayGioSinh }, oldMember],
+    ngayPhatSinh,
+    catalogs
+  );
+  if (conflict) throw fieldError('ngayPhatSinh', conflict, 'INVALID_MARRIAGE_DATE');
 
   return {
     maCayGiaPha: treeId,
@@ -674,7 +694,7 @@ export function resolveAndValidateMemberUpdate(params: {
 
   assertCatalogValues(maQueQuan, maNgheNghiep, catalogs);
 
-  const { ngayGioSinh, ngayPhatSinh, dobTs, dobDay } = assertValidDates(
+  const { ngayGioSinh, ngayPhatSinh, dobDay } = assertValidDates(
     input.ngayGioSinh ?? existing.ngayGioSinh,
     input.ngayPhatSinh ?? existing.ngayPhatSinh,
     now
@@ -706,42 +726,35 @@ export function resolveAndValidateMemberUpdate(params: {
     }
   }
 
-  // Ensure updated birth date does not exceed any existing child's birth date
-  const childrenOfExisting = membersInTree.filter(
-    (m) =>
-      m.maThanhVien !== existing.maThanhVien &&
-      (m.maCha === existing.maThanhVien || m.maMe === existing.maThanhVien)
-  );
-  for (const child of childrenOfExisting) {
-    const childDobTs = parseComparableTimestamp(child.ngayGioSinh);
-    if (childDobTs !== null && dobTs >= childDobTs) {
-      throw new AppError(
-        `Ngày sinh không hợp lệ: Ngày sinh của ${hoTen} phải sớm hơn ngày sinh của con là ${child.hoTen} (${child.ngayGioSinh.slice(0, 10)}).`,
-        400,
-        {
-          code: 'INVALID_BIRTH_ORDER',
-          fieldErrors: {
-            ngayGioSinh: [`Phải sớm hơn ngày sinh của con (${child.hoTen}).`],
-          },
-        }
-      );
+  // Đổi ngày sinh thì các con và các cuộc hôn nhân đã ghi nhận vẫn phải hợp lệ
+  if (ngayGioSinh !== existing.ngayGioSinh) {
+    const updatedSelf = { ...existing, hoTen, gioiTinh, ngayGioSinh };
+    const children = membersInTree.filter(
+      (m) => m.maCha === existing.maThanhVien || m.maMe === existing.maThanhVien
+    );
+    for (const child of children) {
+      const conflict = parentBirthConflict(updatedSelf, child.ngayGioSinh, catalogs);
+      if (conflict) {
+        throw fieldError(
+          'ngayGioSinh',
+          `Không khớp với con ${child.hoTen} sinh ${formatDateVn(child.ngayGioSinh.slice(0, 10))}. ${conflict}`,
+          'INVALID_BIRTH_ORDER'
+        );
+      }
     }
-  }
-
-  // Everyone who married this member must have done so after the (updated) birth date
-  const marriedToExisting = findRecordedSpouses(existing, membersInTree, catalogs.loaiQuanHe).filter(
-    (m) => m.maThanhVienCu === existing.maThanhVien
-  );
-  for (const spouse of marriedToExisting) {
-    if (spouse.ngayPhatSinh.slice(0, 10) < dobDay) {
-      throw new AppError(
-        `Ngày sinh không hợp lệ: ${hoTen} đã kết hôn với ${spouse.hoTen} ngày ${spouse.ngayPhatSinh.slice(0, 10)}.`,
-        400,
-        {
-          code: 'INVALID_MARRIAGE_DATE',
-          fieldErrors: { ngayGioSinh: ['Ngày sinh phải trước ngày kết hôn đã ghi nhận.'] },
-        }
-      );
+    const spouses = findRecordedSpouses(existing, membersInTree, catalogs.loaiQuanHe).filter(
+      (m) => m.maThanhVienCu === existing.maThanhVien
+    );
+    for (const spouse of spouses) {
+      const marriageDay = spouse.ngayPhatSinh.slice(0, 10);
+      const conflict = marriageConflict([updatedSelf], marriageDay, catalogs);
+      if (conflict) {
+        throw fieldError(
+          'ngayGioSinh',
+          `Đã kết hôn với ${spouse.hoTen} ngày ${formatDateVn(marriageDay)}. ${conflict}`,
+          'INVALID_MARRIAGE_DATE'
+        );
+      }
     }
   }
 
@@ -844,8 +857,9 @@ export function resolveAndValidateMemberUpdate(params: {
     const { maCha, maMe } = resolveChildParents({
       oldMember,
       membersInTree,
-      relations: catalogs.loaiQuanHe,
-      dobTs,
+      catalogs,
+      ngayGioSinh,
+      existing,
       selfId: existing.maThanhVien,
       maChaMeConLai: input.maChaMeConLai,
       maCha: effectiveMaCha,
@@ -874,21 +888,18 @@ export function resolveAndValidateMemberUpdate(params: {
     };
   }
 
-  const oldDobDay = oldMember.ngayGioSinh.slice(0, 10);
-  if (ngayPhatSinh < dobDay || ngayPhatSinh < oldDobDay) {
-    throw new AppError(
-      'Ngày kết hôn không được sớm hơn ngày sinh của cả hai vợ chồng.',
-      400,
-      {
-        code: 'INVALID_MARRIAGE_DATE',
-        fieldErrors: {
-          ngayPhatSinh: [
-            `Ngày kết hôn phải từ ngày sinh của ${hoTen} (${dobDay}) và ${oldMember.hoTen} (${oldDobDay}) trở về sau.`,
-          ],
-        },
-      }
-    );
-  }
+  const marriageUnchanged =
+    ngayGioSinh === existing.ngayGioSinh &&
+    ngayPhatSinh === existing.ngayPhatSinh &&
+    nextAnchorId === existing.maThanhVienCu;
+  const conflict = marriageUnchanged
+    ? null
+    : marriageConflict(
+        [{ maThanhVien: existing.maThanhVien, hoTen, ngayGioSinh }, oldMember],
+        ngayPhatSinh,
+        catalogs
+      );
+  if (conflict) throw fieldError('ngayPhatSinh', conflict, 'INVALID_MARRIAGE_DATE');
 
   return {
     maCayGiaPha: existing.maCayGiaPha,

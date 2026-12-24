@@ -4,7 +4,7 @@ import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { getVietnamTodayIso } from '../utils/codeGen.js';
 import { AppError } from '../utils/errors.js';
-import { INPUT_FUNCTIONS } from './access.service.js';
+import { INPUT_FUNCTIONS, listFunctions } from './access.service.js';
 
 export interface SafeAccount {
   tenDangNhap: string;
@@ -284,7 +284,7 @@ export async function getAccountByUsername(username: string) {
 function assertMemberLinked(maNhomQuyen: string, maThanhVien: string | null) {
   if (maNhomQuyen === 'NQ_MEMBER' && !maThanhVien) {
     throw new AppError(
-      'Tài khoản nhóm Thành viên phải liên kết với một thành viên trong phả hệ (QĐ11).',
+      'Tài khoản nhóm Thành viên phải liên kết với một thành viên trong phả hệ.',
       400,
       { code: 'MEMBER_LINK_REQUIRED' }
     );
@@ -294,7 +294,7 @@ function assertMemberLinked(maNhomQuyen: string, maThanhVien: string | null) {
 function assertGuestReadOnly(maNhomQuyen: string, permissions: string[]) {
   if (maNhomQuyen === 'NQ_GUEST' && permissions.some((code) => INPUT_FUNCTIONS.has(code))) {
     throw new AppError(
-      'Nhóm Khách chỉ được xem, không thể cấp chức năng nhập liệu hoặc quản trị (QĐ11).',
+      'Nhóm Khách chỉ được xem, không thể cấp chức năng nhập liệu hoặc quản trị.',
       400,
       { code: 'GUEST_READ_ONLY' }
     );
@@ -506,7 +506,7 @@ export async function deleteAccount(username: string, actorUsername: string) {
 export async function listRolesMatrix() {
   const [roles, functions, permissions] = await Promise.all([
     prisma.nhomNguoiDung.findMany({ orderBy: { maNhomQuyen: 'asc' } }),
-    prisma.chucNang.findMany({ orderBy: [{ nhomMenu: 'asc' }, { maChucNang: 'asc' }] }),
+    listFunctions(),
     prisma.phanQuyen.findMany(),
   ]);
 
@@ -597,7 +597,7 @@ export async function getRolePermissions(roleId: string) {
   }
   const [assigned, allFunctions] = await Promise.all([
     prisma.phanQuyen.findMany({ where: { maNhomQuyen: roleId } }),
-    prisma.chucNang.findMany({ orderBy: [{ nhomMenu: 'asc' }, { maChucNang: 'asc' }] }),
+    listFunctions(),
   ]);
 
   return {

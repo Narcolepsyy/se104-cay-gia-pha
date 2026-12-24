@@ -1,29 +1,19 @@
 import assert from 'node:assert/strict';
-import type { AddressInfo } from 'node:net';
 import test, { after, before } from 'node:test';
-import { createApp } from '../src/app.js';
-import { prisma } from '../src/db/prisma.js';
+import { createIsolatedTestServer, type TestServerContext } from './helpers/testDb.js';
 
+let ctx: TestServerContext;
 let baseUrl = '';
-let server: ReturnType<ReturnType<typeof createApp>['listen']>;
 
 before(async () => {
-  const app = createApp();
-  await new Promise<void>((resolve) => {
-    server = app.listen(0, () => {
-      const addr = server.address() as AddressInfo;
-      baseUrl = `http://127.0.0.1:${addr.port}`;
-      resolve();
-    });
-  });
+  ctx = await createIsolatedTestServer('infra');
+  baseUrl = ctx.baseUrl;
 });
 
-after(async () => {
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  await prisma.$disconnect();
-});
+after(() => ctx.close());
 
 test('database has all 23 tables seeded with expected counts', async () => {
+  const { prisma } = ctx;
   const counts = await Promise.all([
     prisma.cayGiaPha.count(),
     prisma.thanhVien.count(),

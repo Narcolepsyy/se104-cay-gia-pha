@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -6,7 +8,31 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const SOURCE_DB_PATH = path.resolve(__dirname, '../../prisma/dev.db');
+const BACKEND_DIR = path.resolve(__dirname, '../..');
+
+/**
+ * CSDL mẫu dựng từ migration và seed, dùng lại giữa các tệp test cho đến khi một trong hai thay đổi.
+ * Nhờ vậy test không phụ thuộc vào dữ liệu đang có trong dev.db.
+ */
+function getSeededTemplate(): string {
+  const migrationsDir = path.join(BACKEND_DIR, 'prisma/migrations');
+  const sources = [
+    ...fs.readdirSync(migrationsDir).sort().map((name) => path.join(migrationsDir, name, 'migration.sql')),
+    path.join(BACKEND_DIR, 'prisma/seed.ts'),
+  ].filter((file) => fs.existsSync(file));
+  const hash = createHash('sha256');
+  for (const file of sources) hash.update(fs.readFileSync(file));
+  const template = path.join(os.tmpdir(), `qlcgp-template-${hash.digest('hex').slice(0, 16)}.db`);
+  if (fs.existsSync(template)) return template;
+
+  const building = `${template}.${process.pid}`;
+  const env = { ...process.env, DATABASE_URL: `file:${building.replace(/\\/g, '/')}` };
+  const run = (...args: string[]) => execFileSync(process.execPath, args, { cwd: BACKEND_DIR, env });
+  run('node_modules/prisma/build/index.js', 'migrate', 'deploy');
+  run('--import', 'tsx', 'prisma/seed.ts');
+  fs.renameSync(building, template);
+  return template;
+}
 
 export interface TestServerContext {
   baseUrl: string;
@@ -20,7 +46,7 @@ export async function createIsolatedTestServer(suiteName: string): Promise<TestS
     .toString(36)
     .slice(2, 8)}.db`;
   const tempDbPath = path.join(os.tmpdir(), uniqueName);
-  fs.copyFileSync(SOURCE_DB_PATH, tempDbPath);
+  fs.copyFileSync(getSeededTemplate(), tempDbPath);
 
   process.env.DATABASE_URL = `file:${tempDbPath}`;
 

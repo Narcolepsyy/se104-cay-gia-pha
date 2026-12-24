@@ -4,15 +4,21 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { openApiSpec } from './docs/openapi.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { achievementsRouter } from './routes/achievements.routes.js';
 import { authRouter } from './routes/auth.routes.js';
 import { backupRouter } from './routes/backup.routes.js';
 import { bootstrapRouter } from './routes/bootstrap.routes.js';
+import { deathsRouter } from './routes/deaths.routes.js';
 import { eventsRouter } from './routes/events.routes.js';
+import { fundRouter } from './routes/fund.routes.js';
 import { healthRouter } from './routes/health.routes.js';
 import { kinshipRouter } from './routes/kinship.routes.js';
 import { membersRouter } from './routes/members.routes.js';
+import { reportsRouter } from './routes/reports.routes.js';
+import { settingsRouter } from './routes/settings.routes.js';
 import { treesRouter } from './routes/trees.routes.js';
 import { sendOk } from './utils/response.js';
+import './utils/zodMessages.js';
 
 export function createApp() {
   const app = express();
@@ -48,7 +54,7 @@ export function createApp() {
         trees: 'GET|POST /api/trees | GET|PUT|DELETE /api/trees/:treeId | GET /api/trees/:treeId/summary | GET /api/trees/:treeId/export',
         members: 'GET /api/trees/:treeId/members (BM3 search) | GET /api/trees/:treeId/members/all | POST /api/trees/:treeId/members | PUT|DELETE /api/members/:id',
         graph: 'GET /api/trees/:treeId/graph',
-        deaths: 'GET|POST /api/trees/:treeId/deaths | GET /api/settings/death-catalogs',
+        deaths: 'GET|POST /api/trees/:treeId/deaths | PUT|DELETE /api/trees/:treeId/deaths/:id | GET /api/settings/death-catalogs',
         achievements: 'GET|POST /api/trees/:treeId/achievements | PUT|DELETE /api/trees/:treeId/achievements/:id | GET /api/settings/achievement-types',
         reports: 'GET /api/trees/:treeId/reports/demographics | GET /api/trees/:treeId/reports/achievements',
         settings: 'GET /api/settings | POST /api/settings/catalogs/:catalog | PUT|DELETE /api/settings/catalogs/:catalog/:id | GET|PUT /api/settings/params',
@@ -69,6 +75,11 @@ export function createApp() {
   app.use('/api', bootstrapRouter);
   app.use('/api/trees', treesRouter);
   app.use('/api', membersRouter);
+  app.use('/api', achievementsRouter);
+  app.use('/api', deathsRouter);
+  app.use('/api', reportsRouter);
+  app.use('/api', settingsRouter);
+  app.use('/api', fundRouter);
   app.use('/api', eventsRouter);
   app.use('/api', kinshipRouter);
 
