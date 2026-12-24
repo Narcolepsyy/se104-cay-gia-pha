@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Award,
   CalendarHeart,
@@ -6,11 +6,9 @@ import {
   Flower2,
   GitCompareArrows,
   Heart,
-  Pencil,
-  Printer,
   UserPlus,
-  X,
 } from 'lucide-react';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { ThanhVien } from '../types/models';
 import { formatDateTimeVN, formatDateVN, formatVND, todayIso } from '../utils/format';
@@ -19,9 +17,10 @@ import { buildMemberProfile, originLabel, type HistoryEntry } from '../utils/mem
 import { isSpouseRelation } from '../utils/relations';
 import { AncestralAvatar } from './ui/ArchivalComponents';
 import { PrintSheet } from './ui/PrintSheet';
-import { PrimaryButton, SecondaryButton, StatusBadge } from './ui/Primitives';
+import { StatusBadge } from './ui/Primitives';
+import { CloseButton, EditButton, PrintButton, SecondaryButton } from './ui/actions';
 
-const SECTION_TITLE = 'mb-2 text-xs font-bold text-[#C9B282]';
+const SECTION_TITLE = 'mb-2 text-sm font-bold text-muted';
 
 const RelativeList: React.FC<{
   label: string;
@@ -30,9 +29,9 @@ const RelativeList: React.FC<{
   onOpen: (id: string) => void;
 }> = ({ label, people, emptyText, onOpen }) => (
   <div className="flex justify-between gap-3 px-3.5 py-2.5">
-    <span className="shrink-0 text-[#9E907C]">{label}:</span>
+    <span className="shrink-0 text-muted">{label}:</span>
     {people.length === 0 ? (
-      <span className="text-right font-semibold text-[#FAF4E6]">{emptyText}</span>
+      <span className="text-right font-semibold text-strong">{emptyText}</span>
     ) : (
       <span className="flex min-w-0 flex-wrap justify-end gap-x-3 gap-y-1">
         {people.map((person) => (
@@ -41,7 +40,7 @@ const RelativeList: React.FC<{
             type="button"
             title={`Mở hồ sơ ${person.hoTen}`}
             onClick={() => onOpen(person.maThanhVien)}
-            className="text-right font-semibold text-[#7BD4C2] underline underline-offset-2 [overflow-wrap:anywhere] hover:no-underline"
+            className="text-right font-semibold text-success underline underline-offset-2 [overflow-wrap:anywhere] hover:no-underline"
           >
             {person.hoTen}
           </button>
@@ -57,33 +56,33 @@ const HistoryItem: React.FC<{ entry: HistoryEntry; onOpenMember: (id: string) =>
 }) => {
   const [open, setOpen] = useState(false);
   return (
-    <li className="relative border-l border-[#C9A45C]/45 pb-3 pl-4 last:pb-0">
-      <span className="absolute -left-[4.5px] top-[0.8rem] h-2 w-2 rotate-45 bg-[#B3232A]" />
+    <li className="relative border-l border-line pb-3 pl-4 last:pb-0">
+      <span className="absolute -left-[4.5px] top-[0.8rem] h-2 w-2 rotate-45 bg-action-fill" />
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="flex w-full items-start justify-between gap-2 rounded-[2px] px-2 py-1.5 text-left hover:bg-[#C9A45C]/12"
+        className="flex w-full items-start justify-between gap-2 rounded-[2px] px-2 py-1.5 text-left hover:bg-raised"
       >
         <span className="min-w-0">
-          <span className="block text-[#9E907C]">
+          <span className="block text-muted">
             {formatDateVN(entry.date)}
             {entry.date.slice(0, 10) > todayIso() && ' (sắp tới)'}
           </span>
-          <span className="block font-semibold text-[#FAF4E6] [overflow-wrap:anywhere]">
+          <span className="block font-semibold text-strong [overflow-wrap:anywhere]">
             {entry.title}
           </span>
         </span>
         <ChevronDown
-          className={`mt-1 h-3.5 w-3.5 shrink-0 text-[#D4B16A] transition ${open ? 'rotate-180' : ''}`}
+          className={`mt-1 h-3.5 w-3.5 shrink-0 text-muted transition ${open ? 'rotate-180' : ''}`}
         />
       </button>
       {open && (
-        <dl className="mx-2 mt-1 space-y-1 rounded-[2px] border border-[#C9A45C]/25 bg-[#0F0D0B]/80 p-3">
+        <dl className="mx-2 mt-1 space-y-1 rounded-[2px] border border-line bg-well p-3">
           {entry.details.map(([label, value]) => (
             <div key={label} className="flex justify-between gap-3">
-              <dt className="shrink-0 text-[#9E907C]">{label}</dt>
-              <dd className="text-right font-semibold text-[#FAF4E6] [overflow-wrap:anywhere]">
+              <dt className="shrink-0 text-muted">{label}</dt>
+              <dd className="text-right font-semibold text-strong [overflow-wrap:anywhere]">
                 {value}
               </dd>
             </div>
@@ -92,7 +91,7 @@ const HistoryItem: React.FC<{ entry: HistoryEntry; onOpenMember: (id: string) =>
             <button
               type="button"
               onClick={() => onOpenMember(entry.relativeId!)}
-              className="font-semibold text-[#7BD4C2] underline underline-offset-2 hover:no-underline"
+              className="font-semibold text-success underline underline-offset-2 hover:no-underline"
             >
               Mở hồ sơ người này
             </button>
@@ -103,14 +102,19 @@ const HistoryItem: React.FC<{ entry: HistoryEntry; onOpenMember: (id: string) =>
   );
 };
 
-/** Ngăn hồ sơ của một thành viên, dùng chung cho Phả đồ và Tra cứu. */
-export const MemberProfileDrawer: React.FC<{
+interface ProfileProps {
   memberId: string;
   onClose: () => void;
   onOpenMember: (id: string) => void;
-}> = ({ memberId, onClose, onOpenMember }) => {
-  const { db, activeTree, theme, navigate, canAccess, canWrite } = useGenealogy();
-  const isLight = theme === 'light';
+}
+
+/** Ngăn hồ sơ của một thành viên, dùng chung cho Phả đồ và Tra cứu. */
+export const MemberProfileDrawer: React.FC<ProfileProps> = (props) => (
+  <ProfilePanel key={props.memberId} {...props} />
+);
+
+const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember }) => {
+  const { db, activeTree, navigate, canAccess, canWrite } = useGenealogy();
   const showFund = canAccess('quy-dong-ho') && Boolean(activeTree?.thuocQuanLy);
   const member = db.thanhVien.find((m) => m.maThanhVien === memberId);
   const profile = useMemo(
@@ -118,13 +122,8 @@ export const MemberProfileDrawer: React.FC<{
     [db, member, showFund]
   );
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const panel = useRef<HTMLElement>(null);
+  useFocusTrap(panel, onClose);
 
   if (!member || !profile) return null;
 
@@ -169,19 +168,15 @@ export const MemberProfileDrawer: React.FC<{
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="fixed inset-0 bg-black/60" onClick={onClose} />
       <aside
-        key={memberId}
+        ref={panel}
         role="dialog"
         aria-modal="true"
         aria-label={`Hồ sơ thành viên ${member.hoTen}`}
-        className="lacquer-panel relative z-10 flex h-full w-full max-w-md flex-col border-l border-[#C9A45C]/40 shadow-2xl"
+        className="lacquer-panel relative z-10 flex h-full w-full max-w-lg flex-col border-l border-line"
       >
-        <div
-          className={`flex items-start justify-between gap-3 border-b px-6 py-4 ${
-            isLight ? 'border-[#DCD0B8] bg-[#F2EADA]' : 'border-[#C9A45C]/22 bg-[#110E0C]'
-          }`}
-        >
+        <div className="flex items-start justify-between gap-3 border-b px-6 py-4 border-line bg-raised">
           <div className="flex min-w-0 items-start gap-3.5">
             <AncestralAvatar
               hoTen={member.hoTen}
@@ -192,37 +187,29 @@ export const MemberProfileDrawer: React.FC<{
             />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <StatusBadge variant="crimson">Đời {member.doi}</StatusBadge>
-                <StatusBadge variant={member.trangThai === 'Còn sống' ? 'living' : 'deceased'}>
+                <StatusBadge variant="neutral">Đời {member.doi}</StatusBadge>
+                <StatusBadge variant={member.trangThai === 'Còn sống' ? 'success' : 'neutral'}>
                   {member.trangThai}
                 </StatusBadge>
-                <span className="text-xs text-[#9E907C]">{member.maThanhVien}</span>
+                <span className="text-sm text-muted">{member.maThanhVien}</span>
               </div>
-              <h3 className="font-heritage mt-1.5 text-xl font-bold text-[#FCF7EA] [overflow-wrap:anywhere]">
+              <h3 className="mt-1.5 text-xl font-bold text-strong [overflow-wrap:anywhere]">
                 {member.hoTen}
               </h3>
-              <p className="text-xs text-[#B5A894]">
-                {member.gioiTinh} · {occupation}
+              <p className="text-sm text-normal">
+                {member.gioiTinh}, {occupation}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            autoFocus
-            aria-label="Đóng hồ sơ thành viên"
-            onClick={onClose}
-            className="p-1 text-[#A89B87] hover:text-[#FAF4E6]"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <CloseButton data-autofocus="" onClick={onClose} />
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-xs">
-          <dl className="grid grid-cols-2 gap-3 rounded-[2px] border border-[#C9A45C]/25 bg-[#0F0D0B]/80 p-4">
+        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
+          <dl className="grid grid-cols-2 gap-3 rounded-[2px] border border-line bg-well p-4">
             {facts.map(([label, value]) => (
               <div key={label}>
-                <dt className="text-[#9A8C78]">{label}</dt>
-                <dd className="mt-0.5 font-semibold text-[#FAF4E6] [overflow-wrap:anywhere]">
+                <dt className="text-muted">{label}</dt>
+                <dd className="mt-0.5 font-semibold text-strong [overflow-wrap:anywhere]">
                   {value}
                 </dd>
               </div>
@@ -230,15 +217,15 @@ export const MemberProfileDrawer: React.FC<{
           </dl>
 
           {death && (
-            <div className="rounded-[2px] border border-l-2 border-[#B3232A]/45 border-l-[#E05259] bg-[#261214]/85 p-4">
-              <div className="mb-2 flex items-center gap-1.5 font-heritage font-bold text-[#FAF4E6]">
-                <Flower2 className="h-3.5 w-3.5 text-[#E05259]" /> Hồ sơ qua đời &amp; ngày giỗ
+            <div className="rounded-[2px] border border-l-4 border-line border-l-line-strong bg-raised p-4">
+              <div className="mb-2 flex items-center gap-1.5 font-bold text-strong">
+                <Flower2 className="h-4 w-4 text-muted" /> Hồ sơ qua đời &amp; ngày giỗ
               </div>
               <dl className="space-y-1.5">
                 {deathFacts.map(([label, value]) => (
-                  <div key={label} className="flex justify-between gap-3 text-[#E8D8D8]">
-                    <dt className="shrink-0">{label}</dt>
-                    <dd className="text-right font-semibold">{value}</dd>
+                  <div key={label} className="flex justify-between gap-3">
+                    <dt className="shrink-0 text-muted">{label}</dt>
+                    <dd className="text-right font-semibold text-strong">{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -247,7 +234,7 @@ export const MemberProfileDrawer: React.FC<{
 
           <div>
             <h4 className={SECTION_TITLE}>Quan hệ huyết thống &amp; hôn nhân</h4>
-            <div className="divide-y divide-[#C9A45C]/15 rounded-[2px] border border-[#C9A45C]/25 bg-[#100E0C]/85">
+            <div className="divide-y divide-line rounded-[2px] border border-line bg-well">
               <RelativeList
                 label="Cha / Mẹ"
                 people={parents}
@@ -275,12 +262,9 @@ export const MemberProfileDrawer: React.FC<{
                 ['Tổng đã đóng quỹ', totalContributed],
                 ['Tổng đã nhận từ quỹ', totalReceived],
               ].map(([label, amount]) => (
-                <div
-                  key={label}
-                  className="rounded-[2px] border border-[#C9A45C]/25 bg-[#161310] p-3"
-                >
-                  <div className="text-[#9E907C]">{label}</div>
-                  <div className="font-heritage mt-0.5 text-base font-bold text-[#EBD197]">
+                <div key={label} className="rounded-[2px] border border-line bg-panel p-3">
+                  <div className="text-muted">{label}</div>
+                  <div className="mt-0.5 text-base font-bold text-strong">
                     {formatVND(Number(amount))}
                   </div>
                 </div>
@@ -299,79 +283,79 @@ export const MemberProfileDrawer: React.FC<{
           </div>
         </div>
 
-        <div
-          className={`grid grid-cols-2 gap-2 border-t p-4 ${
-            isLight ? 'border-[#DCD0B8] bg-[#F2EADA]' : 'border-[#C9A45C]/22 bg-[#110E0C]'
-          }`}
-        >
-          <PrimaryButton
-            className="text-xs"
-            icon={<Printer className="h-3.5 w-3.5" />}
-            onClick={() => window.print()}
-          >
-            In hồ sơ
-          </PrimaryButton>
-          {canAccess('xung-ho') && (
-            <SecondaryButton
-              className="text-xs"
-              icon={<GitCompareArrows className="h-3.5 w-3.5" />}
-              onClick={() => navigate('xung-ho', { screen: 'xung-ho', memberId })}
-            >
-              Xưng hô
-            </SecondaryButton>
-          )}
-          {canWrite('tiep-nhan') && (
-            <>
+        <div className="space-y-2 border-t border-line bg-raised p-4">
+          <div className="grid grid-cols-2 gap-2 empty:hidden">
+            {canAccess('xung-ho') && (
               <SecondaryButton
-                className="text-xs"
-                icon={<UserPlus className="h-3.5 w-3.5" />}
-                onClick={() =>
-                  navigate('tiep-nhan', { screen: 'tiep-nhan', memberId, relationCode: 'LQH01' })
-                }
+                icon={<GitCompareArrows className="h-4 w-4" />}
+                onClick={() => navigate('xung-ho', { screen: 'xung-ho', memberId })}
               >
-                Thêm con
+                Xưng hô
               </SecondaryButton>
+            )}
+            {canWrite('tiep-nhan') && (
+              <>
+                <SecondaryButton
+                  icon={<UserPlus className="h-4 w-4" />}
+                  onClick={() =>
+                    navigate('tiep-nhan', { screen: 'tiep-nhan', memberId, relationCode: 'LQH01' })
+                  }
+                >
+                  Thêm con
+                </SecondaryButton>
+                <SecondaryButton
+                  icon={<Heart className="h-4 w-4" />}
+                  onClick={() =>
+                    navigate('tiep-nhan', { screen: 'tiep-nhan', memberId, relationCode: 'LQH02' })
+                  }
+                >
+                  Thêm vợ/chồng
+                </SecondaryButton>
+              </>
+            )}
+            {canWrite('thanh-tich') && (
               <SecondaryButton
-                className="text-xs"
-                icon={<Heart className="h-3.5 w-3.5" />}
-                onClick={() =>
-                  navigate('tiep-nhan', { screen: 'tiep-nhan', memberId, relationCode: 'LQH02' })
-                }
+                icon={<Award className="h-4 w-4" />}
+                onClick={() => navigate('thanh-tich', { screen: 'thanh-tich', memberId })}
               >
-                Thêm vợ/chồng
+                Ghi thành tích
               </SecondaryButton>
-            </>
-          )}
-          {canWrite('thanh-tich') && (
-            <SecondaryButton
-              className="text-xs"
-              icon={<Award className="h-3.5 w-3.5" />}
-              onClick={() => navigate('thanh-tich', { screen: 'thanh-tich', memberId })}
-            >
-              Ghi thành tích
-            </SecondaryButton>
-          )}
-          {canWrite('ket-thuc') && (
-            <SecondaryButton
-              className="text-xs"
-              icon={
-                death ? (
-                  <Pencil className="h-3.5 w-3.5" />
-                ) : (
-                  <CalendarHeart className="h-3.5 w-3.5" />
-                )
-              }
-              onClick={() => navigate('ket-thuc', { screen: 'ket-thuc', memberId })}
-            >
-              {death ? 'Sửa kết thúc' : 'Ghi kết thúc'}
-            </SecondaryButton>
-          )}
+            )}
+            {canWrite('ket-thuc') &&
+              (death ? (
+                <EditButton
+                  what={`hồ sơ kết thúc của ${member.hoTen}`}
+                  onClick={() => navigate('ket-thuc', { screen: 'ket-thuc', memberId })}
+                >
+                  Sửa kết thúc
+                </EditButton>
+              ) : (
+                <SecondaryButton
+                  icon={<CalendarHeart className="h-4 w-4" />}
+                  onClick={() => navigate('ket-thuc', { screen: 'ket-thuc', memberId })}
+                >
+                  Ghi kết thúc
+                </SecondaryButton>
+              ))}
+          </div>
+          <div className="flex justify-end gap-2">
+            <PrintButton title="In hồ sơ" onClick={() => window.print()} />
+            {canWrite('tiep-nhan') && (
+              <EditButton
+                what={`hồ sơ ${member.hoTen}`}
+                onClick={() => navigate('tiep-nhan', { screen: 'tiep-nhan', memberId, edit: true })}
+              />
+            )}
+            <CloseButton onClick={onClose} />
+          </div>
         </div>
       </aside>
 
-      <PrintSheet>
-        <h1 className="print-title">HỒ SƠ THÀNH VIÊN</h1>
-        <p className="print-subtitle">{activeTree?.tenCayGiaPha}</p>
+      <PrintSheet
+        title="HỒ SƠ THÀNH VIÊN"
+        subtitle={member.hoTen}
+        criteria={[`Cây gia phả: ${activeTree?.tenCayGiaPha}`]}
+      >
         <table className="print-table">
           <tbody>
             <tr>

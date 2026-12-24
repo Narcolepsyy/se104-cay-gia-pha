@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, Pencil, PlusCircle, Save, Wallet } from 'lucide-react';
+import { BarChart3, Wallet } from 'lucide-react';
 import {
   createAchievementApi,
   deleteAchievementApi,
@@ -8,20 +8,20 @@ import {
 import { useGenealogy } from '../store/GenealogyContext';
 import type { GhiNhanThanhTich } from '../types/models';
 import { formatDateVN, formatVND, todayIso } from '../utils/format';
-import { revealForm } from '../utils/revealForm';
+import { focusFirstField, revealForm } from '../utils/revealForm';
+import { guardUnsaved } from '../utils/unsaved';
 import { checkDate, collectErrors, requireChoice, type FieldErrors } from '../utils/validate';
+import { useUnsaved } from '../hooks/useUnsaved';
 import { DateInput } from '../components/ui/DateInput';
-import { Field, HeritageForm, RequiredNote } from '../components/ui/Field';
+import { DeleteButton } from '../components/ui/Dialog';
+import { Field, HeritageForm } from '../components/ui/Field';
+import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
 import {
-  FeedbackBanner,
-  HeritageCard,
-  IconButton,
-  InlineDeleteConfirm,
-  PageHeader,
-  PrimaryButton,
+  EditButton,
+  FormActions,
+  ResetFilterButton,
   SecondaryButton,
-  StatusBadge,
-} from '../components/ui/Primitives';
+} from '../components/ui/actions';
 
 export const AchievementPage: React.FC = () => {
   const {
@@ -53,6 +53,12 @@ export const AchievementPage: React.FC = () => {
     null
   );
   const formRef = useRef<HTMLDivElement>(null);
+  const unsaved = useUnsaved<HTMLFormElement>([
+    maThanhVien,
+    maLoaiThanhTich,
+    ngayPhatSinh,
+    noiDungThanhTich,
+  ]);
 
   useEffect(() => {
     void refreshDatabase();
@@ -92,6 +98,7 @@ export const AchievementPage: React.FC = () => {
     setNgayPhatSinh(todayIso());
     setNoiDungThanhTich('');
     setErrors({});
+    unsaved.settle();
   };
 
   const startEdit = (item: GhiNhanThanhTich) => {
@@ -102,6 +109,7 @@ export const AchievementPage: React.FC = () => {
     setNoiDungThanhTich(item.noiDungThanhTich);
     setErrors({});
     setFeedback(null);
+    unsaved.settle();
     revealForm(formRef.current);
   };
 
@@ -128,6 +136,7 @@ export const AchievementPage: React.FC = () => {
     if (res.ok && res.data) {
       upsertAchievementLocal(res.data);
       resetForm();
+      focusFirstField(formRef.current);
       setFeedback({ type: 'success', message: `Đã lưu thành tích ${res.data.maGhiNhan}.` });
     } else {
       setErrors(res.fieldErrors ?? {});
@@ -152,7 +161,7 @@ export const AchievementPage: React.FC = () => {
     <div>
       <PageHeader
         badge="Khuyến học & Vinh danh"
-        title="Ghi Nhận Thành Tích Thành Viên"
+        title="Ghi nhận thành tích thành viên"
         subtitle="Lưu trữ bảng vàng học tập và công tác của con cháu làm căn cứ tổng hợp báo cáo năm và chi thưởng khuyến học."
         actions={
           canAccess('bao-cao') ? (
@@ -160,7 +169,7 @@ export const AchievementPage: React.FC = () => {
               icon={<BarChart3 className="h-4 w-4" />}
               onClick={() => navigate('bao-cao')}
             >
-              Xem Báo Cáo Năm
+              Xem báo cáo năm
             </SecondaryButton>
           ) : undefined
         }
@@ -176,10 +185,15 @@ export const AchievementPage: React.FC = () => {
 
       <div ref={formRef} className="scroll-mt-20">
         <HeritageCard
-          title={editingId ? `Sửa Thành Tích ${editingId}` : 'Phiếu Ghi Nhận Thành Tích'}
+          title={editingId ? `Sửa thành tích ${editingId}` : 'Phiếu ghi nhận thành tích'}
           subtitle="Ngày phát sinh phải nằm trong khoảng từ ngày sinh đến hôm nay, hoặc đến ngày mất nếu thành viên đã mất."
         >
-          <HeritageForm errors={errors} onSubmit={handleSubmit} className="space-y-4">
+          <HeritageForm
+            errors={errors}
+            unsaved={unsaved}
+            onSubmit={handleSubmit}
+            className="space-y-4"
+          >
             <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-3">
               <Field label="Họ tên thành viên" required error={errors.maThanhVien}>
                 <select
@@ -236,36 +250,18 @@ export const AchievementPage: React.FC = () => {
               />
             </Field>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <RequiredNote />
-              <div className="flex gap-2">
-                {editingId && (
-                  <SecondaryButton type="button" onClick={resetForm}>
-                    Hủy sửa
-                  </SecondaryButton>
-                )}
-                <PrimaryButton
-                  type="submit"
-                  saving={saving}
-                  icon={
-                    editingId ? <Save className="h-4 w-4" /> : <PlusCircle className="h-4 w-4" />
-                  }
-                >
-                  {editingId ? 'Lưu thay đổi' : 'Ghi nhận thành tích'}
-                </PrimaryButton>
-              </div>
-            </div>
+            <FormActions onCancel={resetForm} saving={saving} />
           </HeritageForm>
         </HeritageCard>
       </div>
 
       <HeritageCard
         className="mt-6"
-        title="Bảng Vàng Thành Tích Đã Ghi Nhận"
+        title="Thành tích đã ghi nhận"
         badge={`${filteredAchievements.length}/${treeAchievements.length} thành tích`}
         bodyClassName="p-0"
       >
-        <div className="flex flex-wrap gap-4 p-4">
+        <div className="flex flex-wrap items-end gap-4 px-5 py-4">
           <Field label="Loại thành tích" className="w-full sm:w-72">
             <select
               className="heritage-input"
@@ -289,24 +285,31 @@ export const AchievementPage: React.FC = () => {
               placeholder="Tất cả"
             />
           </Field>
+          <ResetFilterButton
+            className="ml-auto"
+            onClick={() => {
+              setFilterType('');
+              setFilterYear('');
+            }}
+          />
         </div>
         <div className="overflow-x-auto">
           <table className="archival-table">
             <thead>
               <tr>
-                <th className="px-4 py-3">Mã</th>
-                <th className="px-4 py-3">Thành viên</th>
-                <th className="px-4 py-3">Loại thành tích</th>
-                <th className="px-4 py-3">Ngày phát sinh</th>
-                <th className="px-4 py-3">Chi tiết danh hiệu</th>
-                <th className="px-4 py-3 text-right">Định mức thưởng</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
+                <th>Mã</th>
+                <th>Thành viên</th>
+                <th>Loại thành tích</th>
+                <th>Ngày phát sinh</th>
+                <th>Chi tiết danh hiệu</th>
+                <th className="text-right">Định mức thưởng</th>
+                <th className="text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {filteredAchievements.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-sm text-[#918473]">
+                  <td colSpan={7} className="cell-empty">
                     {treeAchievements.length === 0
                       ? 'Cây gia phả này chưa ghi nhận thành tích nào.'
                       : 'Không có thành tích phù hợp với bộ lọc.'}
@@ -319,34 +322,31 @@ export const AchievementPage: React.FC = () => {
                   const phieuDaChi = rewardOf.get(item.maGhiNhan);
                   return (
                     <tr key={item.maGhiNhan}>
-                      <td className="px-4 py-3 font-mono text-xs font-semibold text-[#E5C682]">
-                        {item.maGhiNhan}
+                      <td className="font-semibold text-muted">{item.maGhiNhan}</td>
+                      <td className="cell-text">
+                        <div className="font-semibold text-strong">{member?.hoTen ?? '—'}</div>
+                        <div className="text-sm text-muted">Đời {member?.doi ?? '?'}</div>
                       </td>
-                      <td className="cell-text px-4 py-3">
-                        <div className="font-semibold text-[#FAF4E6]">{member?.hoTen ?? '—'}</div>
-                        <div className="text-xs text-[#9E907C]">Đời {member?.doi ?? '?'}</div>
-                      </td>
-                      <td className="cell-text px-4 py-3 font-medium text-[#E5C682]">
+                      <td className="cell-text font-medium text-muted">
                         {ltt?.tenLoaiThanhTich ?? item.maLoaiThanhTich}
                       </td>
-                      <td className="px-4 py-3 text-[#C8BCA8]">
-                        {formatDateVN(item.ngayPhatSinh)}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-[#B5A894] cell-text max-w-xs">
+                      <td className="text-normal">{formatDateVN(item.ngayPhatSinh)}</td>
+                      <td className="text-normal cell-text max-w-xs">
                         {item.noiDungThanhTich || '—'}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-[#7BD4C2]">
+                      <td className="whitespace-nowrap text-right font-semibold text-success">
                         {formatVND(ltt?.dinhMucKhenThuong ?? 0)}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="text-right">
                         <div className="inline-flex items-center gap-1.5">
                           {phieuDaChi ? (
-                            <StatusBadge variant="living">Đã thưởng {phieuDaChi}</StatusBadge>
+                            <StatusBadge variant="success">Đã thưởng {phieuDaChi}</StatusBadge>
                           ) : (
                             canWrite('quy-dong-ho') && (
-                              <button
-                                type="button"
+                              <SecondaryButton
+                                compact
                                 title="Lập phiếu chi thưởng cho thành tích này"
+                                icon={<Wallet className="h-4 w-4" />}
                                 onClick={() =>
                                   navigate('quy-dong-ho', {
                                     screen: 'quy-dong-ho',
@@ -354,22 +354,20 @@ export const AchievementPage: React.FC = () => {
                                     achievementId: item.maGhiNhan,
                                   })
                                 }
-                                className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#52AC9C]/55 bg-[#142A26] px-2.5 text-xs font-semibold text-[#7BD4C2] transition hover:border-[#52AC9C]"
                               >
-                                <Wallet className="h-3.5 w-3.5" /> Chi thưởng
-                              </button>
+                                Chi thưởng
+                              </SecondaryButton>
                             )
                           )}
-                          <IconButton
-                            type="button"
-                            title={`Sửa thành tích ${item.maGhiNhan}`}
-                            aria-label={`Sửa thành tích ${item.maGhiNhan}`}
-                            onClick={() => startEdit(item)}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </IconButton>
-                          <InlineDeleteConfirm
-                            title={`Xóa thành tích ${item.maGhiNhan}`}
+                          <EditButton
+                            iconOnly
+                            what={`thành tích ${item.maGhiNhan}`}
+                            onClick={() => guardUnsaved(() => startEdit(item))}
+                          />
+                          <DeleteButton
+                            iconOnly
+                            what={`thành tích ${item.maGhiNhan} của ${member?.hoTen}`}
+                            consequence={`“${item.noiDungThanhTich || ltt?.tenLoaiThanhTich}” ngày ${formatDateVN(item.ngayPhatSinh)} sẽ mất khỏi hồ sơ và báo cáo năm, không lấy lại được. Thành tích đã chi thưởng thì phải xóa phiếu chi trước.`}
                             onConfirm={() => void handleDelete(item.maGhiNhan)}
                           />
                         </div>

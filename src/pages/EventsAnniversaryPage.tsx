@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { BellRing, CalendarHeart, Pencil, PlusCircle, Printer, Sparkles } from 'lucide-react';
+import { BellRing, Sparkles } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { LoaiSuKienType } from '../types/models';
 import { formatDateVN, todayIso } from '../utils/format';
@@ -11,8 +11,8 @@ import {
   type FieldErrors,
 } from '../utils/validate';
 import { DateInput } from '../components/ui/DateInput';
-import { Field, HeritageForm, RequiredNote } from '../components/ui/Field';
 import { PrintSheet } from '../components/ui/PrintSheet';
+import { useUnsaved } from '../hooks/useUnsaved';
 import { useEntryState } from '../hooks/useEntryState';
 import { daysUntilSolarDate, formatLunarShort } from '../utils/lunar';
 import {
@@ -25,18 +25,18 @@ import {
   type ApiEventItem,
   type UpcomingEventsPayload,
 } from '../services/eventsApi';
-import {
-  FeedbackBanner,
-  HeritageCard,
-  IconButton,
-  InlineDeleteConfirm,
-  ModalDialog,
-  PageHeader,
-  PrimaryButton,
-  SecondaryButton,
-  StatusBadge,
-} from '../components/ui/Primitives';
 import { LongevityMedallionIcon, MemorialLotusIcon } from '../components/ui/ArchivalIcons';
+import { DeleteButton, ModalDialog } from '../components/ui/Dialog';
+import { Field, HeritageForm } from '../components/ui/Field';
+import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
+import {
+  AddButton,
+  EditButton,
+  FormActions,
+  PrintButton,
+  ResetFilterButton,
+  SecondaryButton,
+} from '../components/ui/actions';
 
 const DEFAULT_PLACE = 'Từ đường dòng họ';
 
@@ -47,7 +47,7 @@ function timingOf(ev: ApiEventItem, shownDate: string): string {
   if (days > 0) return `Còn ${days} ngày`;
   if (ev.nextAnniversary) {
     const { solarIso, daysRemaining } = ev.nextAnniversary;
-    return `Đã qua. Lần tới ${formatDateVN(solarIso)}, ${daysRemaining === 0 ? 'hôm nay' : `còn ${daysRemaining} ngày`}`;
+    return `Lần tới ${formatDateVN(solarIso)}, ${daysRemaining === 0 ? 'hôm nay' : `còn ${daysRemaining} ngày`}`;
   }
   return ev.loaiSuKien === 'Mừng thọ' ? 'Đã tổ chức' : 'Đã qua';
 }
@@ -88,6 +88,15 @@ export const EventsAnniversaryPage: React.FC = () => {
   const [ghiChu, setGhiChu] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const unsaved = useUnsaved<HTMLFormElement>([
+    tenSuKien,
+    loaiSuKien,
+    maNhanVatChinh,
+    maNguoiChuTri,
+    ngayDienRa,
+    diaDiem,
+    ghiChu,
+  ]);
 
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
@@ -187,6 +196,7 @@ export const EventsAnniversaryPage: React.FC = () => {
     setErrors({});
     setFormError(null);
     setFeedback(null);
+    unsaved.settle();
     setFormOpen(true);
   };
 
@@ -280,23 +290,28 @@ export const EventsAnniversaryPage: React.FC = () => {
 
   return (
     <div>
-      <PrintSheet>
-        <h1 className="print-title">LỊCH GIỖ &amp; SỰ KIỆN DÒNG HỌ</h1>
-        <p className="print-subtitle">{activeTree?.tenCayGiaPha}</p>
-        <p className="print-criteria">
-          Năm: {filterYear}
-          {filterType !== 'all' && `. Loại sự kiện: ${filterType}`}
-          {filterMonthAL !== 'all' && `. Tháng ${filterMonthAL} Âm lịch`}
-          {onlyUpcoming && `. Chỉ gồm lễ giỗ trong ${reminderDays} ngày tới`}
-        </p>
+      <PrintSheet
+        title="LỊCH GIỖ & SỰ KIỆN DÒNG HỌ"
+        subtitle={activeTree?.tenCayGiaPha}
+        criteria={[
+          [
+            `Năm ${filterYear}`,
+            filterType !== 'all' && `Loại sự kiện: ${filterType}`,
+            filterMonthAL !== 'all' && `Tháng ${filterMonthAL} Âm lịch`,
+            onlyUpcoming && `Chỉ gồm lễ giỗ trong ${reminderDays} ngày tới`,
+          ]
+            .filter(Boolean)
+            .join('. '),
+        ]}
+      >
         <table className="print-table">
           <thead>
             <tr>
               <th style={{ width: '8%' }}>STT</th>
-              <th>Loại Sự Kiện</th>
-              <th style={{ width: '21%' }}>Nhân Vật Chính</th>
-              <th style={{ width: '21%' }}>Người Chủ Trì</th>
-              <th style={{ width: '19%' }}>Ngày Diễn Ra (DL/ÂL)</th>
+              <th>Loại sự kiện</th>
+              <th style={{ width: '21%' }}>Nhân vật chính</th>
+              <th style={{ width: '21%' }}>Người chủ trì</th>
+              <th style={{ width: '19%' }}>Ngày diễn ra (DL/ÂL)</th>
             </tr>
           </thead>
           <tbody>
@@ -327,30 +342,21 @@ export const EventsAnniversaryPage: React.FC = () => {
       </PrintSheet>
       <PageHeader
         badge="Văn hóa & Truyền thống"
-        title="Lịch Giỗ Âm Lịch & Sự Kiện Mừng Thọ"
+        title="Lịch giỗ và mừng thọ"
         subtitle="Quản lý lễ giỗ, mừng thọ và sự kiện vui của dòng họ; tự nhắc trước ngày cúng."
         actions={
           <>
             {editable && (
-              <>
-                <SecondaryButton
-                  disabled={submitting}
-                  icon={<Sparkles className="h-4 w-4 text-[#E5C682]" />}
-                  onClick={() => void handleScanLongevity()}
-                >
-                  Rà soát Mừng thọ {filterYear}
-                </SecondaryButton>
-                <PrimaryButton
-                  icon={<PlusCircle className="h-4 w-4" />}
-                  onClick={() => openForm(null)}
-                >
-                  Thêm sự kiện dòng họ
-                </PrimaryButton>
-              </>
+              <SecondaryButton
+                disabled={submitting}
+                icon={<Sparkles className="h-4 w-4" />}
+                onClick={() => void handleScanLongevity()}
+              >
+                Rà soát mừng thọ {filterYear}
+              </SecondaryButton>
             )}
-            <SecondaryButton icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>
-              In Lịch Sự Kiện
-            </SecondaryButton>
+            <PrintButton onClick={() => window.print()} />
+            {editable && <AddButton onClick={() => openForm(null)}>Thêm sự kiện</AddButton>}
           </>
         }
       />
@@ -364,46 +370,42 @@ export const EventsAnniversaryPage: React.FC = () => {
       )}
 
       {loadError && (
-        <div className="mb-6 flex items-center justify-between gap-4 rounded-[2px] border border-[#E05259]/50 bg-[#361215] px-4 py-3 text-xs text-[#FFD8DA]">
-          <span>{loadError}</span>
-          <SecondaryButton
-            type="button"
-            onClick={() => void fetchEventsData()}
-            className="py-1 px-3 text-xs"
-          >
-            Thử lại
-          </SecondaryButton>
-        </div>
+        <FeedbackBanner
+          type="error"
+          message={loadError}
+          onRetry={() => void fetchEventsData()}
+          onClose={() => setLoadError(null)}
+        />
       )}
 
       {/* Live Upcoming Reminder & Longevity Summary */}
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
         <HeritageCard
-          title="Sự Kiện Sắp Tới"
+          title="Sự kiện sắp tới"
           subtitle={`Nhắc trước ${reminderDays} ngày`}
           badge={`${upcomingCount} sự kiện`}
         >
           {upcomingCount === 0 ? (
-            <p className="text-xs text-[#A89B87]">
+            <p className="text-sm text-muted">
               Không có lễ giỗ, mừng thọ hay sự kiện vui nào trong {reminderDays} ngày tới.
             </p>
           ) : (
-            <ul className="space-y-2 text-xs">
+            <ul className="space-y-2 text-sm">
               {upcoming.map(({ ev, solarIso, days }) => (
                 <li
                   key={ev.maSuKien}
-                  className="flex items-center justify-between gap-2 rounded-[2px] border border-[#D69838]/35 bg-[#2B1F0F]/50 px-3 py-2"
+                  className="flex items-center justify-between gap-2 rounded-[2px] border border-warning/40 bg-warning-soft px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <div className="font-semibold [overflow-wrap:anywhere] text-[#FAF4E6]">
+                    <div className="font-semibold [overflow-wrap:anywhere] text-strong">
                       {ev.tenSuKien}
                     </div>
-                    <div className="text-[#C8BCA8]">
-                      {formatLunarShort(ev.ngayAmLich, ev.thangAmLich)} · DL:{' '}
+                    <div className="text-normal">
+                      {formatLunarShort(ev.ngayAmLich, ev.thangAmLich)}, dương lịch{' '}
                       {formatDateVN(solarIso)}
                     </div>
                   </div>
-                  <StatusBadge variant="amber">
+                  <StatusBadge variant="warning">
                     {days === 0 ? 'Hôm nay' : `Còn ${days} ngày`}
                   </StatusBadge>
                 </li>
@@ -413,30 +415,34 @@ export const EventsAnniversaryPage: React.FC = () => {
         </HeritageCard>
 
         <HeritageCard
-          title={`Đạt Mốc Mừng Thọ Năm ${filterYear}`}
+          title={`Đạt mốc mừng thọ năm ${filterYear}`}
           subtitle="So tuổi các cụ còn sống với danh mục mốc mừng thọ"
           badge={`${longevityCandidates.length} cụ`}
         >
           {longevityCandidates.length === 0 ? (
-            <p className="text-xs text-[#A89B87]">
+            <p className="text-sm text-muted">
               Chưa có thành viên còn sống chạm mốc mừng thọ trong năm {filterYear}.
             </p>
           ) : (
-            <ul className="space-y-2 text-xs">
+            <ul className="space-y-2 text-sm">
               {longevityCandidates.map((c) => (
                 <li
                   key={`${c.member.maThanhVien}-${c.milestone.maMocTuoi}`}
-                  className="flex items-center justify-between gap-2 rounded-[2px] border border-[#C9A45C]/25 bg-[#1B1713]/70 px-3 py-2"
+                  className="flex items-center justify-between gap-2 rounded-[2px] border border-line bg-field px-3 py-2"
                 >
                   <div className="min-w-0">
-                    <div className="font-semibold [overflow-wrap:anywhere] text-[#FAF4E6]">
+                    <div className="font-semibold [overflow-wrap:anywhere] text-strong">
                       {c.member.hoTen} ({c.age} tuổi)
                     </div>
-                    <div className="text-[#C8BCA8]">{c.milestone.danhHieuMungTho}</div>
+                    <div className="text-normal">{c.milestone.danhHieuMungTho}</div>
                   </div>
                   <StatusBadge
                     variant={
-                      c.hasEvent ? 'living' : c.suggestedSolarDate < todayIso() ? 'neutral' : 'gold'
+                      c.hasEvent
+                        ? 'success'
+                        : c.suggestedSolarDate < todayIso()
+                          ? 'neutral'
+                          : 'warning'
                     }
                   >
                     {c.hasEvent
@@ -453,7 +459,7 @@ export const EventsAnniversaryPage: React.FC = () => {
       </div>
 
       {/* Filter Bar */}
-      <HeritageCard className="mb-6">
+      <HeritageCard className="mb-6" title="Bộ lọc lịch sự kiện">
         <div className="flex flex-wrap items-end gap-4">
           <Field className="w-32" label="Năm xem lịch">
             <select
@@ -497,22 +503,31 @@ export const EventsAnniversaryPage: React.FC = () => {
             </select>
           </Field>
 
-          <label className="flex cursor-pointer items-center gap-2 rounded-[2px] border border-[#D69838]/45 bg-[#2B1F0F] px-3.5 py-2.5 text-xs font-semibold text-[#F3C56B]">
+          <label className="flex cursor-pointer items-center gap-2 rounded-[2px] border border-line-strong bg-field px-3 py-2 text-sm font-medium text-strong">
             <input
               type="checkbox"
               checked={onlyUpcoming}
               onChange={(e) => setOnlyUpcoming(e.target.checked)}
-              className="h-4 w-4 accent-[#B3232A]"
+              className="h-4 w-4 accent-action-fill"
             />
-            <BellRing className="h-3.5 w-3.5" />
-            <span>Chỉ hiện giỗ nhắc trước {reminderDays} ngày</span>
+            <BellRing className="h-4 w-4 text-muted" />
+            <span>Giỗ trong {reminderDays} ngày tới</span>
           </label>
+          <ResetFilterButton
+            className="ml-auto"
+            onClick={() => {
+              setFilterYear(currentYear);
+              setFilterType('all');
+              setFilterMonthAL('all');
+              setOnlyUpcoming(false);
+            }}
+          />
         </div>
       </HeritageCard>
 
       {/* Events Table */}
       <HeritageCard
-        title={`Lịch Giỗ Âm Lịch & Sự Kiện Dòng Họ (Năm ${filterYear})`}
+        title={`Lịch giỗ và sự kiện năm ${filterYear}`}
         badge={`${events.length} sự kiện`}
         bodyClassName="p-0"
       >
@@ -520,32 +535,28 @@ export const EventsAnniversaryPage: React.FC = () => {
           <table className="archival-table">
             <thead>
               <tr>
-                <th className="px-4 py-3 text-center w-12">STT</th>
-                <th className="px-4 py-3">Sự kiện</th>
-                <th className="px-4 py-3">Nhân vật chính</th>
-                <th className="px-4 py-3">Người chủ trì</th>
-                <th className="px-4 py-3">Ngày diễn ra</th>
-                <th className="px-4 py-3">Địa điểm và nhắc lịch</th>
-                {editable && <th className="px-4 py-3 text-right w-36">Thao tác</th>}
+                <th className="text-center w-12">STT</th>
+                <th>Sự kiện</th>
+                <th>Nhân vật chính</th>
+                <th>Người chủ trì</th>
+                <th>Ngày diễn ra</th>
+                <th>Địa điểm và nhắc lịch</th>
+                {editable && <th className="text-right w-36">Thao tác</th>}
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td
-                    colSpan={editable ? 7 : 6}
-                    className="px-4 py-10 text-center text-sm text-[#A89B87]"
-                  >
+                  <td colSpan={editable ? 7 : 6} className="cell-empty">
                     Đang tải lịch giỗ và sự kiện dòng họ...
                   </td>
                 </tr>
               ) : events.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={editable ? 7 : 6}
-                    className="px-4 py-10 text-center text-sm text-[#918473]"
-                  >
-                    Không có sự kiện nào khớp điều kiện lọc.
+                  <td colSpan={editable ? 7 : 6} className="cell-empty">
+                    {loadError
+                      ? 'Chưa tải được danh sách sự kiện.'
+                      : 'Không có sự kiện nào khớp điều kiện lọc.'}
                   </td>
                 </tr>
               ) : (
@@ -558,17 +569,17 @@ export const EventsAnniversaryPage: React.FC = () => {
                   const isUrgent = days >= 0 && days <= reminderDays;
 
                   return (
-                    <tr key={ev.maSuKien} className={isUrgent ? 'bg-[#2B2010]/65' : ''}>
-                      <td className="px-4 py-3 text-center text-[#9E907C]">{idx + 1}</td>
-                      <td className="cell-text px-4 py-3">
+                    <tr key={ev.maSuKien} className={isUrgent ? 'bg-warning-soft' : ''}>
+                      <td className="text-center text-muted">{idx + 1}</td>
+                      <td className="cell-text">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap">
                           <StatusBadge
                             variant={
                               ev.loaiSuKien === 'Giỗ'
-                                ? 'crimson'
+                                ? 'neutral'
                                 : ev.loaiSuKien === 'Mừng thọ'
-                                  ? 'gold'
-                                  : 'living'
+                                  ? 'warning'
+                                  : 'success'
                             }
                           >
                             {ev.loaiSuKien === 'Giỗ' && <MemorialLotusIcon size={12} />}
@@ -576,51 +587,49 @@ export const EventsAnniversaryPage: React.FC = () => {
                             <span>{ev.loaiSuKien}</span>
                           </StatusBadge>
                           {milestone && (
-                            <span className="text-2xs font-bold text-[#EBD197]">
+                            <span className="font-bold text-strong">
                               {milestone.tuoiMungTho} tuổi
                             </span>
                           )}
                         </div>
-                        <div className="mt-1 font-semibold text-[#FAF4E6]">{ev.tenSuKien}</div>
+                        <div className="mt-1 font-semibold text-strong">{ev.tenSuKien}</div>
                       </td>
-                      <td className="cell-text px-4 py-3">
-                        <div className="font-semibold text-[#FAF4E6]">
-                          {mainPerson?.hoTen ?? '—'}
-                        </div>
-                        <div className="text-xs text-[#9E907C]">Đời {mainPerson?.doi ?? '?'}</div>
+                      <td className="cell-text">
+                        <div className="font-semibold text-strong">{mainPerson?.hoTen ?? '—'}</div>
+                        <div className="text-sm text-muted">Đời {mainPerson?.doi ?? '?'}</div>
                       </td>
-                      <td className="px-4 py-3 text-[#C8BCA8] font-medium">
+                      <td className="text-normal font-medium">
                         {hostPerson?.hoTen ?? 'Chưa phân công'}
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-[#F2969B]">
+                      <td>
+                        <div className="font-semibold text-strong">
                           {formatLunarShort(ev.ngayAmLich, ev.thangAmLich)}
                         </div>
-                        <div className="whitespace-nowrap text-xs text-[#A89B87]">DL: {formatDateVN(shownDate)}</div>
+                        <div className="whitespace-nowrap text-sm text-muted">
+                          DL: {formatDateVN(shownDate)}
+                        </div>
                       </td>
-                      <td className="px-4 py-3 text-xs text-[#C8BCA8]">
+                      <td className="text-normal">
                         <div>{ev.diaDiem || '—'}</div>
                         <div className="mt-1">
-                          <StatusBadge variant={isUrgent ? 'amber' : 'neutral'}>
+                          <StatusBadge variant={isUrgent ? 'warning' : 'neutral'}>
                             {timingOf(ev, shownDate)}
                           </StatusBadge>
                         </div>
                       </td>
                       {editable && (
-                        <td className="px-4 py-3 text-right">
+                        <td className="text-right">
                           <div className="inline-flex items-center gap-1.5">
-                            <IconButton
-                              type="button"
-                              variant="neutral"
-                              title={`Sửa sự kiện ${ev.tenSuKien}`}
-                              aria-label={`Sửa sự kiện ${ev.tenSuKien}`}
+                            <EditButton
+                              iconOnly
+                              what={`sự kiện ${ev.tenSuKien}`}
                               onClick={() => openForm(ev)}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </IconButton>
+                            />
                             {!ev.maKetThuc && (
-                              <InlineDeleteConfirm
-                                title={`Xóa sự kiện ${ev.tenSuKien}`}
+                              <DeleteButton
+                                iconOnly
+                                what={`sự kiện ${ev.tenSuKien}`}
+                                consequence={`${ev.loaiSuKien}, ${formatDateVN(shownDate)}, nhân vật chính ${mainPerson?.hoTen ?? 'chưa rõ'}. Sự kiện bị xóa khỏi lịch, không lấy lại được.`}
                                 onConfirm={() => void handleDeleteEvent(ev)}
                               />
                             )}
@@ -639,7 +648,7 @@ export const EventsAnniversaryPage: React.FC = () => {
       <ModalDialog
         open={editable && formOpen}
         onClose={closeForm}
-        title={editingEvent ? 'Sửa Sự Kiện' : 'Thêm Sự Kiện Dòng Họ'}
+        title={editingEvent ? 'Sửa sự kiện' : 'Thêm sự kiện'}
         subtitle={
           fromDeathRecord
             ? 'Lễ giỗ này theo hồ sơ kết thúc; muốn đổi ngày hãy sửa hồ sơ kết thúc.'
@@ -650,12 +659,16 @@ export const EventsAnniversaryPage: React.FC = () => {
         {formError && (
           <FeedbackBanner type="error" message={formError} onClose={() => setFormError(null)} />
         )}
-        <HeritageForm errors={errors} onSubmit={handleSubmit} className="space-y-4">
+        <HeritageForm
+          errors={errors}
+          unsaved={unsaved}
+          onSubmit={handleSubmit}
+          className="space-y-4"
+        >
           <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-3">
             <Field className="sm:col-span-2" label="Tên sự kiện" required error={errors.tenSuKien}>
               <input
                 type="text"
-                autoFocus
                 disabled={fromDeathRecord}
                 maxLength={200}
                 value={tenSuKien}
@@ -739,21 +752,7 @@ export const EventsAnniversaryPage: React.FC = () => {
             />
           </Field>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#C9A45C]/20 pt-4">
-            <RequiredNote />
-            <div className="flex gap-2">
-              <SecondaryButton type="button" onClick={closeForm}>
-                Hủy
-              </SecondaryButton>
-              <PrimaryButton
-                type="submit"
-                saving={submitting}
-                icon={<CalendarHeart className="h-4 w-4" />}
-              >
-                {editingEvent ? 'Lưu thay đổi' : 'Lưu sự kiện'}
-              </PrimaryButton>
-            </div>
-          </div>
+          <FormActions onCancel={closeForm} saving={submitting} />
         </HeritageForm>
       </ModalDialog>
     </div>

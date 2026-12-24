@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { DatabaseBackup, Download, HardDriveDownload, RotateCcw, Upload } from 'lucide-react';
+import { ArchiveRestore, DatabaseBackup, Download } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import {
   createServerBackupApi,
@@ -13,14 +13,9 @@ import {
 } from '../services/backupApi';
 import type { ApiRequestResult } from '../services/apiClient';
 import { downloadJson, todayIso } from '../utils/format';
-import {
-  FeedbackBanner,
-  HeritageCard,
-  IconButton,
-  ModalDialog,
-  PrimaryButton,
-  SecondaryButton,
-} from './ui/Primitives';
+import { ConfirmDialog } from './ui/Dialog';
+import { FeedbackBanner, HeritageCard } from './ui/Primitives';
+import { DangerButton, IconButton, PrimaryButton, SecondaryButton } from './ui/actions';
 
 const KIND_LABEL: Record<ServerBackup['kind'], string> = {
   auto: 'Tự động',
@@ -92,7 +87,10 @@ export const BackupPanel: React.FC<{ onRestored: () => void }> = ({ onRestored }
     try {
       setPending({ source: 'file', label: file.name, content: JSON.parse(await file.text()) });
     } catch {
-      setFeedback({ type: 'error', message: 'Không đọc được file. Hãy chọn đúng file sao lưu .json.' });
+      setFeedback({
+        type: 'error',
+        message: 'Không đọc được file. Hãy chọn đúng file sao lưu .json.',
+      });
     }
   };
 
@@ -126,8 +124,8 @@ export const BackupPanel: React.FC<{ onRestored: () => void }> = ({ onRestored }
     });
 
   return (
-    <HeritageCard className="xl:col-span-4" title="Sao Lưu & Khôi Phục">
-      <div className="space-y-4 text-xs leading-relaxed">
+    <HeritageCard className="xl:col-span-4" title="Sao lưu và khôi phục">
+      <div className="space-y-4 text-sm leading-relaxed">
         {feedback && (
           <FeedbackBanner
             type={feedback.type}
@@ -135,34 +133,31 @@ export const BackupPanel: React.FC<{ onRestored: () => void }> = ({ onRestored }
             onClose={() => setFeedback(null)}
           />
         )}
-        <p className="text-[#A89B87]">
+        <p className="text-muted">
           Máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày và giữ 14 bản gần nhất.
         </p>
         <div className="grid grid-cols-1 gap-2">
-          <PrimaryButton
-            type="button"
-            disabled={busy}
-            onClick={() => void handleCreate()}
-            icon={<DatabaseBackup className="h-4 w-4" />}
-          >
-            Sao lưu trên máy chủ ngay
-          </PrimaryButton>
           <SecondaryButton
-            type="button"
+            disabled={busy}
+            onClick={() => fileInputRef.current?.click()}
+            icon={<ArchiveRestore className="h-4 w-4" />}
+          >
+            Khôi phục từ file
+          </SecondaryButton>
+          <SecondaryButton
             disabled={busy}
             onClick={() => void handleExport()}
             icon={<Download className="h-4 w-4" />}
           >
-            Tải dữ liệu về máy
+            Tải bản sao lưu
           </SecondaryButton>
-          <SecondaryButton
-            type="button"
+          <PrimaryButton
             disabled={busy}
-            onClick={() => fileInputRef.current?.click()}
-            icon={<Upload className="h-4 w-4" />}
+            onClick={() => void handleCreate()}
+            icon={<DatabaseBackup className="h-4 w-4" />}
           >
-            Khôi phục từ file
-          </SecondaryButton>
+            Sao lưu ngay
+          </PrimaryButton>
           <input
             ref={fileInputRef}
             type="file"
@@ -176,42 +171,34 @@ export const BackupPanel: React.FC<{ onRestored: () => void }> = ({ onRestored }
         <div>
           <div className="heritage-label">Bản sao lưu trên máy chủ</div>
           {backups.length === 0 ? (
-            <p className="text-[#918473]">Chưa có bản sao lưu nào.</p>
+            <p className="text-muted">Chưa có bản sao lưu nào.</p>
           ) : (
-            <ul className="max-h-72 divide-y divide-[#C9A45C]/20 overflow-y-auto">
+            <ul className="max-h-72 divide-y divide-line overflow-y-auto">
               {backups.map((item) => {
                 const label = new Date(item.createdAt).toLocaleString('vi-VN');
                 return (
                   <li key={item.fileName} className="flex items-center justify-between gap-2 py-2">
                     <div>
-                      <div className="font-semibold text-[#FAF4E6]">{label}</div>
-                      <div className="text-[#A89B87]">
+                      <div className="font-semibold text-strong">{label}</div>
+                      <div className="text-muted">
                         {KIND_LABEL[item.kind]}, {Math.max(1, Math.round(item.size / 1024))} KB
                       </div>
                     </div>
                     <div className="flex shrink-0 gap-1.5">
                       <IconButton
-                        type="button"
-                        variant="neutral"
+                        icon={Download}
+                        label={`Tải bản sao lưu ${label}`}
                         disabled={busy}
-                        title="Tải bản này về máy"
-                        aria-label={`Tải bản sao lưu ${label}`}
                         onClick={() => void handleDownload(item.fileName)}
-                      >
-                        <HardDriveDownload className="h-3.5 w-3.5" />
-                      </IconButton>
+                      />
                       <IconButton
-                        type="button"
-                        variant="neutral"
+                        icon={ArchiveRestore}
+                        label={`Khôi phục bản sao lưu ${label}`}
                         disabled={busy}
-                        title="Khôi phục bản này"
-                        aria-label={`Khôi phục bản sao lưu ${label}`}
                         onClick={() =>
                           setPending({ source: 'server', label, fileName: item.fileName })
                         }
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                      </IconButton>
+                      />
                     </div>
                   </li>
                 );
@@ -221,26 +208,21 @@ export const BackupPanel: React.FC<{ onRestored: () => void }> = ({ onRestored }
         </div>
       </div>
 
-      <ModalDialog
+      <ConfirmDialog
         open={pending !== null}
         onClose={() => !busy && setPending(null)}
-        title="Khôi phục dữ liệu?"
-        subtitle={pending?.label}
-        maxWidthClass="max-w-md"
-      >
-        <p className="text-sm leading-relaxed">
-          Toàn bộ dữ liệu hiện tại sẽ được thay bằng dữ liệu trong bản sao lưu này. Hệ thống tự lưu
-          một bản của dữ liệu hiện tại trước khi thay.
-        </p>
-        <div className="mt-5 flex justify-end gap-2">
-          <SecondaryButton type="button" disabled={busy} onClick={() => setPending(null)}>
-            Hủy
-          </SecondaryButton>
-          <PrimaryButton type="button" disabled={busy} onClick={() => void handleRestore()}>
+        title={`Khôi phục dữ liệu từ bản ${pending?.label}?`}
+        message="Toàn bộ dữ liệu hiện tại sẽ được thay bằng dữ liệu trong bản sao lưu này. Ứng dụng tự giữ lại một bản của dữ liệu hiện tại trước khi thay."
+        confirm={
+          <DangerButton
+            icon={<ArchiveRestore className="h-4 w-4" />}
+            disabled={busy}
+            onClick={() => void handleRestore()}
+          >
             {busy ? 'Đang khôi phục...' : 'Khôi phục'}
-          </PrimaryButton>
-        </div>
-      </ModalDialog>
+          </DangerButton>
+        }
+      />
     </HeritageCard>
   );
 };

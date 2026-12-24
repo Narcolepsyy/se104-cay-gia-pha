@@ -1,25 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, CalendarHeart, Flower2, Pencil, Save, Wallet } from 'lucide-react';
+import { Calendar, CalendarHeart, Flower2, Wallet } from 'lucide-react';
 import { createDeathApi, deleteDeathApi, updateDeathApi } from '../services/deathApi';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { KetThuc } from '../types/models';
 import { condolencePaid } from '../utils/fund';
 import { formatDateTimeVN, isValidDateInput, nowDateTimeLocal } from '../utils/format';
 import { formatLunarShort, solarIsoToLunar } from '../utils/lunar';
-import { revealForm } from '../utils/revealForm';
+import { focusFirstField, revealForm } from '../utils/revealForm';
+import { guardUnsaved } from '../utils/unsaved';
 import { checkDate, collectErrors, requireChoice, type FieldErrors } from '../utils/validate';
+import { useUnsaved } from '../hooks/useUnsaved';
 import { DateInput } from '../components/ui/DateInput';
-import { Field, HeritageForm, RequiredNote } from '../components/ui/Field';
-import {
-  FeedbackBanner,
-  HeritageCard,
-  IconButton,
-  InlineDeleteConfirm,
-  PageHeader,
-  PrimaryButton,
-  SecondaryButton,
-  StatusBadge,
-} from '../components/ui/Primitives';
+import { DeleteButton } from '../components/ui/Dialog';
+import { Field, HeritageForm } from '../components/ui/Field';
+import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
+import { EditButton, FormActions, SecondaryButton } from '../components/ui/actions';
 
 const DEFAULT_WORSHIP_PLACE = 'Từ đường dòng họ';
 
@@ -54,6 +49,14 @@ export const RecordDeathPage: React.FC = () => {
     null
   );
   const formRef = useRef<HTMLDivElement>(null);
+  const unsaved = useUnsaved<HTMLFormElement>([
+    maThanhVien,
+    ngayGioMat,
+    maNguyenNhan,
+    maDiaDiem,
+    maNguoiChuTri,
+    diaDiemCung,
+  ]);
 
   useEffect(() => {
     void refreshDatabase();
@@ -89,6 +92,7 @@ export const RecordDeathPage: React.FC = () => {
     setMaNguoiChuTri('');
     setDiaDiemCung(DEFAULT_WORSHIP_PLACE);
     setErrors({});
+    unsaved.settle();
   };
 
   const startEdit = (record: KetThuc) => {
@@ -102,6 +106,7 @@ export const RecordDeathPage: React.FC = () => {
     setDiaDiemCung(anniversary?.diaDiem ?? DEFAULT_WORSHIP_PLACE);
     setErrors({});
     setFeedback(null);
+    unsaved.settle();
     revealForm(formRef.current);
   };
 
@@ -146,6 +151,7 @@ export const RecordDeathPage: React.FC = () => {
       // Sự kiện khác có thể đã đổi người chủ trì hoặc được gỡ
       void refreshDatabase();
       resetForm();
+      focusFirstField(formRef.current);
       setFeedback({ type: 'success', message: res.message });
     } else {
       setErrors(res.fieldErrors ?? {});
@@ -167,7 +173,7 @@ export const RecordDeathPage: React.FC = () => {
     <div>
       <PageHeader
         badge="Hồ sơ hậu sự"
-        title="Ghi Nhận Kết Thúc (Qua Đời)"
+        title="Ghi nhận kết thúc (qua đời)"
         subtitle="Nhập ngày giờ mất theo Dương lịch; trạng thái thành viên và ngày giỗ Âm lịch hằng năm được cập nhật theo."
         actions={
           <>
@@ -176,7 +182,7 @@ export const RecordDeathPage: React.FC = () => {
                 icon={<CalendarHeart className="h-4 w-4" />}
                 onClick={() => navigate('su-kien')}
               >
-                Xem Lịch Giỗ
+                Xem lịch giỗ
               </SecondaryButton>
             )}
             {canWrite('quy-dong-ho') && (
@@ -189,7 +195,7 @@ export const RecordDeathPage: React.FC = () => {
                   })
                 }
               >
-                Lập Phiếu Chi Phúng Viếng
+                Lập phiếu phúng viếng
               </SecondaryButton>
             )}
           </>
@@ -208,12 +214,17 @@ export const RecordDeathPage: React.FC = () => {
         <HeritageCard
           title={
             editing
-              ? `Sửa Hồ Sơ Kết Thúc ${editing.maKetThuc}`
-              : 'Phiếu Ghi Nhận Qua Đời & Khởi Tạo Lịch Giỗ'
+              ? `Sửa hồ sơ kết thúc ${editing.maKetThuc}`
+              : 'Phiếu ghi nhận qua đời và tạo lịch giỗ'
           }
           subtitle="Khi lưu, thành viên chuyển sang Đã mất và lễ giỗ Âm lịch được tạo hoặc đổi theo ngày mất."
         >
-          <HeritageForm errors={errors} onSubmit={handleSubmit} className="space-y-4">
+          <HeritageForm
+            errors={errors}
+            unsaved={unsaved}
+            onSubmit={handleSubmit}
+            className="space-y-4"
+          >
             <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-3">
               <Field label="Thành viên" required error={errors.maThanhVien}>
                 <select
@@ -240,8 +251,8 @@ export const RecordDeathPage: React.FC = () => {
 
               <div>
                 <div className="heritage-label">Ngày giỗ Âm lịch quy đổi tự động</div>
-                <div className="flex min-h-[2.7rem] items-center gap-2 rounded-[2px] border border-[#D4B16A]/50 bg-[#271F11] px-3 py-1.5 text-sm font-bold text-[#F5DC9F]">
-                  <Calendar className="h-4 w-4 shrink-0 text-[#E5C682]" />
+                <div className="flex min-h-[2.7rem] items-center gap-2 rounded-[2px] border border-line-strong bg-raised px-3 py-1.5 text-sm font-bold text-strong">
+                  <Calendar className="h-4 w-4 shrink-0 text-muted" />
                   <span>
                     {previewLunar
                       ? `${String(previewLunar.day).padStart(2, '0')} tháng ${String(
@@ -317,26 +328,14 @@ export const RecordDeathPage: React.FC = () => {
               </Field>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#C9A45C]/18 pt-4">
-              <RequiredNote />
-              <div className="flex gap-2">
-                {editing && (
-                  <SecondaryButton type="button" onClick={resetForm}>
-                    Hủy sửa
-                  </SecondaryButton>
-                )}
-                <PrimaryButton type="submit" saving={saving} icon={<Save className="h-4 w-4" />}>
-                  {editing ? 'Lưu thay đổi' : 'Lưu hồ sơ kết thúc'}
-                </PrimaryButton>
-              </div>
-            </div>
+            <FormActions onCancel={resetForm} saving={saving} />
           </HeritageForm>
         </HeritageCard>
       </div>
 
       <HeritageCard
         className="mt-6"
-        title="Danh Sách Hồ Sơ Kết Thúc & Lịch Giỗ Đã Khởi Tạo"
+        title="Hồ sơ kết thúc và lịch giỗ đã tạo"
         badge={`${treeDeaths.length} hồ sơ`}
         bodyClassName="p-0"
       >
@@ -344,21 +343,21 @@ export const RecordDeathPage: React.FC = () => {
           <table className="archival-table">
             <thead>
               <tr>
-                <th className="px-4 py-3">Mã</th>
-                <th className="px-4 py-3">Họ tên thành viên</th>
-                <th className="px-4 py-3 text-center">Đời</th>
-                <th className="px-4 py-3">Ngày giờ mất (DL)</th>
-                <th className="px-4 py-3">Ngày giỗ (ÂL)</th>
-                <th className="px-4 py-3">Nguyên nhân</th>
-                <th className="px-4 py-3">Địa điểm mai táng</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
+                <th>Mã</th>
+                <th>Họ tên thành viên</th>
+                <th className="text-center">Đời</th>
+                <th>Ngày giờ mất (DL)</th>
+                <th>Ngày giỗ (ÂL)</th>
+                <th>Nguyên nhân</th>
+                <th>Địa điểm mai táng</th>
+                <th className="text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {treeDeaths.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-sm text-[#918473]">
-                    Chưa có hồ sơ kết thúc nào trong cây gia phả hiện hành.
+                  <td colSpan={8} className="cell-empty">
+                    Chưa có hồ sơ kết thúc nào trong cây gia phả này.
                   </td>
                 </tr>
               ) : (
@@ -371,41 +370,38 @@ export const RecordDeathPage: React.FC = () => {
                   const paid = condolencePaid(k, treeExpenses, db.loaiThuChi);
                   return (
                     <tr key={k.maKetThuc}>
-                      <td className="px-4 py-3 font-mono text-xs font-semibold text-[#E5C682]">
-                        {k.maKetThuc}
-                      </td>
-                      <td className="cell-text px-4 py-3 font-semibold text-[#FAF4E6]">
+                      <td className="font-semibold text-muted">{k.maKetThuc}</td>
+                      <td className="cell-text font-semibold text-strong">
                         <span className="inline-flex items-center gap-1.5">
-                          <Flower2 className="h-3.5 w-3.5 text-[#E05259]" />
+                          <Flower2 className="h-4 w-4 shrink-0 text-muted" />
                           {m?.hoTen ?? k.maThanhVien}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-center">
-                        <StatusBadge variant="deceased">Đời {m?.doi ?? '?'}</StatusBadge>
+                      <td className="text-center">
+                        <StatusBadge variant="neutral">Đời {m?.doi ?? '?'}</StatusBadge>
                       </td>
-                      <td className="px-4 py-3 text-[#C8BCA8]">{formatDateTimeVN(k.ngayGioMat)}</td>
-                      <td className="px-4 py-3">
-                        <StatusBadge variant="crimson">
+                      <td className="text-normal">{formatDateTimeVN(k.ngayGioMat)}</td>
+                      <td>
+                        <StatusBadge variant="neutral">
                           {formatLunarShort(
                             gioEv?.ngayAmLich ?? fallbackLunar?.day ?? null,
                             gioEv?.thangAmLich ?? fallbackLunar?.month ?? null
                           )}
                         </StatusBadge>
                       </td>
-                      <td className="px-4 py-3 text-xs text-[#C8BCA8]">
-                        {nn?.tenNguyenNhan ?? '—'}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-[#C8BCA8]">{dd?.tenDiaDiem ?? '—'}</td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="text-normal">{nn?.tenNguyenNhan ?? '—'}</td>
+                      <td className="text-normal">{dd?.tenDiaDiem ?? '—'}</td>
+                      <td className="text-right">
                         <div className="inline-flex items-center gap-1.5">
                           {paid.total > 0 && (
-                            <StatusBadge variant="living">Đã chi {paid.codes}</StatusBadge>
+                            <StatusBadge variant="success">Đã chi {paid.codes}</StatusBadge>
                           )}
                           {canWrite('quy-dong-ho') &&
                             (paid.total === 0 || paid.total < dinhMucPhungVieng) && (
-                              <button
-                                type="button"
+                              <SecondaryButton
+                                compact
                                 title="Lập phiếu chi phúng viếng"
+                                icon={<Wallet className="h-4 w-4" />}
                                 onClick={() =>
                                   navigate('quy-dong-ho', {
                                     screen: 'quy-dong-ho',
@@ -413,22 +409,19 @@ export const RecordDeathPage: React.FC = () => {
                                     condolence: true,
                                   })
                                 }
-                                className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#52AC9C]/55 bg-[#142A26] px-2.5 text-xs font-semibold text-[#7BD4C2] transition hover:border-[#52AC9C]"
                               >
-                                <Wallet className="h-3.5 w-3.5" />{' '}
                                 {paid.total > 0 ? 'Chi thêm' : 'Phúng viếng'}
-                              </button>
+                              </SecondaryButton>
                             )}
-                          <IconButton
-                            type="button"
-                            title={`Sửa hồ sơ kết thúc của ${m?.hoTen}`}
-                            aria-label={`Sửa hồ sơ kết thúc của ${m?.hoTen}`}
-                            onClick={() => startEdit(k)}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </IconButton>
-                          <InlineDeleteConfirm
-                            title={`Xóa hồ sơ kết thúc của ${m?.hoTen}`}
+                          <EditButton
+                            iconOnly
+                            what={`hồ sơ kết thúc của ${m?.hoTen}`}
+                            onClick={() => guardUnsaved(() => startEdit(k))}
+                          />
+                          <DeleteButton
+                            iconOnly
+                            what={`hồ sơ kết thúc của ${m?.hoTen}`}
+                            consequence="Thành viên trở lại trạng thái Còn sống và lễ giỗ đã tạo bị xóa theo, không lấy lại được. Người đã có phiếu chi phúng viếng thì phải xóa phiếu chi trước."
                             onConfirm={() => void handleDelete(k)}
                           />
                         </div>

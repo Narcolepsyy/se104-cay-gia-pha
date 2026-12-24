@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { GitBranch, Pencil, RotateCcw, Save, Search, UserPlus, X } from 'lucide-react';
+import { GitBranch, Search } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { ThanhVien } from '../types/models';
 import {
@@ -16,19 +16,21 @@ import {
 } from '../utils/admitSelection';
 import { formatDateVN, isValidDateInput, todayIso } from '../utils/format';
 import { checkDate, collectErrors, requireText, type FieldErrors } from '../utils/validate';
-import { revealForm } from '../utils/revealForm';
+import { guardUnsaved } from '../utils/unsaved';
+import { focusFirstField, revealForm } from '../utils/revealForm';
+import { useUnsaved } from '../hooks/useUnsaved';
+import { emitApiToast } from '../services/apiClient';
 import { DateInput } from '../components/ui/DateInput';
-import { Field, HeritageForm, RequiredNote } from '../components/ui/Field';
+import { DeleteButton } from '../components/ui/Dialog';
+import { Field, HeritageForm } from '../components/ui/Field';
 import {
   FeedbackBanner,
+  FieldGroup,
   HeritageCard,
-  IconButton,
-  InlineDeleteConfirm,
   PageHeader,
-  PrimaryButton,
-  SecondaryButton,
   StatusBadge,
 } from '../components/ui/Primitives';
+import { EditButton, FormActions, SecondaryButton } from '../components/ui/actions';
 
 interface FeedbackState {
   type: 'success' | 'error' | 'info';
@@ -51,7 +53,7 @@ export const AdmitMemberPage: React.FC = () => {
     canAccess,
   } = useGenealogy();
 
-  const initialPrefill = prefill?.screen === 'tiep-nhan' ? prefill : null;
+  const initialPrefill = prefill?.screen === 'tiep-nhan' && !prefill.edit ? prefill : null;
 
   const [selectedTreeId, setSelectedTreeId] = useState(activeTreeId);
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
@@ -80,6 +82,21 @@ export const AdmitMemberPage: React.FC = () => {
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
   const formCardRef = useRef<HTMLDivElement>(null);
+  /** Đang sửa theo yêu cầu từ màn hình khác: xong việc thì quay lại đúng chỗ đó. */
+  const returnAfterEditRef = useRef(false);
+  const unsaved = useUnsaved<HTMLFormElement>([
+    selectedTreeId,
+    maThanhVienCu,
+    maLoaiQuanHe,
+    maChaMeConLai,
+    ngayPhatSinh,
+    hoTen,
+    gioiTinh,
+    ngayGioSinh,
+    maQueQuan,
+    maNgheNghiep,
+    diaChi,
+  ]);
   const skipAutoOtherParentRef = useRef(false);
   const fetchRequestIdRef = useRef(0);
   const prevActiveTreeIdRef = useRef(activeTreeId);
@@ -157,7 +174,11 @@ export const AdmitMemberPage: React.FC = () => {
 
   useEffect(() => {
     if (prefill?.screen === 'tiep-nhan') {
-      if (prefill.memberId) {
+      const target = prefill.edit && membersInTree.find((m) => m.maThanhVien === prefill.memberId);
+      if (target) {
+        handleStartEdit(target);
+        returnAfterEditRef.current = true;
+      } else if (prefill.memberId) {
         setPendingPrefillMemberId(prefill.memberId);
         setMaThanhVienCu(prefill.memberId);
         setStaleAnchorId(null);
@@ -272,6 +293,7 @@ export const AdmitMemberPage: React.FC = () => {
   }, [isChildRelation, selectedOldMember, maChaMeConLai, membersInTree]);
 
   const handleReset = () => {
+    returnAfterEditRef.current = false;
     setEditingMemberId(null);
     setPendingPrefillMemberId(null);
     setStaleAnchorId(null);
@@ -284,9 +306,17 @@ export const AdmitMemberPage: React.FC = () => {
     setMaNgheNghiep(db.ngheNghiep[0]?.maNgheNghiep ?? '');
     setFieldErrors({});
     setFeedback(null);
+    unsaved.settle();
+  };
+
+  const handleCancel = () => {
+    const goBack = returnAfterEditRef.current;
+    handleReset();
+    if (goBack) window.history.back();
   };
 
   const handleStartEdit = (member: ThanhVien) => {
+    returnAfterEditRef.current = false;
     skipAutoOtherParentRef.current = true;
     setEditingMemberId(member.maThanhVien);
     setPendingPrefillMemberId(null);
@@ -315,6 +345,7 @@ export const AdmitMemberPage: React.FC = () => {
     setDiaChi(member.diaChi);
     setFieldErrors({});
     setFeedback(null);
+    unsaved.settle();
     // Đợi form chuyển sang hồ sơ vừa chọn rồi mới đặt con trỏ
     requestAnimationFrame(() => revealForm(formCardRef.current, 'input[name="hoTen"]'));
   };
@@ -338,11 +369,7 @@ export const AdmitMemberPage: React.FC = () => {
 
     setApiConnected(true);
     removeMemberLocal(member.maThanhVien);
-    if (editingMemberId === member.maThanhVien) {
-      setEditingMemberId(null);
-      setHoTen('');
-      setDiaChi('');
-    }
+    if (editingMemberId === member.maThanhVien) handleReset();
     setFeedback({
       type: 'success',
       message: res.message,
@@ -412,16 +439,17 @@ export const AdmitMemberPage: React.FC = () => {
       }
     }
 
-    setFeedback({
-      type: 'success',
-      message: res.message,
-    });
-
-    if (editingMemberId) {
-      setEditingMemberId(null);
+    unsaved.settle();
+    if (returnAfterEditRef.current) {
+      emitApiToast({ type: 'success', message: res.message });
+      window.history.back();
+      return;
     }
+    setFeedback({ type: 'success', message: res.message });
+    setEditingMemberId(null);
     setHoTen('');
     setDiaChi('');
+    focusFirstField(formCardRef.current);
   };
 
   // Cây lớn có hàng nghìn hồ sơ: chỉ dựng một trang bảng, và chỉ dựng lại danh sách chọn khi dữ liệu đổi
@@ -462,8 +490,8 @@ export const AdmitMemberPage: React.FC = () => {
     <div>
       <PageHeader
         badge="Hồ sơ nhân đinh"
-        title="Tiếp Nhận Thành Viên Mới"
-        subtitle="Ghi nhận thành viên mới sinh hoặc mới kết hôn vào cây gia phả; hệ thống tự tính đời."
+        title={editingMember ? 'Sửa hồ sơ thành viên' : 'Tiếp nhận thành viên mới'}
+        subtitle="Ghi nhận thành viên mới sinh hoặc mới kết hôn vào cây gia phả; đời được tính tự động."
         actions={
           <>
             {canAccess('dashboard') && (
@@ -471,7 +499,7 @@ export const AdmitMemberPage: React.FC = () => {
                 icon={<GitBranch className="h-4 w-4" />}
                 onClick={() => navigate('dashboard')}
               >
-                Xem Phả Đồ
+                Xem phả đồ
               </SecondaryButton>
             )}
             {canAccess('tra-cuu') && (
@@ -479,7 +507,7 @@ export const AdmitMemberPage: React.FC = () => {
                 icon={<Search className="h-4 w-4" />}
                 onClick={() => navigate('tra-cuu')}
               >
-                Tra Cứu Thành Viên
+                Tra cứu thành viên
               </SecondaryButton>
             )}
           </>
@@ -498,7 +526,7 @@ export const AdmitMemberPage: React.FC = () => {
           type={feedback.type}
           message={
             feedback.details && feedback.details.length > 0
-              ? `${feedback.message} (${feedback.details.join(' • ')})`
+              ? `${feedback.message} (${feedback.details.join('; ')})`
               : feedback.message
           }
           onClose={() => setFeedback(null)}
@@ -507,7 +535,7 @@ export const AdmitMemberPage: React.FC = () => {
 
       <div ref={formCardRef} className="scroll-mt-20">
         <HeritageCard
-          title={editingMember ? `Sửa Hồ Sơ ${editingMember.hoTen}` : 'Hồ Sơ Tiếp Nhận Thành Viên'}
+          title={editingMember ? `Sửa hồ sơ ${editingMember.hoTen}` : 'Hồ sơ tiếp nhận thành viên'}
           subtitle="Thủy tổ là đời 1; con thêm một đời so với cha mẹ; vợ hoặc chồng cùng đời với nhau."
           badge={
             editingMemberId
@@ -519,8 +547,16 @@ export const AdmitMemberPage: React.FC = () => {
                   : 'Chưa chọn thành viên cũ'
           }
         >
-          <HeritageForm errors={fieldErrors} onSubmit={handleSubmit} className="space-y-5">
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-[1.25fr_1.35fr_0.7fr_1.1fr]">
+          <HeritageForm
+            errors={fieldErrors}
+            unsaved={unsaved}
+            onSubmit={handleSubmit}
+            className="space-y-4"
+          >
+            <FieldGroup
+              title="Quan hệ với thành viên cũ"
+              className="grid grid-cols-1 items-start gap-x-4 gap-y-3 md:grid-cols-2 lg:grid-cols-3"
+            >
               <Field label="Cây gia phả" required>
                 <select
                   value={selectedTreeId}
@@ -602,7 +638,7 @@ export const AdmitMemberPage: React.FC = () => {
                 error={fieldErrors.maChaMeConLai}
                 hint={
                   inferredParentsPreview &&
-                  `Cha: ${inferredParentsPreview.cha} · Mẹ: ${inferredParentsPreview.me}`
+                  `Cha: ${inferredParentsPreview.cha}, mẹ: ${inferredParentsPreview.me}`
                 }
               >
                 <select
@@ -619,9 +655,25 @@ export const AdmitMemberPage: React.FC = () => {
                   ))}
                 </select>
               </Field>
-            </div>
 
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-4">
+              <Field label="Ngày phát sinh quan hệ" required error={fieldErrors.ngayPhatSinh}>
+                <DateInput value={ngayPhatSinh} onChange={setNgayPhatSinh} />
+              </Field>
+
+              <Field label="Đời (tự tính)">
+                <input
+                  type="text"
+                  readOnly
+                  value={computedDoi !== null ? `Đời ${computedDoi}` : 'Chọn thành viên cũ trước'}
+                  className="heritage-input font-bold text-strong"
+                />
+              </Field>
+            </FieldGroup>
+
+            <FieldGroup
+              title="Thông tin cá nhân"
+              className="grid grid-cols-1 items-start gap-x-4 gap-y-3 md:grid-cols-2 lg:grid-cols-4"
+            >
               <Field className="lg:col-span-2" label="Họ và tên" required error={fieldErrors.hoTen}>
                 <input
                   type="text"
@@ -654,17 +706,6 @@ export const AdmitMemberPage: React.FC = () => {
                 </select>
               </Field>
 
-              <Field label="Đời (tự tính)">
-                <input
-                  type="text"
-                  readOnly
-                  value={computedDoi !== null ? `Đời ${computedDoi}` : 'Chọn thành viên cũ trước'}
-                  className="heritage-input font-bold text-[#EBD197]"
-                />
-              </Field>
-            </div>
-
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-4">
               <Field label="Ngày giờ sinh" required error={fieldErrors.ngayGioSinh}>
                 <DateInput
                   withTime
@@ -676,10 +717,6 @@ export const AdmitMemberPage: React.FC = () => {
                     }
                   }}
                 />
-              </Field>
-
-              <Field label="Ngày phát sinh quan hệ" required error={fieldErrors.ngayPhatSinh}>
-                <DateInput value={ngayPhatSinh} onChange={setNgayPhatSinh} />
               </Field>
 
               <Field label="Quê quán" required error={fieldErrors.maQueQuan}>
@@ -709,11 +746,9 @@ export const AdmitMemberPage: React.FC = () => {
                   ))}
                 </select>
               </Field>
-            </div>
 
-            <div className="grid grid-cols-1 items-end gap-4 lg:grid-cols-12">
               <Field
-                className="lg:col-span-7"
+                className="lg:col-span-2"
                 label="Địa chỉ thường trú"
                 error={fieldErrors.diaChi}
               >
@@ -726,57 +761,25 @@ export const AdmitMemberPage: React.FC = () => {
                   className="heritage-input"
                 />
               </Field>
-              <div className="flex flex-wrap gap-2.5 lg:col-span-5 lg:justify-end">
-                {editingMemberId ? (
-                  <SecondaryButton
-                    type="button"
-                    onClick={handleReset}
-                    icon={<X className="h-4 w-4" />}
-                    disabled={isSubmitting}
-                  >
-                    Hủy sửa
-                  </SecondaryButton>
-                ) : (
-                  <SecondaryButton
-                    type="button"
-                    onClick={handleReset}
-                    icon={<RotateCcw className="h-4 w-4" />}
-                    disabled={isSubmitting}
-                  >
-                    Nhập lại
-                  </SecondaryButton>
-                )}
-                <PrimaryButton
-                  type="submit"
-                  saving={isSubmitting}
-                  icon={<Save className="h-4 w-4" />}
-                >
-                  {editingMemberId ? 'Lưu thay đổi' : 'Lưu hồ sơ thành viên'}
-                </PrimaryButton>
-              </div>
-            </div>
-            <RequiredNote />
+            </FieldGroup>
+
+            <FormActions onCancel={handleCancel} saving={isSubmitting} />
           </HeritageForm>
         </HeritageCard>
       </div>
 
       <HeritageCard
         className="mt-6"
-        title="Danh Sách Thành Viên"
+        title="Danh sách thành viên"
         subtitle={
           isSyncing
             ? 'Đang tải danh sách thành viên...'
             : `Hiển thị ${displayedMembers.length} trên ${matchedMembers.length} hồ sơ của cây gia phả đang chọn`
         }
-        headerRight={
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#D4B16A]">
-            <UserPlus className="h-3.5 w-3.5 text-[#E5C682]" /> Tổng: {membersInTree.length} thành
-            viên
-          </span>
-        }
+        badge={`${membersInTree.length} thành viên`}
         bodyClassName="p-0"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
           <input
             type="search"
             aria-label="Lọc danh sách thành viên"
@@ -789,12 +792,11 @@ export const AdmitMemberPage: React.FC = () => {
             className="heritage-input max-w-xs"
           />
           {pageCount > 1 && (
-            <div className="flex items-center gap-2 text-xs text-[#C8BCA8]">
+            <div className="flex items-center gap-2 text-sm text-normal">
               <SecondaryButton
-                type="button"
                 disabled={currentPage === 1}
                 onClick={() => setListPage(currentPage - 1)}
-                className="px-3 py-1 text-xs"
+                compact
               >
                 Trước
               </SecondaryButton>
@@ -802,10 +804,9 @@ export const AdmitMemberPage: React.FC = () => {
                 Trang {currentPage}/{pageCount}
               </span>
               <SecondaryButton
-                type="button"
                 disabled={currentPage === pageCount}
                 onClick={() => setListPage(currentPage + 1)}
-                className="px-3 py-1 text-xs"
+                compact
               >
                 Sau
               </SecondaryButton>
@@ -816,16 +817,16 @@ export const AdmitMemberPage: React.FC = () => {
           <table className="archival-table">
             <thead>
               <tr>
-                <th className="px-4 py-3">Mã</th>
-                <th className="px-4 py-3">Họ và tên</th>
-                <th className="px-4 py-3">Giới tính</th>
-                <th className="px-4 py-3">Ngày sinh</th>
-                <th className="px-4 py-3 text-center">Đời</th>
-                <th className="px-4 py-3">Quan hệ với thành viên cũ</th>
-                <th className="px-4 py-3">Cha / Mẹ</th>
-                <th className="px-4 py-3">Quê quán</th>
-                <th className="px-4 py-3">Trạng thái</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
+                <th>Mã</th>
+                <th>Họ và tên</th>
+                <th>Giới tính</th>
+                <th>Ngày sinh</th>
+                <th className="text-center">Đời</th>
+                <th>Quan hệ với thành viên cũ</th>
+                <th>Cha / Mẹ</th>
+                <th>Quê quán</th>
+                <th>Trạng thái</th>
+                <th className="text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -839,41 +840,37 @@ export const AdmitMemberPage: React.FC = () => {
                   chaM || meM ? `${chaM?.hoTen ?? '—'} / ${meM?.hoTen ?? '—'}` : '—';
                 return (
                   <tr key={m.maThanhVien}>
-                    <td className="px-4 py-3 font-mono text-xs font-semibold text-[#E5C682]">
-                      {m.maThanhVien}
+                    <td className="font-semibold text-muted">{m.maThanhVien}</td>
+                    <td className="cell-text font-semibold text-strong">{m.hoTen}</td>
+                    <td className="text-normal">{m.gioiTinh}</td>
+                    <td className="text-normal">{formatDateVN(m.ngayGioSinh)}</td>
+                    <td className="text-center">
+                      <StatusBadge variant="neutral">Đời {m.doi}</StatusBadge>
                     </td>
-                    <td className="cell-text px-4 py-3 font-semibold text-[#FAF4E6]">{m.hoTen}</td>
-                    <td className="px-4 py-3 text-[#C8BCA8]">{m.gioiTinh}</td>
-                    <td className="px-4 py-3 text-[#C8BCA8]">{formatDateVN(m.ngayGioSinh)}</td>
-                    <td className="px-4 py-3 text-center">
-                      <StatusBadge variant="gold">Đời {m.doi}</StatusBadge>
-                    </td>
-                    <td className="cell-text px-4 py-3 text-xs text-[#B5A894]">
+                    <td className="cell-text text-normal">
                       {oldM ? `${rel?.tenLoaiQuanHe ?? ''} của ${oldM.hoTen}` : 'Thủy tổ Đời 1'}
                     </td>
-                    <td className="cell-text px-4 py-3 text-xs text-[#B5A894]">{parentLabel}</td>
-                    <td className="px-4 py-3 text-[#C8BCA8]">{qq?.tenQueQuan ?? '—'}</td>
-                    <td className="px-4 py-3">
-                      <StatusBadge variant={m.trangThai === 'Còn sống' ? 'living' : 'deceased'}>
+                    <td className="cell-text text-normal">{parentLabel}</td>
+                    <td className="text-normal">{qq?.tenQueQuan ?? '—'}</td>
+                    <td>
+                      <StatusBadge variant={m.trangThai === 'Còn sống' ? 'success' : 'neutral'}>
                         {m.trangThai}
                       </StatusBadge>
                     </td>
-                    <td className="px-4 py-3">
+                    <td>
                       <div className="flex items-center justify-end gap-1.5">
-                        <IconButton
-                          type="button"
-                          title={`Sửa ${m.hoTen}`}
-                          aria-label={`Sửa ${m.hoTen}`}
+                        <EditButton
+                          iconOnly
+                          what={`hồ sơ ${m.hoTen}`}
                           disabled={deletingMemberId === m.maThanhVien}
-                          onClick={() => handleStartEdit(m)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </IconButton>
-                        <InlineDeleteConfirm
-                          title={`Xóa ${m.hoTen}`}
-                          onConfirm={() => {
-                            void handleDeleteMember(m);
-                          }}
+                          onClick={() => guardUnsaved(() => handleStartEdit(m))}
+                        />
+                        <DeleteButton
+                          iconOnly
+                          what={`thành viên ${m.maThanhVien}, ${m.hoTen}`}
+                          consequence="Hồ sơ bị xóa hẳn, không lấy lại được. Người đã có con, vợ chồng, thành tích, sự kiện hoặc phiếu quỹ thì phải xóa các mục đó trước."
+                          disabled={deletingMemberId === m.maThanhVien}
+                          onConfirm={() => void handleDeleteMember(m)}
                         />
                       </div>
                     </td>
