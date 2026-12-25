@@ -20,7 +20,7 @@ Light is the default. `Alt+T` or the header button switches to dark. Both themes
 | `success`, `warning`, `danger` | State text, always with words | `#1c6b45`, `#6f5500`, `#b0430a` | `#7fd1a6`, `#e8cb62`, `#f5a462` |
 | `page`, `panel`, `raised`, `well`, `field` | Background, card, table head, inset, input | neutral grey and white | neutral black |
 | `line`, `line-strong` | Dividers, control borders (at least 3:1) | `#e5e2e1`, `#8c8482` | `#353131`, `#7f7674` |
-| `branch` | Pedigree lines | `#b3aba8` | `#6b6361` |
+| `carved`, `branch` | Pedigree plaque frames, pedigree lines | `#564b49`, `#857a77` | `#a39895`, `#8a7f7c` |
 | `menu*` | Side menu, dark in both themes | `#211c1c` | `#0c0b0b` |
 
 - Logo red is the only action and selection colour. It fills small areas (buttons, the active menu item), never a page or card background, and is never used for body text or amounts.
@@ -88,4 +88,5 @@ Panels fade in (`animate-unfurl`), and leaves or embers drift behind the login p
 - **Desktop (1280 px and wider)**: dark menu with an icon and a short label per screen (`components/layout/menu.ts`; the shortcut is in the tooltip and the `F1` dialog), top bar, content up to about 1360 px. Tables fit 1366 px without sideways scrolling.
 - **Shape**: cards use `rounded-panel` (16 px), buttons and inputs `rounded-control` (10 px), badges are pills.
 - **Pedigree**: the tree gets the whole width and, from 1024 px, exactly the height left under the top bar; it scrolls and drags inside its own frame. The key figures are one line above it. Charts, death anniversaries, longevity feasts and the family note are in a panel that slides in from the right ("Thống kê, lịch giỗ"); the button shows a count when an anniversary is near. "Xem toàn cây" switches to name-only plaques sized to fit the frame. Searching scrolls to the first match and marks it; Enter or the Người trước, Người kế tiếp buttons step through the rest.
+- **Carved strokes**: the pedigree is drawn like the lettering of the seal logo: thick lines, square turns, slightly uneven edges and small cut corners. `utils/carved.ts` makes these shapes as `clip-path` polygons, so they take token colours and keep their stroke at any size; the same member always gets the same cut. Initials are small seals: red for men, pale red for women and spouses, dark for the deceased. Only the pedigree and these initials use the carved look; forms and tables stay plain.
 - **Mobile (390 px)**: menu drawer, bottom bar, stacked forms; wide tables scroll inside their card.

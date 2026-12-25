@@ -31,6 +31,7 @@ import {
   getNextAnniversaryInfo,
 } from '../utils/lunar';
 import { topLayer } from '../hooks/useFocusTrap';
+import { CARVED_BAR, CARVED_FRAME, CARVED_POST, variantOf } from '../utils/carved';
 import { isTyping } from '../utils/shortcuts';
 import { playBloodlineChime, playSealStamp, playWoodClick } from '../utils/gameAudio';
 import { AncestralAvatar, PedigreeLegendBar } from '../components/ui/ArchivalComponents';
@@ -85,13 +86,15 @@ const ArchivalPlaque: React.FC<{
     const deceased = member.trangThai === 'Đã mất';
     const lifespan = `${birthYear} – ${deceased ? deathYear || 'đã mất' : 'nay'}`;
 
-    const cardTone = isCurrentMatch
-      ? 'border-action bg-action-soft ring-4 ring-action'
-      : isSelected || isInLineage || isHighlighted
-        ? 'border-action bg-panel ring-1 ring-action'
-        : deceased
-          ? 'border-line bg-raised hover:border-line-strong'
-          : 'border-line bg-panel hover:border-line-strong';
+    const marked = isCurrentMatch || isSelected || isInLineage || isHighlighted;
+    const strokeTone = marked ? 'bg-action' : 'bg-carved group-hover:bg-strong';
+    const fillTone = isCurrentMatch
+      ? 'bg-action-soft'
+      : deceased && !marked
+        ? 'bg-raised'
+        : 'bg-panel';
+    const strokeWidth = isCurrentMatch ? 6 : marked ? 4.5 : 3;
+    const cut = variantOf(member.maThanhVien);
 
     return (
       <button
@@ -102,10 +105,20 @@ const ArchivalPlaque: React.FC<{
         onClick={() => onSelect(member)}
         onMouseEnter={() => onHoverChange(member.maThanhVien, member.doi)}
         onMouseLeave={() => onHoverChange(null)}
-        className={`group seal-press relative rounded-xl border shadow-card ${
-          compact ? 'w-[5.4rem] px-1 py-1.5 text-center' : 'w-[14.5rem] px-3 py-2.5 text-left'
-        } ${isDimmed ? 'opacity-40' : ''} ${cardTone}`}
+        className={`group seal-press relative isolate rounded-control ${
+          compact ? 'w-[5.6rem] px-1.5 py-2 text-center' : 'w-[14.5rem] px-3.5 py-3 text-left'
+        } ${isDimmed ? 'opacity-40' : ''}`}
       >
+        <span
+          aria-hidden="true"
+          className={`absolute inset-0 -z-10 transition-colors ${strokeTone}`}
+          style={{ clipPath: CARVED_FRAME.outer[cut] }}
+        >
+          <span
+            className={`absolute ${fillTone}`}
+            style={{ inset: strokeWidth, clipPath: CARVED_FRAME.inner[cut] }}
+          />
+        </span>
         {compact ? (
           <span className="block text-[0.9375rem] font-bold leading-tight text-strong">
             {member.hoTen}
@@ -132,7 +145,6 @@ const ArchivalPlaque: React.FC<{
                 hoTen={member.hoTen}
                 gioiTinh={member.gioiTinh}
                 trangThai={member.trangThai}
-                doi={member.doi}
                 isSpouse={isSpouse}
                 size="sm"
               />
@@ -684,7 +696,7 @@ export const DashboardTreePage: React.FC = () => {
               <React.Fragment key={sp.maThanhVien}>
                 <div className="flex items-center" title="Vợ chồng">
                   <div
-                    className={`h-[1.5px] ${overview ? 'w-0.5' : 'w-2.5'} ${
+                    className={`h-1 ${overview ? 'w-1' : 'w-3'} ${
                       primaryInLineage && spInLineage ? 'bg-action' : 'bg-branch'
                     }`}
                   />
@@ -695,7 +707,7 @@ export const DashboardTreePage: React.FC = () => {
                     }`}
                   />
                   <div
-                    className={`h-[1.5px] ${overview ? 'w-0.5' : 'w-2.5'} ${
+                    className={`h-1 ${overview ? 'w-1' : 'w-3'} ${
                       primaryInLineage && spInLineage ? 'bg-action' : 'bg-branch'
                     }`}
                   />
@@ -721,7 +733,10 @@ export const DashboardTreePage: React.FC = () => {
 
         {unit.children.length > 0 && (
           <div className="flex flex-col items-center">
-            <div className={`w-px bg-branch ${overview ? 'h-4' : 'h-7'}`} />
+            <div
+              className={`-my-0.5 w-1 bg-branch ${overview ? 'h-5' : 'h-8'}`}
+              style={{ clipPath: CARVED_POST }}
+            />
             <div
               className={`relative flex items-start justify-center ${overview ? 'gap-2' : 'gap-6'}`}
             >
@@ -736,14 +751,18 @@ export const DashboardTreePage: React.FC = () => {
                   >
                     {!isOnly && (
                       <div
-                        className="absolute top-0 h-px bg-branch"
+                        className="absolute top-0 h-1 bg-branch"
                         style={{
-                          left: isFirst ? '50%' : overview ? '-4px' : '-12px',
-                          right: isLast ? '50%' : overview ? '-4px' : '-12px',
+                          clipPath: CARVED_BAR,
+                          left: isFirst ? 'calc(50% - 2px)' : overview ? '-5px' : '-13px',
+                          right: isLast ? 'calc(50% - 2px)' : overview ? '-5px' : '-13px',
                         }}
                       />
                     )}
-                    <div className={`w-px bg-branch ${overview ? 'h-4' : 'h-7'}`} />
+                    <div
+                      className={`-mb-0.5 w-1 bg-branch ${overview ? 'h-[1.125rem]' : 'h-[1.875rem]'}`}
+                      style={{ clipPath: CARVED_POST }}
+                    />
                     {renderUnit(child)}
                   </div>
                 );
@@ -1041,9 +1060,7 @@ export const DashboardTreePage: React.FC = () => {
                         !activeLineageIds.has(seg.source) &&
                         !activeLineageIds.has(seg.target);
                       const midX = (seg.x1 + seg.x2) / 2;
-                      const arcLift = Math.min(48, Math.max(18, Math.abs(seg.x2 - seg.x1) * 0.08));
-                      const ctrlY = Math.min(seg.y1, seg.y2) - arcLift;
-                      const knotY = 0.25 * seg.y1 + 0.5 * ctrlY + 0.25 * seg.y2;
+                      const topY = Math.min(seg.y1, seg.y2) - (overview ? 8 : 14);
                       const stroke = bothInLineage ? 'var(--action)' : 'var(--branch)';
                       return (
                         <g
@@ -1052,16 +1069,13 @@ export const DashboardTreePage: React.FC = () => {
                           opacity={dimmed ? 0.25 : bothInLineage ? 1 : 0.72}
                         >
                           <path
-                            d={`M ${seg.x1} ${seg.y1} Q ${midX} ${ctrlY} ${seg.x2} ${seg.y2}`}
+                            d={`M ${seg.x1} ${seg.y1} V ${topY} H ${seg.x2} V ${seg.y2}`}
                             fill="none"
                             stroke={stroke}
-                            strokeWidth={bothInLineage ? 2.2 : 1.5}
-                            strokeDasharray="6 4"
+                            strokeWidth={4}
+                            strokeDasharray="9 5"
                           />
-                          <polygon
-                            points={`${midX},${knotY - 5} ${midX + 5},${knotY} ${midX},${knotY + 5} ${midX - 5},${knotY}`}
-                            fill={stroke}
-                          />
+                          <rect x={midX - 5} y={topY - 5} width={10} height={10} fill={stroke} />
                         </g>
                       );
                     })}

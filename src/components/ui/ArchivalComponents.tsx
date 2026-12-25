@@ -1,5 +1,6 @@
 import React from 'react';
 import type { GioiTinh, TrangThaiThanhVien } from '../../types/models';
+import { CARVED_SEAL, variantOf } from '../../utils/carved';
 import { MarriageKnotIcon, MemorialLotusIcon } from './ArchivalIcons';
 
 function getVietnameseGivenInitial(hoTen: string): string {
@@ -12,10 +13,9 @@ export const AncestralAvatar: React.FC<{
   hoTen: string;
   gioiTinh: GioiTinh;
   trangThai: TrangThaiThanhVien;
-  doi: number;
   isSpouse?: boolean;
   size?: 'sm' | 'md' | 'lg';
-}> = ({ hoTen, gioiTinh, trangThai, doi, isSpouse = false, size = 'sm' }) => {
+}> = ({ hoTen, gioiTinh, trangThai, isSpouse = false, size = 'sm' }) => {
   const initial = getVietnameseGivenInitial(hoTen);
   const deceased = trangThai === 'Đã mất';
 
@@ -23,27 +23,18 @@ export const AncestralAvatar: React.FC<{
     size === 'lg' ? 'h-12 w-12 text-lg' : size === 'md' ? 'h-9 w-9 text-sm' : 'h-7 w-7 text-sm';
 
   const toneClass = deceased
-    ? 'border-line-strong bg-raised text-normal'
-    : doi === 1 && !isSpouse
-      ? 'border-action bg-action-soft text-action'
-      : isSpouse || gioiTinh === 'Nữ'
-        ? 'border-line-strong bg-field text-normal'
-        : 'border-line-strong bg-raised text-strong';
+    ? 'bg-carved text-panel'
+    : isSpouse || gioiTinh === 'Nữ'
+      ? 'bg-action-soft text-action'
+      : 'bg-action-fill text-on-fill';
 
   return (
     <div
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full border font-bold select-none ${dims} ${toneClass}`}
+      className={`relative inline-flex shrink-0 items-center justify-center font-bold select-none ${dims} ${toneClass}`}
+      style={{ clipPath: CARVED_SEAL[variantOf(hoTen)] }}
       aria-hidden="true"
     >
-      <span>{initial}</span>
-      {deceased && (
-        <span
-          className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-line bg-field text-muted"
-          title="Đã mất"
-        >
-          <MemorialLotusIcon size={10} />
-        </span>
-      )}
+      {initial}
     </div>
   );
 };
@@ -64,7 +55,7 @@ export const PedigreeLegendBar: React.FC = () => (
         Vợ chồng
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="inline-block h-0.5 w-4 bg-branch" />
+        <span className="inline-block h-1 w-4 bg-branch" />
         Cha mẹ và con
       </span>
     </div>

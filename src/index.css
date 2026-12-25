@@ -97,6 +97,7 @@
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-branch: var(--branch);
+  --color-carved: var(--carved);
 
   --color-menu: var(--menu);
   --color-menu-hover: var(--menu-hover);
@@ -133,7 +134,8 @@
     --danger-soft: #33200f;
     --line: #353131;
     --line-strong: #7f7674;
-    --branch: #6b6361;
+    --branch: #8a7f7c;
+    --carved: #a39895;
     --menu: #0c0b0b;
     --menu-hover: #242020;
     --menu-line: #2b2727;
@@ -171,7 +173,8 @@
     --danger-soft: #fff1e6;
     --line: #e5e2e1;
     --line-strong: #8c8482;
-    --branch: #b3aba8;
+    --branch: #857a77;
+    --carved: #564b49;
     --menu: #211c1c;
     --menu-hover: #342d2d;
     --menu-line: #3a3232;

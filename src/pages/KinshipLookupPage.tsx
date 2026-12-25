@@ -248,7 +248,6 @@ export const KinshipLookupPage: React.FC = () => {
                   hoTen={result.memberA.hoTen}
                   gioiTinh={result.memberA.gioiTinh}
                   trangThai={result.memberA.trangThai}
-                  doi={result.memberA.doi}
                   size="md"
                 />
               </div>
@@ -272,7 +271,6 @@ export const KinshipLookupPage: React.FC = () => {
                   hoTen={result.memberB.hoTen}
                   gioiTinh={result.memberB.gioiTinh}
                   trangThai={result.memberB.trangThai}
-                  doi={result.memberB.doi}
                   size="md"
                 />
               </div>

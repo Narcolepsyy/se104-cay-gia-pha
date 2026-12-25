@@ -174,7 +174,6 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
               hoTen={member.hoTen}
               gioiTinh={member.gioiTinh}
               trangThai={member.trangThai}
-              doi={member.doi}
               size="lg"
             />
             <div className="min-w-0">
