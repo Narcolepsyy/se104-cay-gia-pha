@@ -4,34 +4,34 @@ Visual system of **Hệ Thống Quản Lý Cây Gia Phả** (Nhóm 16, SE104.R11
 
 Values live in [`src/index.css`](./src/index.css). Pages use token classes (`text-strong`, `bg-panel`, `border-line`…); no page contains a hex colour.
 
-## 1. Themes
+## 1. Theme
 
-Light is the default. `Alt+T` or the header button switches to dark. Both themes use the same token names and the same roles, so a component is written once.
+There is one light theme, one text size and no sound, so the header holds only the tree picker, today's lunar date and Đăng xuất.
 
 ## 2. Colour roles
 
-| Token | Role | Light | Dark |
-| :--- | :--- | :--- | :--- |
-| `strong` | Headings, names, amounts | `#1d1918` | `#f4f1f0` |
-| `normal` | Body and table text | `#474140` | `#cfc9c7` |
-| `muted` | Hints, units, secondary data | `#6a6260` | `#a59d9b` |
-| `action` | Links, active tabs | `#a61c1c` | `#f2958d` |
-| `action-fill` | Main buttons and the active menu item, with `on-fill` text | `#a61c1c` | `#b02a28` |
-| `success`, `warning`, `danger` | State text, always with words | `#1c6b45`, `#6f5500`, `#b0430a` | `#7fd1a6`, `#e8cb62`, `#f5a462` |
-| `page`, `panel`, `raised`, `well`, `field` | Background, card, table head, inset, input | neutral grey and white | neutral black |
-| `line`, `line-strong` | Dividers, control borders (at least 3:1) | `#e5e2e1`, `#8c8482` | `#353131`, `#7f7674` |
-| `carved`, `branch` | Pedigree plaque frames, pedigree lines | `#564b49`, `#857a77` | `#a39895`, `#8a7f7c` |
+| Token | Role | Value |
+| :--- | :--- | :--- |
+| `strong` | Headings, names, amounts | `#1d1918` |
+| `normal` | Body and table text | `#474140` |
+| `muted` | Hints, units, secondary data | `#6a6260` |
+| `action` | Links, active tabs | `#a61c1c` |
+| `action-fill` | Main buttons and the active menu item, with `on-fill` text | `#a61c1c` |
+| `success`, `warning`, `danger` | State text, always with words | `#1c6b45`, `#6f5500`, `#b0430a` |
+| `page`, `panel`, `raised`, `well`, `field` | Background, card, table head, inset, input | neutral grey and white |
+| `line`, `line-strong` | Dividers, control borders (at least 3:1) | `#e5e2e1`, `#8c8482` |
+| `carved`, `branch` | Pedigree plaque frames, pedigree lines | `#564b49`, `#857a77` |
 
 - Logo red is the only action and selection colour. It fills small areas (buttons, the active menu item), never a page or card background, and is never used for body text or amounts.
 - Because the main colour is red, deleting and errors use burnt orange (`danger`) instead. A delete button is always an outline with a bin icon and is never filled, so it cannot be mistaken for the main button.
 - The `*` of a required field is red.
-- Green is only for a good state (saved, living, paid), always with words. The focus ring is near-black or near-white so it also shows on red.
+- Green is only for a good state (saved, living, paid), always with words. The focus ring is near-black.
 - All text is at least 4.5:1 on its background. Text over a picture sits on an opaque panel.
 
 ## 3. Typography
 
 - One family, **Be Vietnam Pro**, on screen and on paper. Eight subset files (400–700, Latin and Vietnamese) are bundled in `src/assets/fonts`, so no internet is needed. `them-so-deu-cot.py` in the same folder is the script that added equal-width digits (`tnum`) to them; tables and amounts use it.
-- Table, form and button text is 14 px or more; nothing is below 12 px at the default zoom of the pedigree. "Chữ lớn" scales the root from 16 px to 18 px and everything follows.
+- The root is 18 px, so table, form and button text is about 16 px and the smallest text about 15 px. Paper uses 16 px.
 - Headings use sentence case. No all-caps labels except printed titles.
 
 ## 4. Shared components (`src/components/ui`)
@@ -87,15 +87,15 @@ Plain HTML and CSS bars, no chart library. Each chart has a title and the unit. 
 
 `PrintSheet` replaces the screen on paper: A4, black on white. The title, tree name and period sit in the head of a wrapping table, so the browser repeats them with the column headings on every page.
 
-## 7. Motion and sound
+## 7. Motion
 
-Panels fade in (`animate-unfurl`). Both stop under `prefers-reduced-motion`. Sound cues (`gameAudio.ts`) can be muted in the header.
+Panels fade in (`animate-unfurl`). Both stop under `prefers-reduced-motion`.
 
 ## 8. Layout
 
 - **Desktop (1280 px and wider)**: white menu with an icon and a short label per screen (`components/layout/menu.ts`; the shortcut is in the tooltip and the `F1` dialog), top bar, content up to about 1360 px. Tables fit 1366 px without sideways scrolling.
 - **Carved strokes** (from the logo seal) are only for things you press, the current selection and data marks: buttons, the red mark under a selected item, chart bars and the pedigree. Cards, inputs, tables, dialogs, messages, labels and icons are plain: thin border, rounded corners. `utils/carved.ts` makes the shapes; the same item always gets the same cut.
-  - `frame` is the button border. Pick the colour with `frame-line`, `frame-line-strong`, `frame-action`, `frame-danger`… It is a `border-image` made by `utils/carvedFrames.ts` from the current colours whenever the theme changes, so it takes no space and never cuts off the focus ring.
+  - `frame` is the button border. Pick the colour with `frame-line`, `frame-line-strong`, `frame-action`, `frame-danger`… It is a `border-image` made by `utils/carvedFrames.ts` from the colour tokens, so it takes no space and never cuts off the focus ring.
   - `CarvedMark` is the solid red mark under the selected item of the menu, the phone bar and segmented controls. Chart bars use the same rough edge.
   - Pedigree plaques, lines and initials are `clip-path` shapes. Initials are small seals: red for men, pale red for women and spouses, dark for the deceased.
   - The sign-in page is plain dark lacquer red (`login-scene`, no picture) with `SealTitle`, the square GIA / PHẢ lettering taken from the logo, in white and without a box; the sign-in card uses the same white as every card. This is the only red background; work screens stay neutral. Use `SealTitle` there only; every other text stays in the one interface font.

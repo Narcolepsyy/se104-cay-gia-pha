@@ -33,6 +33,5 @@ export const GENERAL_SHORTCUTS: Array<{ keys: string[]; label: string }> = [
   { keys: ['/'], label: 'Đến ô tìm kiếm của màn hình' },
   { keys: ['['], label: 'Thu nhỏ phả đồ' },
   { keys: [']'], label: 'Phóng to phả đồ' },
-  { keys: ['Alt', 'T'], label: 'Đổi nền sáng, nền tối' },
   { keys: ['F1'], label: 'Mở bảng phím tắt này' },
 ];

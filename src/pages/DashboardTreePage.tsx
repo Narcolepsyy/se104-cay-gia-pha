@@ -33,7 +33,6 @@ import {
 import { topLayer } from '../hooks/useFocusTrap';
 import { CARVED_BAR, CARVED_FRAME, CARVED_POST, variantOf } from '../utils/carved';
 import { isTyping } from '../utils/shortcuts';
-import { playBloodlineChime, playSealStamp, playWoodClick } from '../utils/gameAudio';
 import { AncestralAvatar, PedigreeLegendBar } from '../components/ui/ArchivalComponents';
 import {
   GenderMarkIcon,
@@ -66,7 +65,7 @@ const ArchivalPlaque: React.FC<{
   isDimmed: boolean;
   isSpouse?: boolean;
   onSelect: (m: ThanhVien) => void;
-  onHoverChange: (id: string | null, doi?: number) => void;
+  onHoverChange: (id: string | null) => void;
 }> = React.memo(
   ({
     member,
@@ -103,7 +102,7 @@ const ArchivalPlaque: React.FC<{
         aria-current={isCurrentMatch || undefined}
         title={compact ? `${member.hoTen}, đời ${member.doi}, ${lifespan}` : undefined}
         onClick={() => onSelect(member)}
-        onMouseEnter={() => onHoverChange(member.maThanhVien, member.doi)}
+        onMouseEnter={() => onHoverChange(member.maThanhVien)}
         onMouseLeave={() => onHoverChange(null)}
         className={`group seal-press relative isolate rounded-control ${
           compact ? 'w-[5.6rem] px-1.5 py-2 text-center' : 'w-[14.5rem] px-3.5 py-3 text-left'
@@ -208,7 +207,6 @@ export const DashboardTreePage: React.FC = () => {
     navigate,
     canAccess,
     canWrite,
-    theme,
   } = useGenealogy();
 
   const [treeMembers, setTreeMembers] = useState<ThanhVien[]>([]);
@@ -279,15 +277,12 @@ export const DashboardTreePage: React.FC = () => {
     };
   }, [activeTreeId, retryKey]);
 
-  const isLight = theme === 'light';
-
   const effectiveStats = useMemo(
     () => graphStats ?? deriveGraphStats(treeMembers),
     [graphStats, treeMembers]
   );
 
   const stepZoom = (direction: 1 | -1) => {
-    playWoodClick();
     setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, +(z + direction * 0.08).toFixed(2))));
   };
 
@@ -326,7 +321,6 @@ export const DashboardTreePage: React.FC = () => {
   };
 
   const toggleOverview = () => {
-    playWoodClick();
     setOverview((prev) => !prev);
   };
 
@@ -629,13 +623,7 @@ export const DashboardTreePage: React.FC = () => {
       ? `Từ ${Math.min(...milestoneAges)} đến ${Math.max(...milestoneAges)} tuổi`
       : 'Chưa có mốc tuổi';
 
-  const handlePlaqueHover = useCallback((id: string | null, doi?: number) => {
-    setHoveredMemberId(id);
-    if (id && doi) playBloodlineChime(doi);
-  }, []);
-
   const handleSelectPlaque = useCallback((m: ThanhVien) => {
-    playSealStamp();
     setSelectedMemberId(m.maThanhVien);
   }, []);
 
@@ -672,7 +660,7 @@ export const DashboardTreePage: React.FC = () => {
             isDimmed={primaryDimmed}
             compact={overview}
             onSelect={handleSelectPlaque}
-            onHoverChange={handlePlaqueHover}
+            onHoverChange={setHoveredMemberId}
           />
           {unit.spouses.map((sp) => {
             const deathSp = deathByMemberId.get(sp.maThanhVien);
@@ -710,7 +698,7 @@ export const DashboardTreePage: React.FC = () => {
                   isSpouse
                   compact={overview}
                   onSelect={handleSelectPlaque}
-                  onHoverChange={handlePlaqueHover}
+                  onHoverChange={setHoveredMemberId}
                 />
               </React.Fragment>
             );
@@ -816,7 +804,7 @@ export const DashboardTreePage: React.FC = () => {
           </h1>
         </div>
 
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
           <div className="relative w-full sm:w-52">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
@@ -1198,7 +1186,7 @@ export const DashboardTreePage: React.FC = () => {
                 <h2 className="mb-2 text-sm font-bold text-strong">Lời bạt dòng họ</h2>
                 <div className="relative mb-3 overflow-hidden rounded-control border border-line">
                   <img
-                    src={isLight ? '/art/login-game-stage-light.jpg' : '/art/login-game-stage.jpg'}
+                    src="/art/login-game-stage-light.jpg"
                     alt="Từ đường dòng họ"
                     className="h-24 w-full object-cover object-[24%_58%]"
                   />

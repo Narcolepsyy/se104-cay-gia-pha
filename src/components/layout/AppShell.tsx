@@ -3,17 +3,11 @@ import {
   CalendarHeart,
   ChevronDown,
   GitCompareArrows,
-  Keyboard,
   KeyRound,
   LogOut,
   Menu,
-  Moon,
   Network,
-  Sun,
-  Type,
   UserPlus,
-  Volume2,
-  VolumeX,
   Wallet,
 } from 'lucide-react';
 import { useFocusKeeper } from '../../hooks/useFocusKeeper';
@@ -38,24 +32,6 @@ const MOBILE_TABS: Array<{ id: ScreenId; label: string; icon: React.ReactNode }>
   { id: 'quy-dong-ho', label: 'Quỹ họ', icon: <Wallet className="h-4 w-4" /> },
   { id: 'xung-ho', label: 'Xưng hô', icon: <GitCompareArrows className="h-4 w-4" /> },
 ];
-
-/** Nút tiện ích trên thanh đầu trang; màn hình hẹp chỉ còn biểu tượng. */
-const HeaderButton: React.FC<
-  React.ButtonHTMLAttributes<HTMLButtonElement> & { icon: React.ReactNode; labelClass: string }
-> = ({ icon, labelClass, children, className = '', ...props }) => (
-  <button
-    {...props}
-    type="button"
-    className={`seal-press inline-flex min-h-8 items-center gap-1.5 frame px-2 py-1 text-sm font-medium hover:frame-line-strong hover:bg-raised hover:text-strong ${
-      props['aria-pressed']
-        ? 'frame-action bg-action-soft text-action'
-        : 'frame-none bg-transparent text-normal'
-    } ${className}`}
-  >
-    {icon}
-    <span className={labelClass}>{children}</span>
-  </button>
-);
 
 /** Mục lục trượt ra trên điện thoại và máy tính bảng */
 const MobileMenu: React.FC<{ onClose: () => void; children: React.ReactNode }> = ({
@@ -108,15 +84,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     dbLoading,
     dbError,
     refreshDatabase,
-    largeText,
-    setLargeText,
-    theme,
-    toggleTheme,
-    soundEnabled,
-    setSoundEnabled,
   } = useGenealogy();
 
-  const isLight = theme === 'light';
   const isTreeScreen = activeScreen === 'dashboard';
   const [mobileOpen, setMobileOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -155,9 +124,6 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         if (screen && canAccess(screen)) {
           e.preventDefault();
           navigate(screen);
-        } else if (e.code === 'KeyT') {
-          e.preventDefault();
-          toggleTheme();
         }
         return;
       }
@@ -170,7 +136,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [toggleTheme, canAccess, navigate]);
+  }, [canAccess, navigate]);
 
   const roleObj = db.nhomNguoiDung.find((n) => n.maNhomQuyen === currentUser?.maNhomQuyen);
   const visibleMobileTabs = MOBILE_TABS.filter((t) => canAccess(t.id));
@@ -315,52 +281,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   Hôm nay {todayLunarShort}
                 </span>
               )}
-              <HeaderButton
-                onClick={toggleTheme}
-                title="Đổi nền sáng, nền tối (Alt+T)"
-                aria-label={isLight ? 'Chuyển sang nền tối' : 'Chuyển sang nền sáng'}
-                icon={isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-                labelClass="hidden"
-              >
-                {isLight ? 'Nền tối' : 'Nền sáng'}
-              </HeaderButton>
-              <HeaderButton
-                onClick={() => setSoundEnabled(!soundEnabled)}
-                title={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-                aria-label={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-                icon={
-                  soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />
-                }
-                labelClass="hidden"
-              />
-              <HeaderButton
-                onClick={() => setLargeText(!largeText)}
-                aria-pressed={largeText}
-                aria-label="Cỡ chữ lớn"
-                title="Phóng to mọi chữ cho dễ đọc"
-                icon={<Type className="h-4 w-4" />}
-                labelClass="hidden lg:inline"
-              >
-                Chữ lớn
-              </HeaderButton>
-              <HeaderButton
-                onClick={() => setShortcutsOpen(true)}
-                title="Xem danh sách phím tắt (F1)"
-                aria-label="Phím tắt"
-                className="hidden sm:inline-flex"
-                icon={<Keyboard className="h-4 w-4" />}
-                labelClass="hidden"
-              >
-                Phím tắt
-              </HeaderButton>
-              <HeaderButton
+              <button
+                type="button"
                 onClick={logout}
                 aria-label="Đăng xuất"
-                icon={<LogOut className="h-4 w-4" />}
-                labelClass="hidden sm:inline"
+                className="seal-press inline-flex min-h-8 items-center gap-1.5 frame frame-none px-2 py-1 text-sm font-medium text-normal hover:frame-line-strong hover:bg-raised hover:text-strong"
               >
-                Đăng xuất
-              </HeaderButton>
+                <LogOut className="h-4 w-4" />
+                <span className="hidden sm:inline">Đăng xuất</span>
+              </button>
             </div>
           </div>
         </header>
@@ -406,10 +335,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   key={tab.id}
                   type="button"
                   onClick={() => navigate(tab.id)}
-                  className={`relative isolate flex flex-col items-center justify-center gap-0.5 py-2.5 text-xs font-medium ${
-                    active
-                      ? 'font-semibold tracking-tight text-on-fill'
-                      : 'text-normal'
+                  className={`relative isolate flex flex-col items-center justify-center gap-0.5 py-2.5 text-[0.72rem] font-medium ${
+                    active ? 'font-semibold tracking-tight text-on-fill' : 'text-normal'
                   }`}
                 >
                   {active && (
@@ -423,7 +350,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="flex flex-col items-center justify-center gap-0.5 py-2.5 text-xs font-medium text-normal"
+              className="flex flex-col items-center justify-center gap-0.5 py-2.5 text-[0.72rem] font-medium text-normal"
             >
               <Menu className="h-4 w-4" />
               <span>Mục lục</span>

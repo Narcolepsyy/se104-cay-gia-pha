@@ -1,6 +1,6 @@
 # Gia Phả Việt — Hệ Thống Quản Lý Cây Gia Phả (SE104.R11 · Nhóm 16 · UIT)
 
-Frontend prototype & design system for **Hệ Thống Quản Lý Cây Gia Phả**, styled as a quiet paper archive with a light and a dark theme.
+Frontend prototype & design system for **Hệ Thống Quản Lý Cây Gia Phả**, styled as a quiet paper archive.
 
 ## Features (13 Canonical Screens · MH01–MH13)
 
@@ -20,9 +20,8 @@ Frontend prototype & design system for **Hệ Thống Quản Lý Cây Gia Phả*
 
 ## Design System & Craft
 
-- **Themes**: Light (default) and dark, switched by `Alt+T` or the header button.
 - **Font**: Be Vietnam Pro, bundled in the app, so it looks the same without internet.
-- **Accessibility**: Large-text mode (16 px to 18 px root, nothing below 12 px), focus kept inside open dialogs, and `prefers-reduced-motion`.
+- **Accessibility**: Large text by default (18 px root), focus kept inside open dialogs, and `prefers-reduced-motion`.
 - **Shortcuts**: `Alt+1`…`Alt+0`, `Alt+Q`, `Alt+K` open the 12 screens, `Ctrl+S` saves, `/` goes to the search box, `F1` lists them all.
 - **Unsaved data**: Leaving a form or closing a dialog with typed data asks first.
 - **Print**: Black-on-white A4; title, tree name, period and column headings repeat on every page.

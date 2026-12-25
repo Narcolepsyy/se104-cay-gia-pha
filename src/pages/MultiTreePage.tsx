@@ -183,7 +183,7 @@ export const MultiTreePage: React.FC = () => {
                         icon={<Download className="h-4 w-4" />}
                         onClick={() => handleExport(tree)}
                       >
-                        Tải bản sao lưu
+                        Tải sao lưu
                       </SecondaryButton>
                       <EditButton
                         compact

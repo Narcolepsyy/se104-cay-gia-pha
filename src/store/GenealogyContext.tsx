@@ -1,4 +1,13 @@
-import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { paintCarvedFrames } from '../utils/carvedFrames';
 import type {
@@ -15,13 +24,6 @@ import type {
   TaiKhoan,
   ThanhVien,
 } from '../types/models';
-import {
-  playRealmShift,
-  playSealStamp,
-  playWarningThud,
-  playWoodClick,
-  setGameSoundEnabled,
-} from '../utils/gameAudio';
 import {
   changePasswordApi,
   getMeApi,
@@ -41,14 +43,9 @@ import { pathOfScreen, screenOfPath } from '../utils/screens';
 import { guardUnsaved, hasUnsaved } from '../utils/unsaved';
 
 const LEGACY_DB_KEY = 'giaphaviet_db_v2';
-const THEME_STORAGE_KEY = 'giaphaviet_theme_v2';
-const LARGE_TEXT_STORAGE_KEY = 'giaphaviet_large_text';
-const SOUND_STORAGE_KEY = 'giaphaviet_sound_v1';
 const ACTIVE_TREE_KEY = 'giaphaviet_active_tree_v1';
 /** Thứ tự của mục trong lịch sử trình duyệt, để biết người dùng đang lùi hay tiến mấy bước. */
 const DEPTH_KEY = 'depth';
-
-export type ThemeMode = 'dark' | 'light';
 
 export type CatalogKey =
   | 'loaiQuanHe'
@@ -75,19 +72,16 @@ interface GenealogyContextValue {
   activeTree: CayGiaPha | undefined;
   activeScreen: ScreenId;
   prefill: QuickLinkPrefill | null;
-  largeText: boolean;
-  setLargeText: (v: boolean) => void;
-  theme: ThemeMode;
-  setTheme: (mode: ThemeMode) => void;
-  toggleTheme: () => void;
-  soundEnabled: boolean;
-  setSoundEnabled: (v: boolean) => void;
   setActiveTreeId: (id: string) => void;
   navigate: (screen: ScreenId, prefill?: QuickLinkPrefill) => void;
   clearPrefill: () => void;
 
   // Auth & RBAC
-  login: (username: string, password: string, remember?: boolean) => Promise<ActionResult<TaiKhoan>>;
+  login: (
+    username: string,
+    password: string,
+    remember?: boolean
+  ) => Promise<ActionResult<TaiKhoan>>;
   loginAsGuest: () => Promise<ActionResult<TaiKhoan>>;
   logout: () => void;
   changePassword: (currentPassword: string, newPassword: string) => Promise<ActionResult>;
@@ -113,7 +107,22 @@ interface GenealogyContextValue {
   replaceTreeMembersLocal: (treeId: string, members: ThanhVien[]) => void;
   upsertAchievementLocal: (achievement: GhiNhanThanhTich) => void;
   removeAchievementLocal: (maGhiNhan: string) => void;
-  replaceSettingsLocal: (settings: Partial<Pick<GenealogyDatabase, 'loaiQuanHe' | 'queQuan' | 'ngheNghiep' | 'loaiThanhTich' | 'nguyenNhanMat' | 'diaDiemMaiTang' | 'mocTuoiMungTho' | 'loaiThuChi' | 'thamSo'>>) => void;
+  replaceSettingsLocal: (
+    settings: Partial<
+      Pick<
+        GenealogyDatabase,
+        | 'loaiQuanHe'
+        | 'queQuan'
+        | 'ngheNghiep'
+        | 'loaiThanhTich'
+        | 'nguyenNhanMat'
+        | 'diaDiemMaiTang'
+        | 'mocTuoiMungTho'
+        | 'loaiThuChi'
+        | 'thamSo'
+      >
+    >
+  ) => void;
   replaceTreeFundLocal: (treeId: string, receipts: PhieuThuQuy[], expenses: PhieuChiQuy[]) => void;
   /** Ghi, sửa (record) hoặc xóa (null) hồ sơ kết thúc của một người, kèm lễ giỗ của người đó. */
   replaceDeathLocal: (member: ThanhVien, record: { death: KetThuc; event: SuKien } | null) => void;
@@ -205,31 +214,6 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     () => screenOfPath(window.location.pathname) ?? 'dashboard'
   );
   const [prefill, setPrefill] = useState<QuickLinkPrefill | null>(null);
-  const [largeText, setLargeText] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(LARGE_TEXT_STORAGE_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [theme, setThemeState] = useState<ThemeMode>(() => {
-    try {
-      const saved = localStorage.getItem(THEME_STORAGE_KEY);
-      if (saved === 'light' || saved === 'dark') return saved;
-    } catch {
-      // ignore
-    }
-    return 'light';
-  });
-  const [soundEnabled, setSoundEnabledState] = useState<boolean>(() => {
-    try {
-      const saved = localStorage.getItem(SOUND_STORAGE_KEY);
-      if (saved === 'false') return false;
-    } catch {
-      // ignore
-    }
-    return true;
-  });
 
   // Bản trước lưu toàn bộ dữ liệu gia phả trong trình duyệt, kể cả sau khi đăng xuất
   useEffect(() => {
@@ -295,53 +279,8 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     scrollToTop();
   };
 
-  useEffect(() => {
-    document.documentElement.classList.toggle('text-elderly', largeText);
-    try {
-      localStorage.setItem(LARGE_TEXT_STORAGE_KEY, String(largeText));
-    } catch {
-      // ignore
-    }
-  }, [largeText]);
-
   // Trước khi trình duyệt vẽ, để không thấy khung chưa có viền
-  useLayoutEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    paintCarvedFrames();
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, theme);
-    } catch {
-      // ignore
-    }
-  }, [theme]);
-
-  useEffect(() => {
-    setGameSoundEnabled(soundEnabled);
-    try {
-      localStorage.setItem(SOUND_STORAGE_KEY, String(soundEnabled));
-    } catch {
-      // ignore
-    }
-  }, [soundEnabled]);
-
-  const setTheme = (mode: ThemeMode) => {
-    setThemeState(mode);
-    playRealmShift(mode === 'light');
-  };
-
-  const toggleTheme = () => {
-    setThemeState((prev) => {
-      const next: ThemeMode = prev === 'dark' ? 'light' : 'dark';
-      playRealmShift(next === 'light');
-      return next;
-    });
-  };
-
-  const setSoundEnabled = (v: boolean) => {
-    setSoundEnabledState(v);
-    setGameSoundEnabled(v);
-    if (v) playWoodClick();
-  };
+  useLayoutEffect(paintCarvedFrames, []);
 
   const activeTree = useMemo(
     () => db.cayGiaPha.find((c) => c.maCayGiaPha === activeTreeId) ?? db.cayGiaPha[0],
@@ -350,7 +289,11 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const resolvedTreeId = activeTree?.maCayGiaPha ?? activeTreeId;
   useEffect(() => {
-    try { localStorage.setItem(ACTIVE_TREE_KEY, resolvedTreeId); } catch { /* ignore */ }
+    try {
+      localStorage.setItem(ACTIVE_TREE_KEY, resolvedTreeId);
+    } catch {
+      /* ignore */
+    }
   }, [resolvedTreeId]);
 
   const selectTree = (id: string) =>
@@ -496,7 +439,6 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const navigate = (screen: ScreenId, nextPrefill?: QuickLinkPrefill) => {
     if (!canAccess(screen)) return;
-    playWoodClick();
     if (screen === activeScreen && !nextPrefill) {
       scrollToTop();
       return;
@@ -551,10 +493,8 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   ): Promise<ActionResult<TaiKhoan>> => {
     const res = await loginApi(username.trim(), password);
     if (!res.ok || !res.data) {
-      playWarningThud();
       return { ok: false, message: res.message || 'Đăng nhập thất bại.' };
     }
-    playSealStamp();
     const safeUser = applyAuthenticatedSession(
       res.data.token,
       res.data.account,
@@ -567,10 +507,8 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const loginAsGuest = async (): Promise<ActionResult<TaiKhoan>> => {
     const res = await loginGuestApi();
     if (!res.ok || !res.data) {
-      playWarningThud();
       return { ok: false, message: res.message || 'Không thể truy cập chế độ Khách.' };
     }
-    playSealStamp();
     const safeUser = applyAuthenticatedSession(
       res.data.token,
       res.data.account,
@@ -586,9 +524,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   ): Promise<ActionResult> => {
     const res = await changePasswordApi(currentPassword, newPassword);
     if (res.ok) {
-      playSealStamp();
     } else {
-      playWarningThud();
     }
     return { ok: res.ok, message: res.message, fieldErrors: res.fieldErrors };
   };
@@ -599,7 +535,10 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [db.thanhVien, resolvedTreeId]
   );
 
-  const treeMemberIds = useMemo(() => new Set(treeMembers.map((m) => m.maThanhVien)), [treeMembers]);
+  const treeMemberIds = useMemo(
+    () => new Set(treeMembers.map((m) => m.maThanhVien)),
+    [treeMembers]
+  );
 
   const treeAchievements = useMemo(
     () => db.ghiNhanThanhTich.filter((a) => treeMemberIds.has(a.maThanhVien)),
@@ -667,10 +606,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const replaceTreeMembersLocal = (treeId: string, members: ThanhVien[]) => {
     setDb((prev) => ({
       ...prev,
-      thanhVien: [
-        ...prev.thanhVien.filter((m) => m.maCayGiaPha !== treeId),
-        ...members,
-      ],
+      thanhVien: [...prev.thanhVien.filter((m) => m.maCayGiaPha !== treeId), ...members],
     }));
   };
 
@@ -689,8 +625,18 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ],
     }));
 
-  const replaceSettingsLocal: GenealogyContextValue['replaceSettingsLocal'] = settings => setDb(prev => ({ ...prev, ...settings }));
-  const replaceTreeFundLocal: GenealogyContextValue['replaceTreeFundLocal'] = (treeId, receipts, expenses) => setDb(prev => ({ ...prev, phieuThuQuy: [...prev.phieuThuQuy.filter(r => r.maCayGiaPha !== treeId), ...receipts], phieuChiQuy: [...prev.phieuChiQuy.filter(r => r.maCayGiaPha !== treeId), ...expenses] }));
+  const replaceSettingsLocal: GenealogyContextValue['replaceSettingsLocal'] = (settings) =>
+    setDb((prev) => ({ ...prev, ...settings }));
+  const replaceTreeFundLocal: GenealogyContextValue['replaceTreeFundLocal'] = (
+    treeId,
+    receipts,
+    expenses
+  ) =>
+    setDb((prev) => ({
+      ...prev,
+      phieuThuQuy: [...prev.phieuThuQuy.filter((r) => r.maCayGiaPha !== treeId), ...receipts],
+      phieuChiQuy: [...prev.phieuChiQuy.filter((r) => r.maCayGiaPha !== treeId), ...expenses],
+    }));
 
   const replaceDeathLocal: GenealogyContextValue['replaceDeathLocal'] = (member, record) => {
     const { maThanhVien } = member;
@@ -722,13 +668,6 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     activeTree,
     activeScreen,
     prefill,
-    largeText,
-    setLargeText,
-    theme,
-    setTheme,
-    toggleTheme,
-    soundEnabled,
-    setSoundEnabled,
     setActiveTreeId: selectTree,
     navigate,
     clearPrefill,

@@ -640,7 +640,6 @@ export const ClanFundPage: React.FC = () => {
       />
 
       <div className="app-panel relative mb-6 grid grid-cols-1 rounded-panel border border-line divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0">
-
         <div className="px-5 py-3.5">
           <div className="flex items-center justify-between text-sm font-semibold text-muted">
             <span>Tổng thu lũy kế</span>
@@ -795,7 +794,9 @@ export const ClanFundPage: React.FC = () => {
                     required
                     error={errors.achievementId}
                     hint={
-                      maThanhVienGD && memberAchievements.length === 0 && 'Người nhận chưa có thành tích nào được ghi nhận.'
+                      maThanhVienGD &&
+                      memberAchievements.length === 0 &&
+                      'Người nhận chưa có thành tích nào được ghi nhận.'
                     }
                   >
                     <select
@@ -859,7 +860,7 @@ export const ClanFundPage: React.FC = () => {
         subtitle={periodValid && criteria !== periodLabel(ALL_TIME) ? criteria : undefined}
         bodyClassName="p-0"
       >
-        <div className="flex flex-wrap items-start gap-3 px-5 py-4 min-[1366px]:flex-nowrap [.text-elderly_&]:flex-wrap">
+        <div className="flex flex-wrap items-start gap-3 px-5 py-4">
           <PeriodPicker
             value={period}
             firstYear={Number(firstDay.slice(0, 4))}

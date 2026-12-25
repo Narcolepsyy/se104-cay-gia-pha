@@ -60,7 +60,7 @@
 
 @theme {
   --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
-  /* Chữ nhỏ nhất 13px, chữ thường và chữ trong bảng 14px; bật chữ lớn thì nhân theo gốc 18px */
+  /* Tính theo cỡ gốc 18px: chữ nhỏ nhất gần 15px, chữ thường và chữ trong bảng gần 16px */
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.4;
   --text-sm: 0.875rem;
@@ -70,7 +70,7 @@
   --radius-control: 0.625rem;
 }
 
-/* Tên màu dùng trong giao diện. Giá trị sáng, tối đặt một lần ở hai khối bên dưới. */
+/* Tên màu dùng trong giao diện. Giá trị đặt một lần ở khối bên dưới. */
 @theme inline {
   --color-strong: var(--strong);
   --color-normal: var(--normal);
@@ -104,39 +104,6 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
-    --strong: #f4f1f0;
-    --normal: #cfc9c7;
-    --muted: #a59d9b;
-    --action: #f2958d;
-    --success: #7fd1a6;
-    --warning: #e8cb62;
-    --danger: #f5a462;
-    --action-fill: #b02a28;
-    --action-hover: #c43633;
-    --on-fill: #ffffff;
-    --focus: #f4f1f0;
-    --page: #121111;
-    --panel: #1b1919;
-    --raised: #282525;
-    --well: #161515;
-    --field: #141313;
-    --action-soft: #371a19;
-    --success-soft: #12291e;
-    --warning-soft: #2b2510;
-    --danger-soft: #33200f;
-    --line: #353131;
-    --line-strong: #7f7674;
-    --branch: #8a7f7c;
-    --carved: #a39895;
-    --chart-0: #d8605a;
-    --chart-1: #23ab85;
-    --chart-2: #c29438;
-    --chart-3: #9a7fd0;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  }
-
-  html[data-theme='light'] {
     color-scheme: light;
     --strong: #1d1918;
     --normal: #474140;
@@ -172,12 +139,8 @@
   html {
     background-color: var(--page);
     color: var(--strong);
-    font-size: 16px;
-    -webkit-font-smoothing: antialiased;
-  }
-
-  html.text-elderly {
     font-size: 18px;
+    -webkit-font-smoothing: antialiased;
   }
 
   :focus-visible {
@@ -192,7 +155,7 @@
   box-shadow: var(--shadow);
 }
 
-/* Màu viền khắc của nút, xem .frame. Ảnh viền do utils/carvedFrames.ts vẽ theo bộ màu đang dùng. */
+/* Màu viền khắc của nút, xem .frame. Ảnh viền do utils/carvedFrames.ts vẽ theo bộ màu của web. */
 @utility frame-line {
   --frame: var(--frame-line);
 }
@@ -282,14 +245,7 @@
 .login-scene {
   background-color: #6e1616;
 }
-html[data-theme='dark'] .login-scene {
-  background-color: #3a0f0f;
-  --panel: #211412;
-  --field: #180e0d;
-  --raised: #33211e;
-  --line: #4a332e;
-}
-/* Tranh núi và nhà thờ họ chìm dưới phả đồ. Ảnh chỉ là khuôn, màu mực lấy theo nền sáng, tối. */
+/* Tranh núi và nhà thờ họ chìm dưới phả đồ. Ảnh chỉ là khuôn, màu mực lấy theo bộ màu của web. */
 .tree-scenery {
   position: absolute;
   inset: 0 0 2.25rem;
@@ -297,9 +253,6 @@ html[data-theme='dark'] .login-scene {
   background-color: var(--carved);
   opacity: 0.34;
   mask: url('/art/shanshui-ink.webp') center bottom / max(100%, 60rem) auto no-repeat;
-}
-html[data-theme='dark'] .tree-scenery {
-  opacity: 0.3;
 }
 
 /* Thanh cuộn */
@@ -481,9 +434,20 @@ html[data-theme='dark'] .tree-scenery {
     min-width: 6.5rem;
     overflow-wrap: anywhere;
   }
-  /* Chữ lớn: thu khoảng đệm để bảng nhiều cột vẫn vừa màn hình 1366 px */
-  .text-elderly .archival-table :is(th, td):not(:first-child, :last-child) {
+  /* Thu khoảng đệm ở giữa để bảng nhiều cột vẫn vừa màn hình 1366 px */
+  .archival-table :is(th, td):not(:first-child, :last-child) {
     padding-inline: 0.45rem;
+  }
+  @media (min-width: 1024px) and (max-width: 1365px) {
+    .archival-table :is(th, td):not(:first-child, :last-child) {
+      padding-inline: 0.25rem;
+    }
+    .archival-table :is(th, td):first-child {
+      padding-left: 0.75rem;
+    }
+    .archival-table :is(th, td):last-child {
+      padding-right: 0.75rem;
+    }
   }
   @media (max-width: 1023px) {
     .archival-table .cell-text {
@@ -531,8 +495,7 @@ html[data-theme='dark'] .tree-scenery {
 }
 
 @media print {
-  html,
-  html.text-elderly {
+  html {
     font-size: 16px;
   }
   *:not(.chart-mark) {

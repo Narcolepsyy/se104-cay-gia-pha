@@ -150,7 +150,7 @@ export const BackupPanel: React.FC<{ onRestored: () => void }> = ({ onRestored }
             onClick={() => void handleExport()}
             icon={<Download className="h-4 w-4" />}
           >
-            Tải bản sao lưu
+            Tải sao lưu
           </SecondaryButton>
           <PrimaryButton
             disabled={busy}
@@ -188,7 +188,7 @@ export const BackupPanel: React.FC<{ onRestored: () => void }> = ({ onRestored }
                     <div className="flex shrink-0 gap-1.5">
                       <IconButton
                         icon={Download}
-                        label={`Tải bản sao lưu ${label}`}
+                        label={`Tải sao lưu ${label}`}
                         disabled={busy}
                         onClick={() => void handleDownload(item.fileName)}
                       />

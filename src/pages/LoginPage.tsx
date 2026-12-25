@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BookOpen, Coins, Crown, Eye, EyeOff, Lock, LogIn, ScrollText, User } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import { focusFirstField } from '../utils/revealForm';
-import { playWoodClick } from '../utils/gameAudio';
 import { collectErrors, type FieldErrors } from '../utils/validate';
 import { HeritageForm, RequiredMark } from '../components/ui/Field';
 import { SealTitle } from '../components/ui/SealTitle';
@@ -82,7 +81,7 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="login-scene relative min-h-screen w-full overflow-x-hidden transition-colors duration-300 text-strong">
       <div className="flex min-h-screen flex-col">
-        <main className="mx-auto grid w-full max-w-[1380px] flex-1 grid-cols-1 items-center gap-6 px-4 py-5 sm:px-8 lg:grid-cols-2 lg:gap-10 lg:px-10 lg:py-8">
+        <main className="mx-auto grid w-full max-w-[1380px] flex-1 grid-cols-1 items-center gap-6 px-4 py-5 sm:px-8 lg:grid-cols-2 lg:gap-10 lg:px-10 lg:py-4">
           <section className="animate-unfurl flex flex-col items-center text-center text-white">
             <h1>
               <SealTitle className="w-36 lg:w-[380px]" />
@@ -98,7 +97,7 @@ export const LoginPage: React.FC = () => {
           <section className="mx-auto w-full max-w-[520px] lg:ml-auto lg:mr-0">
             <div
               ref={formRef}
-              className="app-panel animate-unfurl relative rounded-panel border border-line px-6 py-6 sm:px-10 sm:py-8"
+              className="app-panel animate-unfurl relative rounded-panel border border-line px-6 py-6 sm:px-10 sm:py-6"
             >
               <div className="border-b pb-4 border-line">
                 <h2 className="text-2xl font-bold text-strong">Đăng nhập</h2>
@@ -111,7 +110,7 @@ export const LoginPage: React.FC = () => {
                 )}
               </div>
 
-              <HeritageForm errors={fieldErrors} onSubmit={handleSubmit} className="mt-5 space-y-4">
+              <HeritageForm errors={fieldErrors} onSubmit={handleSubmit} className="mt-4 space-y-4">
                 <div>
                   <label htmlFor="login-user" className="heritage-label">
                     Tên đăng nhập
@@ -214,7 +213,6 @@ export const LoginPage: React.FC = () => {
                         key={acc.user}
                         type="button"
                         onClick={() => {
-                          playWoodClick();
                           setUsername(acc.user);
                           setPassword(DEMO_PASSWORD);
                           setError(null);

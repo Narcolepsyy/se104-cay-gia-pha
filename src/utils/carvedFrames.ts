@@ -2,7 +2,7 @@ import { carvePath } from './carved';
 
 /**
  * Viền nét khắc cho nút, dùng làm `border-image` để không cắt mất vòng sáng khi bấm Tab.
- * Ảnh SVG không đọc được biến màu, nên viền được vẽ lại mỗi khi đổi nền sáng, tối.
+ * Ảnh SVG không đọc được biến màu, nên viền được vẽ một lần khi mở web.
  */
 const TONES = ['line', 'line-strong', 'carved', 'action', 'action-fill', 'action-hover', 'danger'];
 
@@ -21,7 +21,6 @@ function frameImage(color: string): string {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
-/** Gọi sau khi đổi `data-theme`. */
 export function paintCarvedFrames(): void {
   const root = document.documentElement;
   const tokens = getComputedStyle(root);
