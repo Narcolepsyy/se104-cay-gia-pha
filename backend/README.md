@@ -43,7 +43,7 @@ Route tách theo phân hệ trong `src/routes/`: thành viên, thành tích, k�
 - Ghi nhận kết thúc thì sự kiện sắp tới do người đó chủ trì chuyển sang người chủ trì mới, lễ mừng thọ sau ngày mất bị bỏ. Xóa hồ sơ kết thúc không đưa các sự kiện này về như cũ.
 - Xóa hồ sơ kết thúc thì thành viên trở lại "Còn sống" và lễ giỗ tự tạo bị xóa theo; còn phiếu chi phúng viếng cho người đó thì không xóa được.
 - Lễ giỗ bắt đầu từ năm sau năm mất. Rà soát mừng thọ không tạo lễ khi mùng 4 Tết của năm đó đã qua.
-- Quyền theo cây: chủ cây, người được mời quyền `Sửa` và tài khoản quản trị gắn với thành viên của cây được sửa; người được mời quyền `Xem` và thành viên được gắn chỉ xem. Người khác không thấy cây, trừ khi cây công khai (`congKhai`), lúc đó địa chỉ và ngày sinh người còn sống bị ẩn.
+- Quyền theo cây: chủ cây, người được mời quyền `Sửa` và tài khoản quản trị gắn với thành viên của cây được sửa; người được mời quyền `Xem` và thành viên được gắn chỉ xem. Người khác không thấy cây, trừ khi cây công khai (`congKhai`), lúc đó họ chỉ xem phả đồ và hồ sơ. Địa chỉ, ngày sinh người còn sống và lễ mừng thọ bị ẩn với người xem cây công khai và người được mời quyền `Xem` mà không gắn với ai trong cây.
 - `POST /api/auth/register` tạo tài khoản nhóm Thành viên; mỗi địa chỉ IP đăng ký tối đa 20 lần trong 15 phút.
 - Không xóa được tài khoản đang đăng nhập, tài khoản `admin` và tài khoản đã tạo cây gia phả.
 - Chỉ xóa được cây gia phả không còn dữ liệu.

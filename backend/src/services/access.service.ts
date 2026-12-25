@@ -61,8 +61,15 @@ export const canEditTree = (access?: TreeAccess) =>
 export const canViewFund = (access?: TreeAccess) =>
   canEditTree(access) || Boolean(access?.maThanhVien);
 
-/** Người lạ xem cây công khai: không thấy quỹ, sự kiện và thông tin riêng của người còn sống. */
+/** Người lạ xem cây công khai: không thấy quỹ, sự kiện, báo cáo và thông tin riêng của người còn sống. */
 export const isPublicOnly = (access?: TreeAccess) => access?.quyen === 'Công khai';
+
+/**
+ * Ẩn thông tin riêng của người còn sống: với người lạ, và với người được mời chỉ xem mà không gắn
+ * với ai trong cây. Người trong họ và người được sửa cây vẫn thấy đủ.
+ */
+export const hidesLivingDetails = (access?: TreeAccess) =>
+  !canEditTree(access) && !access?.maThanhVien;
 
 /**
  * Các cây của riêng tài khoản: cây mình tạo, cây đã nhận lời mời và cây có thành viên được quản trị
@@ -126,12 +133,13 @@ export function describeTreeAccess(auth: AuthContext, access: TreeAccess) {
     thuocQuanLy: !guest && canEditTree(access),
     laChuSoHuu: !guest && access.quyen === 'Chủ sở hữu',
     xemQuy: canViewFund(access),
+    anThongTin: hidesLivingDetails(access),
     toiLa: access.maThanhVien,
     roiDuoc: Boolean(access.quaLoiMoi),
   };
 }
 
-/** Người lạ xem cây công khai không thấy địa chỉ, ngày sinh của người còn sống. */
+/** Bỏ địa chỉ, ngày sinh của người còn sống; dùng khi hidesLivingDetails. */
 export function hidePrivateDetails<
   T extends { trangThai: string; ngayGioSinh: string; ngayPhatSinh: string; diaChi: string },
 >(member: T): T {

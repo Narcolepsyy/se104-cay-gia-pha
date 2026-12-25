@@ -137,12 +137,12 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
   const anniversary = db.suKien.find(
     (e) => e.loaiSuKien === 'Giỗ' && e.maNhanVatChinh === memberId
   );
-  const hidden = activeTree?.quyen === 'Công khai' && member.trangThai === 'Còn sống';
+  const hidden = activeTree?.anThongTin && member.trangThai === 'Còn sống';
   const facts: Array<[string, string]> = [
-    ['Ngày giờ sinh', hidden ? 'Không công khai' : formatDateTimeVN(member.ngayGioSinh)],
+    ['Ngày giờ sinh', hidden ? 'Chỉ người trong họ thấy' : formatDateTimeVN(member.ngayGioSinh)],
     ['Quê quán', hometown ?? '—'],
     ['Nghề nghiệp', occupation ?? '—'],
-    ['Địa chỉ', hidden ? 'Không công khai' : member.diaChi || 'Chưa cập nhật'],
+    ['Địa chỉ', hidden ? 'Chỉ người trong họ thấy' : member.diaChi || 'Chưa cập nhật'],
   ];
   const deathFacts: Array<[string, string]> = death
     ? [

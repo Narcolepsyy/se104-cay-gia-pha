@@ -91,7 +91,8 @@ export async function listEvents(
     thangAmLich?: number;
     onlyUpcoming?: 'true' | 'false';
     asOf?: string;
-  }
+  },
+  hideLongevity = false
 ) {
   await ensureTreeExists(treeId);
 
@@ -106,6 +107,7 @@ export async function listEvents(
       maCayGiaPha: treeId,
       ...(query.loaiSuKien ? { loaiSuKien: query.loaiSuKien } : {}),
       ...(query.thangAmLich ? { thangAmLich: query.thangAmLich } : {}),
+      ...(hideLongevity ? { NOT: { loaiSuKien: 'Mừng thọ' } } : {}),
     },
     include: eventInclude,
   });
@@ -140,7 +142,8 @@ export async function getUpcomingEvents(
     year?: number;
     asOf?: string;
     withinDays?: number;
-  }
+  },
+  hideLongevity = false
 ) {
   await ensureTreeExists(treeId);
 
@@ -153,7 +156,10 @@ export async function getUpcomingEvents(
 
   const [events, milestones, livingMembers] = await Promise.all([
     prisma.suKien.findMany({
-      where: { maCayGiaPha: treeId },
+      where: {
+        maCayGiaPha: treeId,
+        ...(hideLongevity ? { NOT: { loaiSuKien: 'Mừng thọ' } } : {}),
+      },
       include: eventInclude,
     }),
     prisma.mocTuoiMungTho.findMany({
@@ -197,7 +203,7 @@ export async function getUpcomingEvents(
   const defaultHost = livingMembers[0] ?? null;
   const mung4TetSolar = solarDateForLunarInYear(4, 1, year);
 
-  const longevityCandidates = livingMembers
+  const longevityCandidates = (hideLongevity ? [] : livingMembers)
     .map((member) => {
       const birthYear = Number(member.ngayGioSinh.slice(0, 4));
       if (!birthYear || Number.isNaN(birthYear)) return null;

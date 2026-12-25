@@ -83,7 +83,7 @@ const ArchivalPlaque: React.FC<{
   }) => {
     const birthYear = getYearFromIso(member.ngayGioSinh);
     const deceased = member.trangThai === 'Đã mất';
-    // Cây công khai của người khác không cho biết năm sinh của người còn sống
+    // Người ngoài họ không được biết năm sinh của người còn sống
     const lifespan = birthYear
       ? `${birthYear} – ${deceased ? deathYear || 'đã mất' : 'nay'}`
       : member.trangThai;
@@ -1143,7 +1143,7 @@ export const DashboardTreePage: React.FC = () => {
                 </SecondaryButton>
               </div>
             )}
-            {canAccess('su-kien') && (
+            {canAccess('su-kien') && !activeTree?.anThongTin && (
               <div className="px-6 py-5">
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <h2 className="flex items-center gap-1.5 text-sm font-bold text-strong">

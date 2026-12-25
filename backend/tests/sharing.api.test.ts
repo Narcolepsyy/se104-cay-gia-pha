@@ -118,7 +118,25 @@ test('Mời, chờ đồng ý, rồi cả hai thấy cùng một cây; quyền X
   const accepted = await boot(nam);
   assert.deepEqual(accepted.loiMoi, []);
   assert.equal(accepted.database.cayGiaPha[0].quyen, 'Chỉ xem');
-  assert.equal(accepted.database.thanhVien[0].diaChi, 'Số 1 đường riêng tư');
+  // Người ngoài họ chỉ xem: không thấy địa chỉ, ngày sinh, tuổi của người còn sống
+  assert.equal(accepted.database.cayGiaPha[0].anThongTin, true);
+  const leak = /Số 1 đường riêng tư|1950-01-02|Mừng thọ/;
+  const candidates = async (token: string) =>
+    (await call('GET', `/trees/${treeId}/events/upcoming?year=2030`, token)).data.longevityCandidates.length;
+  assert.equal((await call('POST', `/trees/${treeId}/events/scan-longevity`, mai, { year: 2030 })).status, 200);
+  assert.equal(await candidates(mai), 1);
+  assert.equal(await candidates(nam), 0);
+  const ownerEvents = await call('GET', `/trees/${treeId}/events?year=2030`, mai);
+  assert.match(JSON.stringify(ownerEvents.data), /Mừng thọ/);
+  for (const path of ['/members', '/members/all', '/graph', '/deaths', '/events?year=2030']) {
+    const reply = await call('GET', `/trees/${treeId}${path}`, nam);
+    assert.equal(reply.status, 200, path);
+    assert.doesNotMatch(JSON.stringify(reply.data), leak, path);
+  }
+  const relation = { memberAId: livingId, memberBId: livingId };
+  assert.doesNotMatch(JSON.stringify(await call('POST', `/trees/${treeId}/kinship/resolve`, nam, relation)), leak);
+  const seen = (await boot(nam)).database;
+  assert.doesNotMatch(JSON.stringify([seen.thanhVien, seen.suKien]), leak);
 
   assert.equal((await call('GET', `/trees/${treeId}/fund/receipts`, nam)).status, 403, 'người ngoài họ chỉ xem thì không thấy quỹ');
   const edit = () => call('PUT', `/members/${livingId}`, nam, { diaChi: 'Nam vừa sửa' });
@@ -126,6 +144,8 @@ test('Mời, chờ đồng ý, rồi cả hai thấy cùng một cây; quyền X
   // Gắn với một ô trong cây là người trong họ: xem được quỹ nhưng vẫn không sửa được
   await call('PUT', `${shares}/nam_tran`, mai, { maThanhVien: livingId });
   assert.equal((await call('GET', `/trees/${treeId}/fund/receipts`, nam)).status, 200);
+  assert.equal((await boot(nam)).database.thanhVien[0].diaChi, 'Số 1 đường riêng tư');
+  assert.equal(await candidates(nam), 1);
   assert.equal((await edit()).status, 403);
   await call('PUT', `${shares}/nam_tran`, mai, { maThanhVien: null });
   assert.equal((await call('PUT', `${shares}/nam_tran`, nam, { quyen: 'Sửa' })).status, 403);

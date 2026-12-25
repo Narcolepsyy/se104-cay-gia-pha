@@ -5,6 +5,7 @@ import {
   canViewFund,
   describeTreeAccess,
   hidePrivateDetails,
+  hidesLivingDetails,
   isPublicOnly,
   listFunctions,
   listTreeAccess,
@@ -173,6 +174,8 @@ export async function getSnapshotFor(auth: AuthContext, openTreeId?: string) {
     ])
   );
   const publicOnly = (row: { maCayGiaPha: string }) => isPublicOnly(access.get(row.maCayGiaPha));
+  const hidesLiving = (row: { maCayGiaPha: string }) =>
+    hidesLivingDetails(access.get(row.maCayGiaPha));
   /** Phần chỉ dành cho người được mời, và chỉ khi nhóm quyền có chức năng tương ứng. */
   const forMembers = <T extends { maCayGiaPha: string }>(allowed: boolean, rows: T[]) =>
     allowed ? rows.filter((row) => !publicOnly(row)) : [];
@@ -189,10 +192,13 @@ export async function getSnapshotFor(auth: AuthContext, openTreeId?: string) {
       tenChuCay: ownerName.get(tree.maCayGiaPha) ?? '',
       ...describeTreeAccess(auth, access.get(tree.maCayGiaPha)!),
     })),
-    thanhVien: snapshot.thanhVien.map((row) => (publicOnly(row) ? hidePrivateDetails(row) : row)),
+    thanhVien: snapshot.thanhVien.map((row) => (hidesLiving(row) ? hidePrivateDetails(row) : row)),
     phieuThuQuy: fund(snapshot.phieuThuQuy),
     phieuChiQuy: fund(snapshot.phieuChiQuy),
-    suKien: forMembers(can('su-kien', 'ket-thuc'), snapshot.suKien),
+    // Mừng thọ cho biết tuổi, tức là năm sinh
+    suKien: forMembers(can('su-kien', 'ket-thuc'), snapshot.suKien).filter(
+      (row) => row.loaiSuKien !== 'Mừng thọ' || !hidesLiving(row)
+    ),
     baoCaoTangGiam: forMembers(can('bao-cao'), snapshot.baoCaoTangGiam),
     baoCaoThanhTich: forMembers(can('bao-cao'), snapshot.baoCaoThanhTich),
     taiKhoan: accounts

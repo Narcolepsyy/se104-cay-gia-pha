@@ -6,7 +6,7 @@ import {
 } from '../middleware/auth.middleware.js';
 import { resolveKinshipSchema } from '../schemas/kinship.schema.js';
 import * as kinshipService from '../services/kinship.service.js';
-import { hidePrivateDetails, isPublicOnly } from '../services/access.service.js';
+import { hidePrivateDetails, hidesLivingDetails } from '../services/access.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendOk } from '../utils/response.js';
 
@@ -24,7 +24,7 @@ kinshipRouter.post(
       body.memberAId,
       body.memberBId
     );
-    if (isPublicOnly(res.locals.access)) {
+    if (hidesLivingDetails(res.locals.access)) {
       result.memberA = hidePrivateDetails(result.memberA);
       result.memberB = hidePrivateDetails(result.memberB);
       result.lca = result.lca && hidePrivateDetails(result.lca);

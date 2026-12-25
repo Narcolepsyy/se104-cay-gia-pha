@@ -171,6 +171,7 @@ Một kỳ vọng test cũ đã đổi: rà soát mừng thọ của năm 2026 t
 | Y03 | Hai tài khoản không có cách tự nhiên để xem chung một cây | Quyền chỉ suy ra từ người tạo và người được liên kết | Bảng `CHIASECAY`: chủ cây mời với quyền Xem hoặc Sửa, người được mời đồng ý mới thấy cây |
 | Y04 | Quản trị gốc xem và sửa được cây của mọi người | Có ngoại lệ cho tài khoản `admin` | Bỏ ngoại lệ; quản trị chỉ lo tài khoản, quy định và sao lưu. File sao lưu vẫn chứa toàn bộ dữ liệu |
 | Y05 | Hai người lạ không thể đặt cây trùng tên | Tên cây phải duy nhất trên toàn hệ thống | Tên chỉ cần duy nhất trong các cây của cùng một chủ |
+| Y06 | Người ngoài họ được mời chỉ xem vẫn thấy địa chỉ, ngày sinh người còn sống | Chỉ ẩn với người xem cây công khai | Ẩn cả với người được mời quyền Xem mà không gắn với ai trong cây; ẩn luôn lễ mừng thọ vì lộ năm sinh |
 
 ## 11. Lưu ý khi nâng cấp
 

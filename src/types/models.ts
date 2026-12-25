@@ -24,6 +24,8 @@ export interface CayGiaPha {
   xemQuy?: boolean;
   tenChuCay?: string;
   /** Mã thành viên của chính người đang đăng nhập trong cây này. */
+  /** Không phải người trong họ: địa chỉ, ngày sinh người còn sống bị ẩn. */
+  anThongTin?: boolean;
   toiLa?: string | null;
   /** Vào cây qua lời mời nên tự rời được. */
   roiDuoc?: boolean;

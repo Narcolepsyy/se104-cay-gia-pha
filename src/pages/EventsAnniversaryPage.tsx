@@ -422,47 +422,49 @@ export const EventsAnniversaryPage: React.FC = () => {
           )}
         </HeritageCard>
 
-        <HeritageCard
-          title={`Đạt mốc mừng thọ năm ${filterYear}`}
-          badge={`${longevityCandidates.length} cụ`}
-        >
-          {longevityCandidates.length === 0 ? (
-            <p className="text-sm text-muted">
-              Không có cụ nào.
-            </p>
-          ) : (
-            <ul className="space-y-2 text-sm">
-              {longevityCandidates.map((c) => (
-                <li
-                  key={`${c.member.maThanhVien}-${c.milestone.maMocTuoi}`}
-                  className="flex items-center justify-between gap-2 rounded-control border border-line bg-field px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <div className="font-semibold [overflow-wrap:anywhere] text-strong">
-                      {c.member.hoTen} ({c.age} tuổi)
-                    </div>
-                    <div className="text-normal">{c.milestone.danhHieuMungTho}</div>
-                  </div>
-                  <StatusBadge
-                    variant={
-                      c.hasEvent
-                        ? 'success'
-                        : c.suggestedSolarDate < todayIso()
-                          ? 'neutral'
-                          : 'warning'
-                    }
+        {!activeTree?.anThongTin && (
+          <HeritageCard
+            title={`Đạt mốc mừng thọ năm ${filterYear}`}
+            badge={`${longevityCandidates.length} cụ`}
+          >
+            {longevityCandidates.length === 0 ? (
+              <p className="text-sm text-muted">
+                Không có cụ nào.
+              </p>
+            ) : (
+              <ul className="space-y-2 text-sm">
+                {longevityCandidates.map((c) => (
+                  <li
+                    key={`${c.member.maThanhVien}-${c.milestone.maMocTuoi}`}
+                    className="flex items-center justify-between gap-2 rounded-control border border-line bg-field px-3 py-2"
                   >
-                    {c.hasEvent
-                      ? 'Đã lập lịch'
-                      : c.suggestedSolarDate < todayIso()
-                        ? 'Đã qua mùng 4 Tết'
-                        : 'Chưa tạo lễ'}
-                  </StatusBadge>
-                </li>
-              ))}
-            </ul>
-          )}
-        </HeritageCard>
+                    <div className="min-w-0">
+                      <div className="font-semibold [overflow-wrap:anywhere] text-strong">
+                        {c.member.hoTen} ({c.age} tuổi)
+                      </div>
+                      <div className="text-normal">{c.milestone.danhHieuMungTho}</div>
+                    </div>
+                    <StatusBadge
+                      variant={
+                        c.hasEvent
+                          ? 'success'
+                          : c.suggestedSolarDate < todayIso()
+                            ? 'neutral'
+                            : 'warning'
+                      }
+                    >
+                      {c.hasEvent
+                        ? 'Đã lập lịch'
+                        : c.suggestedSolarDate < todayIso()
+                          ? 'Đã qua mùng 4 Tết'
+                          : 'Chưa tạo lễ'}
+                    </StatusBadge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </HeritageCard>
+        )}
       </div>
 
       {/* Filter Bar */}
@@ -488,9 +490,9 @@ export const EventsAnniversaryPage: React.FC = () => {
               onChange={(e) => setFilterType(e.target.value as 'all' | LoaiSuKienType)}
               className="heritage-input"
             >
-              <option value="all">Tất cả 3 nhóm</option>
+              <option value="all">Tất cả</option>
               <option value="Giỗ">Giỗ (Âm lịch)</option>
-              <option value="Mừng thọ">Mừng thọ</option>
+              {!activeTree?.anThongTin && <option value="Mừng thọ">Mừng thọ</option>}
               <option value="Sự kiện vui">Sự kiện vui</option>
             </select>
           </Field>

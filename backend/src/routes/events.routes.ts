@@ -15,6 +15,7 @@ import {
 } from '../schemas/events.schema.js';
 import * as eventsService from '../services/events.service.js';
 import { formatDateVn } from '../utils/dates.js';
+import { hidesLivingDetails } from '../services/access.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendOk } from '../utils/response.js';
 
@@ -28,7 +29,11 @@ eventsRouter.get(
   requireTreeMember,
   asyncHandler(async (req, res) => {
     const query = upcomingEventsQuerySchema.parse(req.query);
-    const result = await eventsService.getUpcomingEvents(String(req.params.treeId), query);
+    const result = await eventsService.getUpcomingEvents(
+      String(req.params.treeId),
+      query,
+      hidesLivingDetails(res.locals.access)
+    );
     sendOk(res, 'Lấy danh sách nhắc giỗ và mừng thọ sắp tới thành công.', result);
   })
 );
@@ -58,7 +63,11 @@ eventsRouter.get(
   requireTreeMember,
   asyncHandler(async (req, res) => {
     const query = listEventsQuerySchema.parse(req.query);
-    const result = await eventsService.listEvents(String(req.params.treeId), query);
+    const result = await eventsService.listEvents(
+      String(req.params.treeId),
+      query,
+      hidesLivingDetails(res.locals.access)
+    );
     sendOk(res, 'Lấy danh sách sự kiện dòng họ thành công.', result);
   })
 );
