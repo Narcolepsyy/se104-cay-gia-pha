@@ -728,8 +728,8 @@ export const DashboardTreePage: React.FC = () => {
                         className="absolute top-0 h-1 bg-branch"
                         style={{
                           clipPath: CARVED_BAR,
-                          left: isFirst ? 'calc(50% - 2px)' : overview ? '-5px' : '-13px',
-                          right: isLast ? 'calc(50% - 2px)' : overview ? '-5px' : '-13px',
+                          left: isFirst ? 'calc(50% - 2px)' : overview ? '-0.3rem' : '-0.8rem',
+                          right: isLast ? 'calc(50% - 2px)' : overview ? '-0.3rem' : '-0.8rem',
                         }}
                       />
                     )}
