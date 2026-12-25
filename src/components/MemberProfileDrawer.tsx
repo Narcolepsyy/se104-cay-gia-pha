@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Award,
   CalendarHeart,
@@ -8,7 +8,7 @@ import {
   Heart,
   UserPlus,
 } from 'lucide-react';
-import { useFocusTrap } from '../hooks/useFocusTrap';
+import { SideDrawer } from './ui/Dialog';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { ThanhVien } from '../types/models';
 import { formatDateTimeVN, formatDateVN, formatVND, todayIso } from '../utils/format';
@@ -50,10 +50,10 @@ const RelativeList: React.FC<{
   </div>
 );
 
-const HistoryItem: React.FC<{ entry: HistoryEntry; onOpenMember: (id: string) => void }> = ({
-  entry,
-  onOpenMember,
-}) => {
+const HistoryItem: React.FC<{
+  entry: HistoryEntry;
+  onOpenMember: (id: string) => void;
+}> = ({ entry, onOpenMember }) => {
   const [open, setOpen] = useState(false);
   return (
     <li className="relative border-l border-line pb-3 pl-4 last:pb-0">
@@ -122,9 +122,6 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
     [db, member, showFund]
   );
 
-  const panel = useRef<HTMLElement>(null);
-  useFocusTrap(panel, onClose);
-
   if (!member || !profile) return null;
 
   const { parents, spouses, children, history, totalContributed, totalReceived } = profile;
@@ -167,16 +164,11 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
     people.map((p) => p.hoTen).join(', ') || emptyText;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="fixed inset-0 bg-black/60" onClick={onClose} />
-      <aside
-        ref={panel}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Hồ sơ thành viên ${member.hoTen}`}
-        className="app-panel relative z-10 flex h-full w-full max-w-lg flex-col border-l border-line"
-      >
-        <div className="flex items-start justify-between gap-3 border-b px-6 py-4 border-line">
+    <>
+      <SideDrawer
+        label={`Hồ sơ thành viên ${member.hoTen}`}
+        onClose={onClose}
+        header={
           <div className="flex min-w-0 items-start gap-3.5">
             <AncestralAvatar
               hoTen={member.hoTen}
@@ -201,10 +193,9 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
               </p>
             </div>
           </div>
-          <CloseButton data-autofocus="" onClick={onClose} />
-        </div>
-
-        <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
+        }
+      >
+        <div className="space-y-5 px-6 py-5 text-sm">
           <dl className="grid grid-cols-2 gap-3 rounded-control border border-line bg-well p-4">
             {facts.map(([label, value]) => (
               <div key={label}>
@@ -298,7 +289,11 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
                 <SecondaryButton
                   icon={<UserPlus className="h-4 w-4" />}
                   onClick={() =>
-                    navigate('tiep-nhan', { screen: 'tiep-nhan', memberId, relationCode: 'LQH01' })
+                    navigate('tiep-nhan', {
+                      screen: 'tiep-nhan',
+                      memberId,
+                      relationCode: 'LQH01',
+                    })
                   }
                 >
                   Thêm con
@@ -306,7 +301,11 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
                 <SecondaryButton
                   icon={<Heart className="h-4 w-4" />}
                   onClick={() =>
-                    navigate('tiep-nhan', { screen: 'tiep-nhan', memberId, relationCode: 'LQH02' })
+                    navigate('tiep-nhan', {
+                      screen: 'tiep-nhan',
+                      memberId,
+                      relationCode: 'LQH02',
+                    })
                   }
                 >
                   Thêm vợ/chồng
@@ -343,13 +342,19 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
             {canWrite('tiep-nhan') && (
               <EditButton
                 what={`hồ sơ ${member.hoTen}`}
-                onClick={() => navigate('tiep-nhan', { screen: 'tiep-nhan', memberId, edit: true })}
+                onClick={() =>
+                  navigate('tiep-nhan', {
+                    screen: 'tiep-nhan',
+                    memberId,
+                    edit: true,
+                  })
+                }
               />
             )}
             <CloseButton onClick={onClose} />
           </div>
         </div>
-      </aside>
+      </SideDrawer>
 
       <PrintSheet
         title="HỒ SƠ THÀNH VIÊN"
@@ -422,6 +427,6 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
         </table>
         <p className="print-footer">Ngày in: {formatDateVN(todayIso())}</p>
       </PrintSheet>
-    </div>
+    </>
   );
 };

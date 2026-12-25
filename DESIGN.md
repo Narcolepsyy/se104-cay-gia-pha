@@ -39,7 +39,7 @@ Light is the default. `Alt+T` or the header button switches to dark. Both themes
 | File | Contents |
 | :--- | :--- |
 | `actions.tsx` | One component per common action: `SaveButton`, `AddButton`, `EditButton`, `CancelButton`, `CloseButton`, `PrintButton`, `ExportCsvButton`, `ResetFilterButton`, `RetryButton`, and `FormActions` |
-| `Dialog.tsx` | `ModalDialog`, `ConfirmDialog`, `DeleteButton` |
+| `Dialog.tsx` | `ModalDialog`, `SideDrawer`, `ConfirmDialog`, `DeleteButton` |
 | `Field.tsx` | `HeritageForm`, `Field`, `MoneyField` |
 | `Primitives.tsx` | `PageHeader`, `HeritageCard`, `FieldGroup`, `FeedbackBanner`, `StatusBadge`, `SegmentedControl` |
 | `Charts.tsx` | `ColumnChart`, `BarChart` |
@@ -87,5 +87,5 @@ Panels fade in (`animate-unfurl`), and leaves or embers drift behind the login p
 
 - **Desktop (1280 px and wider)**: dark menu with an icon and a short label per screen (`components/layout/menu.ts`; the shortcut is in the tooltip and the `F1` dialog), top bar, content up to about 1360 px. Tables fit 1366 px without sideways scrolling.
 - **Shape**: cards use `rounded-panel` (16 px), buttons and inputs `rounded-control` (10 px), badges are pills.
-- **Pedigree**: detailed plaques at a readable zoom; "Xem toàn cây" switches to name-only plaques and hides the right column so the whole tree fits. Searching scrolls to the first match and marks it; Enter or the Người trước, Người kế tiếp buttons step through the rest. Longevity feasts and the family note sit below the tree.
+- **Pedigree**: the tree gets the whole width and, from 1024 px, exactly the height left under the top bar; it scrolls and drags inside its own frame. The key figures are one line above it. Charts, death anniversaries, longevity feasts and the family note are in a panel that slides in from the right ("Thống kê, lịch giỗ"); the button shows a count when an anniversary is near. "Xem toàn cây" switches to name-only plaques sized to fit the frame. Searching scrolls to the first match and marks it; Enter or the Người trước, Người kế tiếp buttons step through the rest.
 - **Mobile (390 px)**: menu drawer, bottom bar, stacked forms; wide tables scroll inside their card.

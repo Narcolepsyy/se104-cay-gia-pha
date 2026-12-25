@@ -68,6 +68,6 @@ export const PedigreeLegendBar: React.FC = () => (
         Cha mẹ và con
       </span>
     </div>
-    <span className="text-muted">Rê chuột vào một người để làm nổi dòng cha mẹ và con</span>
+    <span className="text-muted">Giữ chuột và kéo để xem hết cây; rê vào một người để làm nổi dòng cha mẹ và con</span>
   </div>
 );

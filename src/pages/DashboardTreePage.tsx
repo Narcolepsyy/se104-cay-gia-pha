@@ -13,7 +13,7 @@ import {
   ChevronRight,
   GitBranch,
   GitCompareArrows,
-  Hand,
+  ChartColumn,
   Loader2,
   Search,
   ZoomIn,
@@ -21,14 +21,7 @@ import {
 } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import type { ThanhVien } from '../types/models';
-import {
-  foldText,
-  formatDateVN,
-  formatVND,
-  formatVNDShort,
-  getYearFromIso,
-  todayIso,
-} from '../utils/format';
+import { foldText, formatDateVN, formatVND, getYearFromIso, todayIso } from '../utils/format';
 import { PrintSheet } from '../components/ui/PrintSheet';
 import { MemberProfileDrawer } from '../components/MemberProfileDrawer';
 import {
@@ -48,6 +41,7 @@ import {
   MemorialLotusIcon,
 } from '../components/ui/ArchivalIcons';
 import { ColumnChart } from '../components/ui/Charts';
+import { SideDrawer } from '../components/ui/Dialog';
 import { FeedbackBanner } from '../components/ui/Primitives';
 import {
   AddButton,
@@ -169,21 +163,19 @@ const ArchivalPlaque: React.FC<{
 );
 ArchivalPlaque.displayName = 'ArchivalPlaque';
 
-const Stat: React.FC<{
-  label: string;
-  value: React.ReactNode;
-  note: string;
-  onOpen?: () => void;
-}> = ({ label, value, note, onOpen }) => {
+/** Một con số tóm tắt, viết liền một dòng để phần lớn màn hình dành cho cây. */
+const Stat: React.FC<{ value: React.ReactNode; label: string; onOpen?: () => void }> = ({
+  value,
+  label,
+  onOpen,
+}) => {
   const Box = onOpen ? 'button' : 'div';
   return (
     <Box
       {...(onOpen && { type: 'button' as const, onClick: onOpen })}
-      className={`flex flex-col items-start justify-start border-line px-5 py-2.5 text-left sm:px-6 ${onOpen ? 'hover:bg-raised' : ''}`}
+      className={`border-line px-5 py-2 text-left text-sm text-normal sm:px-6 ${onOpen ? 'hover:bg-raised' : ''}`}
     >
-      <span className="text-sm text-muted">{label}</span>
-      <span className="text-xl font-bold tabular-nums text-strong">{value}</span>
-      <span className="text-sm text-normal">{note}</span>
+      <strong className="text-base tabular-nums text-strong">{value}</strong> {label}
     </Box>
   );
 };
@@ -199,7 +191,6 @@ export const DashboardTreePage: React.FC = () => {
     activeTree,
     treeDeaths,
     treeEvents,
-    treeAchievements,
     fundSummary,
     soNgayNhacGio,
     navigate,
@@ -219,8 +210,9 @@ export const DashboardTreePage: React.FC = () => {
   const [searchText, setSearchText] = useState('');
   const [maxGenFilter, setMaxGenFilter] = useState<number | null>(null);
   const [zoom, setZoom] = useState(1);
-  /** Xem toàn cây: thẻ thu gọn, ẩn cột bên phải để cả cây vừa một màn hình. */
+  /** Xem toàn cây: thẻ thu gọn để cả cây vừa một màn hình. */
   const [overview, setOverview] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [hoveredMemberId, setHoveredMemberId] = useState<string | null>(null);
 
@@ -229,7 +221,11 @@ export const DashboardTreePage: React.FC = () => {
 
   const showFund = canAccess('quy-dong-ho') && Boolean(activeTree?.thuocQuanLy);
   const statCount = 2 + Number(showFund) + Number(canAccess('su-kien'));
-  const statColumns = { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-4' }[statCount];
+  const statColumns = {
+    2: 'sm:grid-cols-2',
+    3: 'sm:grid-cols-3',
+    4: 'sm:grid-cols-4',
+  }[statCount];
   const activeTreeId = activeTree?.maCayGiaPha ?? null;
 
   useEffect(() => {
@@ -304,16 +300,22 @@ export const DashboardTreePage: React.FC = () => {
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  /** Tỉ lệ để cả cây vừa chiều ngang khung, không nhỏ hơn `minZoom`. */
-  const fittingZoom = (minZoom: number) => {
+  /** Tỉ lệ để cây vừa chiều ngang khung (`whole`: cả chiều cao), không nhỏ hơn `minZoom`. */
+  const fittingZoom = (minZoom: number, whole = false) => {
     const frame = scrollContainerRef.current;
     const tree = treeContentRef.current;
     if (!frame || !tree) return 1;
     const frameStyle = getComputedStyle(frame);
     const free =
       frame.clientWidth - parseFloat(frameStyle.paddingLeft) - parseFloat(frameStyle.paddingRight);
-    const treeWidth = tree.getBoundingClientRect().width / zoom;
-    return Math.min(1, Math.max(minZoom, Math.floor((free / treeWidth) * 100) / 100));
+    const box = tree.getBoundingClientRect();
+    const freeHeight =
+      frame.clientHeight - parseFloat(frameStyle.paddingTop) - parseFloat(frameStyle.paddingBottom);
+    const ratio = Math.min(
+      free / (box.width / zoom),
+      whole ? freeHeight / (box.height / zoom) : Infinity
+    );
+    return Math.min(1, Math.max(minZoom, Math.floor(ratio * 100) / 100));
   };
 
   const toggleOverview = () => {
@@ -324,7 +326,7 @@ export const DashboardTreePage: React.FC = () => {
   // Đổi kiểu thẻ xong mới đo được cây rộng bao nhiêu
   useLayoutEffect(() => {
     if (treeMembers.length === 0) return;
-    setZoom(fittingZoom(overview ? MIN_ZOOM : READABLE_ZOOM));
+    setZoom(fittingZoom(overview ? MIN_ZOOM : READABLE_ZOOM, overview));
     setCenterRequest((n) => n + 1);
   }, [overview]);
 
@@ -363,7 +365,7 @@ export const DashboardTreePage: React.FC = () => {
     setCenterRequest((n) => n + 1);
   }, [activeTreeId, graphLoading, graphError, treeMembers.length]);
 
-  // Phần cây còn khuất hai bên, để hiện nút xem tiếp và câu chỉ dẫn kéo
+  // Hai bên còn nhánh khuất thì hiện nút xem tiếp
   const [hiddenSides, setHiddenSides] = useState({ left: false, right: false });
   const measureHiddenSides = useCallback(() => {
     const el = scrollContainerRef.current;
@@ -380,7 +382,10 @@ export const DashboardTreePage: React.FC = () => {
 
   const panSideways = (direction: 1 | -1) => {
     const el = scrollContainerRef.current;
-    el?.scrollBy({ left: direction * el.clientWidth * 0.7, behavior: 'smooth' });
+    el?.scrollBy({
+      left: direction * el.clientWidth * 0.7,
+      behavior: 'smooth',
+    });
   };
 
   const dragStateRef = useRef<{
@@ -577,7 +582,11 @@ export const DashboardTreePage: React.FC = () => {
       if (!card) return;
       // Chừa chỗ cho khung tìm kiếm đang dính phía trên, nhất là trên màn hình nhỏ
       card.style.scrollMarginTop = `${searchBarRef.current?.offsetHeight ?? 0}px`;
-      card.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+      card.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+        inline: 'center',
+      });
     }, 250);
     return () => window.clearTimeout(timer);
   }, [currentMatch, matchIndex, searchText, effectiveMaxGen, overview]);
@@ -620,9 +629,6 @@ export const DashboardTreePage: React.FC = () => {
     milestoneAges.length > 0
       ? `Từ ${Math.min(...milestoneAges)} đến ${Math.max(...milestoneAges)} tuổi`
       : 'Chưa có mốc tuổi';
-
-  const livingCount = effectiveStats.living;
-  const deceasedCount = effectiveStats.deceased;
 
   const handlePlaqueHover = useCallback((id: string | null, doi?: number) => {
     setHoveredMemberId(id);
@@ -749,7 +755,7 @@ export const DashboardTreePage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-1 flex-col min-w-0 bg-page">
+    <div className="flex min-w-0 flex-1 flex-col bg-page lg:h-[calc(100dvh-3.5rem)] lg:min-h-[36rem] lg:flex-none">
       {!selectedMemberId && (
         <PrintSheet
           title="PHẢ ĐỒ HUYẾT THỐNG"
@@ -848,7 +854,8 @@ export const DashboardTreePage: React.FC = () => {
             {currentMatch ? (
               <>
                 <span className="min-w-0 flex-1 basis-52">
-                  Tìm thấy <strong>{matches.length}</strong> thành viên khớp với “{searchText.trim()}
+                  Tìm thấy <strong>{matches.length}</strong> thành viên khớp với “
+                  {searchText.trim()}
                   ”. Đang xem <strong>{currentMatch.hoTen}</strong>, đời {currentMatch.doi}
                   {matches.length > 1 && ` (người thứ ${matchPosition + 1}/${matches.length})`}.
                   {currentMatch.doi > effectiveMaxGen &&
@@ -886,77 +893,35 @@ export const DashboardTreePage: React.FC = () => {
         className={`no-print grid grid-cols-2 border-b ${statColumns} divide-x divide-line border-line bg-panel max-sm:[&>*:nth-child(n+3)]:border-t`}
       >
         <Stat
-          label="Tổng số thành viên"
           value={graphLoading || graphError ? '—' : effectiveStats.total}
-          note={
-            graphLoading
-              ? 'Đang tải...'
-              : graphError
-                ? 'Chưa tải được'
-                : `${livingCount} còn sống, ${deceasedCount} đã mất`
+          label={
+            graphLoading || graphError
+              ? 'thành viên'
+              : `thành viên, ${effectiveStats.deceased} đã mất`
           }
         />
-        <Stat
-          label="Số đời"
-          value={graphLoading || graphError ? '—' : effectiveStats.generations}
-          note={`${treeAchievements.length} thành tích đã ghi`}
-        />
+        <Stat value={graphLoading || graphError ? '—' : effectiveStats.generations} label="đời" />
         {showFund && (
           <Stat
-            label="Số dư quỹ dòng họ"
             value={formatVND(fundSummary.balance)}
-            note={`Thu ${formatVNDShort(fundSummary.totalIn)}, chi ${formatVNDShort(fundSummary.totalOut)}`}
+            label="trong quỹ"
             onOpen={() => navigate('quy-dong-ho')}
           />
         )}
         {canAccess('su-kien') && (
           <Stat
-            label="Lịch giỗ cận kề"
             value={urgentGioCount}
-            note={`ngày giỗ trong ${soNgayNhacGio} ngày tới`}
+            label={`ngày giỗ trong ${soNgayNhacGio} ngày tới`}
             onOpen={() => navigate('su-kien')}
           />
         )}
       </section>
-      <div className="flex flex-1 flex-col xl:flex-row min-h-0">
-        <section className="relative flex min-w-0 flex-1 flex-col justify-between overflow-hidden">
-
-          <div className="no-print relative z-10 flex flex-wrap items-center justify-between gap-3 px-6 pb-2 pt-4">
-            <h2 className="text-sm font-bold text-strong">Phả đồ huyết thống</h2>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <select
-                aria-label="Phạm vi đời hiển thị"
-                value={maxGenFilter === null ? 'all' : String(maxGenFilter)}
-                onChange={(e) =>
-                  setMaxGenFilter(e.target.value === 'all' ? null : Number(e.target.value))
-                }
-                className="heritage-input !min-h-8 !w-auto !py-1"
-              >
-                <option value="all">Hiện cả {maxAvailableGen} đời</option>
-                {Array.from({ length: maxAvailableGen }, (_, i) => i + 1).map((g) => (
-                  <option key={g} value={String(g)}>
-                    Đời 1 đến đời {g}
-                  </option>
-                ))}
-              </select>
-              <IconButton icon={ZoomOut} label="Thu nhỏ (phím [)" onClick={() => stepZoom(-1)} />
-              <span className="w-11 text-center tabular-nums text-normal">
-                {Math.round(zoom * 100)}%
-              </span>
-              <IconButton icon={ZoomIn} label="Phóng to (phím ])" onClick={() => stepZoom(1)} />
-              <SecondaryButton compact aria-pressed={overview} onClick={toggleOverview}>
-                {overview ? 'Xem thẻ chi tiết' : 'Xem toàn cây'}
-              </SecondaryButton>
-            </div>
-          </div>
-
-          {(hiddenSides.left || hiddenSides.right) && (
-            <div className="no-print relative z-10 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-6 text-sm text-normal">
-              <p className="flex min-w-0 flex-1 basis-52 items-center gap-1.5">
-                <Hand className="h-4 w-4 shrink-0" />
-                Cây còn các nhánh hai bên: giữ chuột và kéo ngang để xem, hoặc bấm “Xem toàn cây”.
-              </p>
-              <div className="flex gap-1.5">
+      <section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="no-print relative z-10 flex flex-wrap items-center justify-between gap-3 px-6 pb-2 pt-4">
+          <h2 className="text-sm font-bold text-strong">Phả đồ huyết thống</h2>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            {(hiddenSides.left || hiddenSides.right) && (
+              <>
                 <IconButton
                   icon={ChevronLeft}
                   label="Xem nhánh bên trái"
@@ -969,125 +934,168 @@ export const DashboardTreePage: React.FC = () => {
                   disabled={!hiddenSides.right}
                   onClick={() => panSideways(1)}
                 />
-              </div>
-            </div>
-          )}
-          <div
-            ref={scrollContainerRef}
-            onMouseDown={handleCanvasMouseDown}
-            onMouseMove={handleCanvasMouseMove}
-            onMouseUp={handleCanvasMouseUp}
-            onMouseLeave={handleCanvasMouseUp}
-            onClickCapture={handleCanvasClick}
-            onScroll={measureHiddenSides}
-            className={`relative z-10 flex-1 overflow-auto px-6 py-7 min-h-[520px] ${
-              isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
-            }`}
-          >
-            {graphLoading ? (
-              <div
-                role="status"
-                aria-live="polite"
-                className="flex flex-col items-center justify-center py-24 text-center"
-              >
-                <Loader2 className="h-8 w-8 animate-spin text-action" />
-                <p className="mt-3 text-base font-semibold text-strong">
-                  Đang tải sơ đồ gia phả...
-                </p>
-                <p className="mt-1 text-sm text-muted">Vui lòng chờ trong giây lát.</p>
-              </div>
-            ) : graphError ? (
-              <div className="flex flex-col items-center justify-center py-24 text-center">
-                <GitBranch className="h-9 w-9 text-muted" />
-                <p className="mt-3 text-lg font-semibold text-strong">Chưa tải được phả đồ</p>
-                <p className="mt-1 max-w-md text-sm text-muted">{graphError}</p>
-                <RetryButton className="mt-4" onClick={() => setRetryKey((k) => k + 1)} />
-              </div>
-            ) : treeUnits.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-24 text-center">
-                <GitBranch className="h-9 w-9 text-muted" />
-                <p className="mt-3 text-lg font-semibold text-strong">
-                  Cây gia phả chưa có thành viên
-                </p>
-                <p className="mt-1 text-sm text-muted">
-                  Hãy thêm Thủy tổ (đời 1) ở màn hình Tiếp nhận thành viên.
-                </p>
-                {canWrite('tiep-nhan') && (
-                  <AddButton className="mt-4" onClick={() => navigate('tiep-nhan')}>
-                    Thêm Thủy tổ
-                  </AddButton>
-                )}
-              </div>
-            ) : (
-              <div className="flex min-w-max justify-center pb-10">
-                <div ref={treeContentRef} className="relative inline-flex gap-10" style={{ zoom }}>
-                  {crossSpouseSegments.length > 0 && (
-                    <svg
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible"
-                    >
-                      {crossSpouseSegments.map((seg) => {
-                        const bothInLineage =
-                          activeLineageIds !== null &&
-                          activeLineageIds.has(seg.source) &&
-                          activeLineageIds.has(seg.target);
-                        const dimmed =
-                          activeLineageIds !== null &&
-                          !activeLineageIds.has(seg.source) &&
-                          !activeLineageIds.has(seg.target);
-                        const midX = (seg.x1 + seg.x2) / 2;
-                        const arcLift = Math.min(
-                          48,
-                          Math.max(18, Math.abs(seg.x2 - seg.x1) * 0.08)
-                        );
-                        const ctrlY = Math.min(seg.y1, seg.y2) - arcLift;
-                        const knotY = 0.25 * seg.y1 + 0.5 * ctrlY + 0.25 * seg.y2;
-                        const stroke = bothInLineage ? 'var(--action)' : 'var(--branch)';
-                        return (
-                          <g
-                            key={seg.key}
-                            data-spouse-edge={`${seg.source}:${seg.target}`}
-                            opacity={dimmed ? 0.25 : bothInLineage ? 1 : 0.72}
-                          >
-                            <path
-                              d={`M ${seg.x1} ${seg.y1} Q ${midX} ${ctrlY} ${seg.x2} ${seg.y2}`}
-                              fill="none"
-                              stroke={stroke}
-                              strokeWidth={bothInLineage ? 2.2 : 1.5}
-                              strokeDasharray="6 4"
-                            />
-                            <polygon
-                              points={`${midX},${knotY - 5} ${midX + 5},${knotY} ${midX},${knotY + 5} ${midX - 5},${knotY}`}
-                              fill={stroke}
-                            />
-                          </g>
-                        );
-                      })}
-                    </svg>
-                  )}
-                  {treeUnits.map(renderUnit)}
-                </div>
-              </div>
+              </>
             )}
+            <select
+              aria-label="Phạm vi đời hiển thị"
+              value={maxGenFilter === null ? 'all' : String(maxGenFilter)}
+              onChange={(e) =>
+                setMaxGenFilter(e.target.value === 'all' ? null : Number(e.target.value))
+              }
+              className="heritage-input !min-h-8 !w-auto !py-1"
+            >
+              <option value="all">Hiện cả {maxAvailableGen} đời</option>
+              {Array.from({ length: maxAvailableGen }, (_, i) => i + 1).map((g) => (
+                <option key={g} value={String(g)}>
+                  Đời 1 đến đời {g}
+                </option>
+              ))}
+            </select>
+            <IconButton icon={ZoomOut} label="Thu nhỏ (phím [)" onClick={() => stepZoom(-1)} />
+            <span className="w-11 text-center tabular-nums text-normal">
+              {Math.round(zoom * 100)}%
+            </span>
+            <IconButton icon={ZoomIn} label="Phóng to (phím ])" onClick={() => stepZoom(1)} />
+            <SecondaryButton compact aria-pressed={overview} onClick={toggleOverview}>
+              {overview ? 'Xem thẻ chi tiết' : 'Xem toàn cây'}
+            </SecondaryButton>
+            <SecondaryButton
+              compact
+              icon={<ChartColumn className="h-4 w-4" />}
+              aria-haspopup="dialog"
+              onClick={() => setStatsOpen(true)}
+            >
+              Thống kê, lịch giỗ
+              {canAccess('su-kien') && urgentGioCount > 0 && (
+                <span
+                  title={`${urgentGioCount} ngày giỗ trong ${soNgayNhacGio} ngày tới`}
+                  className="rounded-full bg-warning-soft px-1.5 text-xs font-bold tabular-nums text-warning"
+                >
+                  {urgentGioCount}
+                </span>
+              )}
+            </SecondaryButton>
           </div>
+        </div>
 
-          {hoveredMember && activeLineageIds && (
-            <div className="animate-unfurl pointer-events-none absolute bottom-12 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full border border-line bg-panel px-4 py-1.5 text-sm text-strong">
-              <strong>{hoveredMember.hoTen}</strong>, đời {hoveredMember.doi}:{' '}
-              {activeLineageIds.size - 1} người cùng dòng cha mẹ và con đang được làm nổi
+        <div
+          ref={scrollContainerRef}
+          onMouseDown={handleCanvasMouseDown}
+          onMouseMove={handleCanvasMouseMove}
+          onMouseUp={handleCanvasMouseUp}
+          onMouseLeave={handleCanvasMouseUp}
+          onClickCapture={handleCanvasClick}
+          onScroll={measureHiddenSides}
+          className={`relative z-10 flex-1 overflow-auto min-h-[520px] px-6 py-6 lg:min-h-0 ${
+            isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
+          }`}
+        >
+          {graphLoading ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex flex-col items-center justify-center py-24 text-center"
+            >
+              <Loader2 className="h-8 w-8 animate-spin text-action" />
+              <p className="mt-3 text-base font-semibold text-strong">Đang tải sơ đồ gia phả...</p>
+              <p className="mt-1 text-sm text-muted">Vui lòng chờ trong giây lát.</p>
+            </div>
+          ) : graphError ? (
+            <div className="flex flex-col items-center justify-center py-24 text-center">
+              <GitBranch className="h-9 w-9 text-muted" />
+              <p className="mt-3 text-lg font-semibold text-strong">Chưa tải được phả đồ</p>
+              <p className="mt-1 max-w-md text-sm text-muted">{graphError}</p>
+              <RetryButton className="mt-4" onClick={() => setRetryKey((k) => k + 1)} />
+            </div>
+          ) : treeUnits.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-24 text-center">
+              <GitBranch className="h-9 w-9 text-muted" />
+              <p className="mt-3 text-lg font-semibold text-strong">
+                Cây gia phả chưa có thành viên
+              </p>
+              <p className="mt-1 text-sm text-muted">
+                Hãy thêm Thủy tổ (đời 1) ở màn hình Tiếp nhận thành viên.
+              </p>
+              {canWrite('tiep-nhan') && (
+                <AddButton className="mt-4" onClick={() => navigate('tiep-nhan')}>
+                  Thêm Thủy tổ
+                </AddButton>
+              )}
+            </div>
+          ) : (
+            <div className="flex min-w-max justify-center">
+              <div ref={treeContentRef} className="relative inline-flex gap-10" style={{ zoom }}>
+                {crossSpouseSegments.length > 0 && (
+                  <svg
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible"
+                  >
+                    {crossSpouseSegments.map((seg) => {
+                      const bothInLineage =
+                        activeLineageIds !== null &&
+                        activeLineageIds.has(seg.source) &&
+                        activeLineageIds.has(seg.target);
+                      const dimmed =
+                        activeLineageIds !== null &&
+                        !activeLineageIds.has(seg.source) &&
+                        !activeLineageIds.has(seg.target);
+                      const midX = (seg.x1 + seg.x2) / 2;
+                      const arcLift = Math.min(48, Math.max(18, Math.abs(seg.x2 - seg.x1) * 0.08));
+                      const ctrlY = Math.min(seg.y1, seg.y2) - arcLift;
+                      const knotY = 0.25 * seg.y1 + 0.5 * ctrlY + 0.25 * seg.y2;
+                      const stroke = bothInLineage ? 'var(--action)' : 'var(--branch)';
+                      return (
+                        <g
+                          key={seg.key}
+                          data-spouse-edge={`${seg.source}:${seg.target}`}
+                          opacity={dimmed ? 0.25 : bothInLineage ? 1 : 0.72}
+                        >
+                          <path
+                            d={`M ${seg.x1} ${seg.y1} Q ${midX} ${ctrlY} ${seg.x2} ${seg.y2}`}
+                            fill="none"
+                            stroke={stroke}
+                            strokeWidth={bothInLineage ? 2.2 : 1.5}
+                            strokeDasharray="6 4"
+                          />
+                          <polygon
+                            points={`${midX},${knotY - 5} ${midX + 5},${knotY} ${midX},${knotY + 5} ${midX - 5},${knotY}`}
+                            fill={stroke}
+                          />
+                        </g>
+                      );
+                    })}
+                  </svg>
+                )}
+                {treeUnits.map(renderUnit)}
+              </div>
             </div>
           )}
+        </div>
 
-          <PedigreeLegendBar />
-        </section>
+        {hoveredMember && activeLineageIds && (
+          <div className="animate-unfurl pointer-events-none absolute bottom-12 left-1/2 z-20 -translate-x-1/2 rounded-full max-sm:w-[92%] max-sm:text-center sm:whitespace-nowrap border border-line bg-panel px-4 py-1.5 text-sm text-strong">
+            <strong>{hoveredMember.hoTen}</strong>, đời {hoveredMember.doi}:{' '}
+            {activeLineageIds.size - 1} người cùng dòng cha mẹ và con đang được làm nổi
+          </div>
+        )}
 
-        {/* Cột phải nhường chỗ khi xem toàn cây */}
-        <aside
-          className={`${overview ? 'xl:hidden' : ''} w-full shrink-0 border-t xl:w-[328px] xl:border-l xl:border-t-0 flex flex-col justify-between border-line bg-panel`}
+        <PedigreeLegendBar />
+      </section>
+
+      {statsOpen && (
+        <SideDrawer
+          label="Thống kê và lịch giỗ"
+          onClose={() => setStatsOpen(false)}
+          header={
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold text-strong">Thống kê và lịch giỗ</h2>
+              <p className="mt-0.5 text-sm text-normal">{activeTree?.tenCayGiaPha}</p>
+            </div>
+          }
         >
           <div className="divide-y divide-line">
             {effectiveStats.byGeneration.length > 0 && (
-              <div className="px-5 py-4">
+              <div className="px-6 py-5">
                 <ColumnChart
                   title="Thành viên theo đời"
                   unit="người"
@@ -1101,7 +1109,7 @@ export const DashboardTreePage: React.FC = () => {
               </div>
             )}
             {canAccess('su-kien') && (
-              <div className="p-5">
+              <div className="px-6 py-5">
                 <div className="mb-4 flex items-center justify-between gap-2">
                   <h2 className="flex items-center gap-1.5 text-sm font-bold text-strong">
                     <MemorialLotusIcon size={16} className="text-muted" />
@@ -1152,80 +1160,75 @@ export const DashboardTreePage: React.FC = () => {
                   </div>
                 )}
 
-                {canAccess('su-kien') && (
-                  <SecondaryButton
-                    compact
-                    className="mt-4 w-full"
-                    onClick={() => navigate('su-kien')}
-                  >
-                    Xem toàn bộ lịch sự kiện
-                  </SecondaryButton>
+                <SecondaryButton
+                  compact
+                  className="mt-4 w-full"
+                  onClick={() => navigate('su-kien')}
+                >
+                  Xem toàn bộ lịch sự kiện
+                </SecondaryButton>
+              </div>
+            )}
+            {canAccess('su-kien') && (
+              <div className="px-6 py-5">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <h2 className="flex items-center gap-1.5 text-sm font-bold text-strong">
+                    <LongevityMedallionIcon size={16} className="text-muted" />
+                    <span>Lễ mừng thọ</span>
+                  </h2>
+                  <span className="text-sm text-muted">{longevityRange}</span>
+                </div>
+
+                {longevityEvents.length === 0 ? (
+                  <p className="text-sm text-muted">Chưa có lễ mừng thọ nào trong lịch.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {longevityEvents.slice(0, 2).map(({ event: ev, days }) => {
+                      const person = memberById.get(ev.maNhanVatChinh);
+                      const milestone = db.mocTuoiMungTho.find((m) => m.maMocTuoi === ev.maMocTuoi);
+                      return (
+                        <div
+                          key={ev.maSuKien}
+                          className="rounded-control border border-line bg-warning-soft p-3.5"
+                        >
+                          <div className="text-sm font-semibold text-warning">
+                            {milestone
+                              ? `${milestone.danhHieuMungTho}, ${milestone.tuoiMungTho} tuổi`
+                              : 'Mừng thọ đầu xuân'}
+                          </div>
+                          <div className="mt-1 text-sm font-bold text-strong">
+                            {person?.hoTen ?? ev.tenSuKien}
+                          </div>
+                          <p className="mt-1 text-sm leading-relaxed text-normal">
+                            {days < 0 ? 'Đã tổ chức' : 'Dự kiến tổ chức'} ngày{' '}
+                            {formatDateVN(ev.ngayDienRa)} (
+                            {formatLunarShort(ev.ngayAmLich, ev.thangAmLich)}) tại {ev.diaDiem}.
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             )}
-          </div>
-        </aside>
-      </div>
-
-      <section className="no-print grid grid-cols-1 divide-y divide-line border-t border-line bg-panel xl:grid-cols-2 xl:divide-x xl:divide-y-0">
-        {canAccess('su-kien') && (
-          <div className="p-5">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-1.5 text-sm font-bold text-strong">
-                <LongevityMedallionIcon size={16} className="text-muted" />
-                <span>Lễ mừng thọ</span>
-              </h2>
-              <span className="text-sm text-muted">{longevityRange}</span>
-            </div>
-
-            {longevityEvents.length === 0 ? (
-              <p className="text-sm text-muted">Chưa có lễ mừng thọ nào trong lịch.</p>
-            ) : (
-              <div className="space-y-2.5">
-                {longevityEvents.slice(0, 2).map(({ event: ev, days }) => {
-                  const person = memberById.get(ev.maNhanVatChinh);
-                  const milestone = db.mocTuoiMungTho.find((m) => m.maMocTuoi === ev.maMocTuoi);
-                  return (
-                    <div
-                      key={ev.maSuKien}
-                      className="rounded-control border border-line bg-warning-soft p-3.5"
-                    >
-                      <div className="text-sm font-semibold text-warning">
-                        {milestone
-                          ? `${milestone.danhHieuMungTho}, ${milestone.tuoiMungTho} tuổi`
-                          : 'Mừng thọ đầu xuân'}
-                      </div>
-                      <div className="mt-1 text-sm font-bold text-strong">
-                        {person?.hoTen ?? ev.tenSuKien}
-                      </div>
-                      <p className="mt-1 text-sm leading-relaxed text-normal">
-                        {days < 0 ? 'Đã tổ chức' : 'Dự kiến tổ chức'} ngày{' '}
-                        {formatDateVN(ev.ngayDienRa)} (
-                        {formatLunarShort(ev.ngayAmLich, ev.thangAmLich)}) tại {ev.diaDiem}.
-                      </p>
-                    </div>
-                  );
-                })}
+            {activeTree?.moTaLoiBat && (
+              <div className="px-6 py-5">
+                <h2 className="mb-2 text-sm font-bold text-strong">Lời bạt dòng họ</h2>
+                <div className="relative mb-3 overflow-hidden rounded-control border border-line">
+                  <img
+                    src={isLight ? '/art/login-game-stage-light.jpg' : '/art/login-game-stage.jpg'}
+                    alt="Từ đường dòng họ"
+                    className="h-24 w-full object-cover object-[24%_58%]"
+                  />
+                </div>
+                <blockquote className="border-l-2 border-line-strong pl-3.5 text-sm leading-relaxed text-normal">
+                  “{activeTree.moTaLoiBat}”
+                </blockquote>
               </div>
             )}
           </div>
-        )}
-        {activeTree?.moTaLoiBat && (
-          <div className="p-5">
-            <h2 className="mb-2 text-sm font-bold text-strong">Lời bạt dòng họ</h2>
-            <div className="relative mb-3 overflow-hidden rounded-control border border-line">
-              <img
-                src={isLight ? '/art/login-game-stage-light.jpg' : '/art/login-game-stage.jpg'}
-                alt="Từ đường dòng họ"
-                className="h-24 w-full object-cover object-[24%_58%]"
-              />
-            </div>
-            <blockquote className="border-l-2 border-line-strong pl-3.5 text-sm leading-relaxed text-normal">
-              “{activeTree.moTaLoiBat}”
-            </blockquote>
-          </div>
-        )}
-      </section>
+        </SideDrawer>
+      )}
 
       {selectedMemberId && (
         <MemberProfileDrawer

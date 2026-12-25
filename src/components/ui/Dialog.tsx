@@ -58,6 +58,36 @@ const DialogPanel: React.FC<Omit<React.ComponentProps<typeof ModalDialog>, 'open
   );
 };
 
+/** Bảng trượt vào từ mép phải; bấm ra ngoài, nút Đóng hoặc Esc để đóng. */
+export const SideDrawer: React.FC<{
+  label: string;
+  onClose: () => void;
+  header: React.ReactNode;
+  children: React.ReactNode;
+}> = ({ label, onClose, header, children }) => {
+  const panel = useRef<HTMLElement>(null);
+  useFocusTrap(panel, onClose);
+
+  return (
+    <div className="no-print fixed inset-0 z-50 flex justify-end">
+      <div className="fixed inset-0 bg-black/60" onClick={onClose} />
+      <aside
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        className="app-panel animate-slide-in relative z-10 flex h-full w-full max-w-lg flex-col border-l border-line"
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-line px-6 py-4">
+          {header}
+          <CloseButton data-autofocus="" onClick={onClose} />
+        </div>
+        <div className="flex-1 overflow-y-auto">{children}</div>
+      </aside>
+    </div>
+  );
+};
+
 /** Hỏi lại trước một việc khó lấy lại. Con trỏ đặt ở nút an toàn, `confirm` là nút làm thật. */
 export const ConfirmDialog: React.FC<{
   open: boolean;

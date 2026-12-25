@@ -227,6 +227,12 @@
   }
 }
 
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
 @keyframes seal-stamp-in {
   0% {
     opacity: 0;
@@ -246,12 +252,17 @@
   animation: scroll-unfurl 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+.animate-slide-in {
+  animation: slide-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .animate-seal-in {
   animation: seal-stamp-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-unfurl,
+  .animate-slide-in,
   .animate-seal-in {
     animation: none !important;
   }
