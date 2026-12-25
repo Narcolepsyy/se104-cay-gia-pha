@@ -1,4 +1,4 @@
-// 23-table relational schema for Hệ thống Quản lý Cây Gia Phả (SE104.R11 - Nhóm 16 UIT)
+// 24-table relational schema for Hệ thống Quản lý Cây Gia Phả (SE104.R11 - Nhóm 16 UIT)
 // Mirrors Final/Nhom16QLCGP.pdf (Chapter 4) and src/types/models.ts
 
 generator client {
@@ -12,13 +12,16 @@ datasource db {
 
 // 1. CAYGIAPHA
 model CayGiaPha {
-  maCayGiaPha  String @id
+  maCayGiaPha  String  @id
   tenCayGiaPha String
   loaiCay      String
   nguoiTao     String
   ngayTao      String
-  moTaLoiBat   String @default("")
+  moTaLoiBat   String  @default("")
+  /// Bật thì ai cũng xem được phả đồ, kể cả khách; mặc định là riêng tư.
+  congKhai     Boolean @default(false)
 
+  chiaSe          ChiaSeCay[]
   taiKhoanTao     TaiKhoan          @relation("CayGiaPhaNguoiTao", fields: [nguoiTao], references: [tenDangNhap])
   thanhVien       ThanhVien[]
   baoCaoTangGiam  BaoCaoTangGiam[]
@@ -68,6 +71,7 @@ model ThanhVien {
   phieuChiNhan   PhieuChiQuy[]      @relation("PhieuChiThanhVienNhan")
   phieuChiThuQuy PhieuChiQuy[]      @relation("PhieuChiThuQuy")
   taiKhoan       TaiKhoan?
+  chiaSe         ChiaSeCay?
 
   @@index([maCayGiaPha])
   @@index([maCayGiaPha, doi])
@@ -295,6 +299,7 @@ model TaiKhoan {
   thanhVien     ThanhVien?    @relation(fields: [maThanhVien], references: [maThanhVien])
   nhomNguoiDung NhomNguoiDung @relation(fields: [maNhomQuyen], references: [maNhomQuyen])
   cayGiaPhaTao  CayGiaPha[]   @relation("CayGiaPhaNguoiTao")
+  duocChiaSe    ChiaSeCay[]
 
   @@map("TAIKHOAN")
 }
@@ -357,4 +362,25 @@ model QuyTacXungHo {
   danhXung      String
 
   @@map("QUYTACXUNGHO")
+}
+
+// 24. CHIASECAY: lời mời và quyền của từng tài khoản trên một cây (YC10)
+model ChiaSeCay {
+  maCayGiaPha String
+  tenDangNhap String
+  /// "Xem" hoặc "Sửa"
+  quyen       String
+  /// "Chờ đồng ý" hoặc "Đã đồng ý"; từ chối, rời cây hoặc thu hồi thì xóa dòng
+  trangThai   String  @default("Chờ đồng ý")
+  /// Tài khoản này là ai trong cây; để trống khi người được mời không thuộc dòng họ
+  maThanhVien String? @unique
+  ngayMoi     String
+
+  cayGiaPha CayGiaPha  @relation(fields: [maCayGiaPha], references: [maCayGiaPha], onDelete: Cascade)
+  taiKhoan  TaiKhoan   @relation(fields: [tenDangNhap], references: [tenDangNhap], onDelete: Cascade)
+  thanhVien ThanhVien? @relation(fields: [maThanhVien], references: [maThanhVien], onDelete: SetNull)
+
+  @@id([maCayGiaPha, tenDangNhap])
+  @@index([tenDangNhap])
+  @@map("CHIASECAY")
 }

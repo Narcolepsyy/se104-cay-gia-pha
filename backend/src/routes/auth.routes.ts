@@ -6,6 +6,7 @@ import {
   createRoleSchema,
   listAccountsQuerySchema,
   loginSchema,
+  registerSchema,
   updateAccountSchema,
   updateAccountStatusSchema,
   updateRolePermissionsSchema,
@@ -14,9 +15,10 @@ import * as authService from '../services/auth.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { AppError } from '../utils/errors.js';
 import {
+  assertAllowed,
   assertLoginAllowed,
   clearLoginFailures,
-  recordLoginFailure,
+  recordAttempt,
 } from '../utils/loginThrottle.js';
 import { sendOk } from '../utils/response.js';
 
@@ -34,9 +36,23 @@ authRouter.post(
       clearLoginFailures(throttleKey);
       sendOk(res, 'Đăng nhập thành công.', result);
     } catch (err) {
-      if (err instanceof AppError && err.status === 401) recordLoginFailure(throttleKey);
+      if (err instanceof AppError && err.status === 401) recordAttempt(throttleKey);
       throw err;
     }
+  })
+);
+
+const REGISTRATIONS_PER_WINDOW = 20;
+
+authRouter.post(
+  '/auth/register',
+  asyncHandler(async (req, res) => {
+    const body = registerSchema.parse(req.body);
+    const throttleKey = `register|${req.ip}`;
+    assertAllowed(throttleKey, 'Đăng ký quá nhiều lần.', REGISTRATIONS_PER_WINDOW);
+    const result = await authService.register(body);
+    recordAttempt(throttleKey);
+    sendOk(res, `Chào ${body.hoTenHienThi}, tài khoản "${body.tenDangNhap}" đã sẵn sàng.`, result, 201);
   })
 );
 
@@ -108,7 +124,7 @@ authRouter.post(
   requirePermission('tai-khoan'),
   asyncHandler(async (req, res) => {
     const body = createAccountSchema.parse(req.body);
-    const created = await authService.createAccount(body);
+    const created = await authService.createAccount(body, req.auth!);
     sendOk(res, `Đã tạo tài khoản "${created.tenDangNhap}".`, created, 201);
   })
 );
@@ -120,7 +136,7 @@ authRouter.put(
   asyncHandler(async (req, res) => {
     const username = String(req.params.username);
     const body = updateAccountSchema.parse(req.body);
-    const updated = await authService.updateAccount(username, body, req.auth!.tenDangNhap);
+    const updated = await authService.updateAccount(username, body, req.auth!);
     sendOk(res, `Đã cập nhật tài khoản "${updated.tenDangNhap}".`, updated);
   })
 );
@@ -135,7 +151,7 @@ authRouter.patch(
     const updated = await authService.updateAccountStatus(
       username,
       body.trangThai,
-      req.auth!.tenDangNhap
+      req.auth!
     );
     sendOk(
       res,

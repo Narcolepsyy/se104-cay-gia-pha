@@ -128,14 +128,29 @@ export const AccountsRbacPage: React.FC = () => {
     setModalOpen(true);
   };
 
+  const editedAccount = isEdit ? accounts.find((a) => a.tenDangNhap === tenDangNhap) : undefined;
+  // Tài khoản tự đăng ký chưa gắn với ai thì khi sửa cũng không bắt gắn
+  const linkRequired =
+    maNhomQuyen === 'NQ_MEMBER' &&
+    !(editedAccount?.maNhomQuyen === 'NQ_MEMBER' && !editedAccount.maThanhVien);
+  // Chỉ gắn được với người trong cây mình được sửa; giữ lại người đang gắn dù ở cây khác
+  const editableTreeIds = new Set(
+    db.cayGiaPha.filter((c) => c.thuocQuanLy).map((c) => c.maCayGiaPha)
+  );
+  const linkableMembers = [
+    ...(editedAccount?.thanhVien && !editableTreeIds.has(editedAccount.thanhVien.maCayGiaPha)
+      ? [editedAccount.thanhVien]
+      : []),
+    ...db.thanhVien.filter((m) => editableTreeIds.has(m.maCayGiaPha)),
+  ];
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (savingAccount) return;
     const problems = collectErrors({
       tenDangNhap: requireText(tenDangNhap, 'tên đăng nhập'),
       matKhau: isEdit && !matKhau ? undefined : checkNewPassword(matKhau),
-      maThanhVien:
-        maNhomQuyen === 'NQ_MEMBER' ? requireChoice(maThanhVien, 'thành viên liên kết') : undefined,
+      maThanhVien: linkRequired ? requireChoice(maThanhVien, 'thành viên liên kết') : undefined,
     });
     setErrors(problems);
     setModalError(null);
@@ -514,7 +529,7 @@ export const AccountsRbacPage: React.FC = () => {
 
           <Field
             label="Thành viên liên kết"
-            required={maNhomQuyen === 'NQ_MEMBER'}
+            required={linkRequired}
             error={errors.maThanhVien}
           >
             <select
@@ -523,9 +538,9 @@ export const AccountsRbacPage: React.FC = () => {
               className="heritage-input"
             >
               <option value="">
-                {maNhomQuyen === 'NQ_MEMBER' ? '— Chọn thành viên —' : '— Không liên kết —'}
+                {linkRequired ? '— Chọn thành viên —' : '— Không liên kết —'}
               </option>
-              {db.thanhVien.map((m) => (
+              {linkableMembers.map((m) => (
                 <option key={m.maThanhVien} value={m.maThanhVien}>
                   {m.maThanhVien} – {m.hoTen} (Đời {m.doi}, {m.maCayGiaPha})
                 </option>

@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('Seeding 23-table database for Gia Phả Việt (SE104 Nhóm 16)...');
+  console.log('Seeding 24-table database for Gia Phả Việt (SE104 Nhóm 16)...');
 
   const demoPasswordHash = await bcrypt.hash('123456', 10);
 
@@ -17,6 +17,7 @@ async function main() {
     prisma.suKien.deleteMany(),
     prisma.ketThuc.deleteMany(),
     prisma.ghiNhanThanhTich.deleteMany(),
+    prisma.chiaSeCay.deleteMany(),
     prisma.taiKhoan.updateMany({ data: { maThanhVien: null } }),
     prisma.thanhVien.updateMany({
       data: { maThanhVienCu: null, maCha: null, maMe: null },
@@ -188,7 +189,7 @@ async function main() {
     'quy-dong-ho', 'tra-cuu', 'xung-ho', 'bao-cao', 'quy-dinh', 'tai-khoan',
   ];
   const memberScreens = [
-    'dashboard', 'da-pha-he', 'su-kien', 'quy-dong-ho', 'tra-cuu', 'xung-ho', 'bao-cao',
+    'dashboard', 'da-pha-he', 'tiep-nhan', 'thanh-tich', 'ket-thuc', 'su-kien', 'quy-dong-ho', 'tra-cuu', 'xung-ho', 'bao-cao',
   ];
   const guestScreens = ['dashboard', 'da-pha-he', 'tra-cuu', 'xung-ho'];
 
@@ -317,6 +318,7 @@ async function main() {
         loaiCay: 'Họ Nội',
         nguoiTao: 'admin',
         ngayTao: '2024-02-15',
+        congKhai: true,
         moTaLoiBat:
           'Dòng họ Nguyễn chi Đông Ngạc (Bắc Từ Liêm, Hà Nội) truyền đời hiếu học, lấy chữ Nhân – Hiếu – Nghĩa làm gốc. Con cháu từ đời Thủy tổ Nguyễn Văn Tổ lập nghiệp từ đầu thế kỷ XX, nay tỏa đi khắp mọi miền đất nước nhưng vẫn giữ nếp giỗ tổ và quỹ khuyến học hằng năm.',
       },
@@ -375,6 +377,11 @@ async function main() {
     prisma.taiKhoan.update({ where: { tenDangNhap: 'thanhvien_hung' }, data: { maThanhVien: 'TV015' } }),
     prisma.taiKhoan.update({ where: { tenDangNhap: 'baoquoc_locked' }, data: { maThanhVien: 'TV012' } }),
   ]);
+
+  // 24. CHIASECAY: một lời mời đang chờ để thử đồng ý hoặc từ chối
+  await prisma.chiaSeCay.create({
+    data: { maCayGiaPha: 'CGP02', tenDangNhap: 'thanhvien_hung', quyen: 'Xem', ngayMoi: '2026-12-26' },
+  });
 
   // 6. GHINHANTHANHTICH
   const achievements = [
@@ -498,7 +505,7 @@ async function main() {
     ],
   });
 
-  console.log('Seeded all 23 tables successfully.');
+  console.log('Seeded all 24 tables successfully.');
 }
 
 main()

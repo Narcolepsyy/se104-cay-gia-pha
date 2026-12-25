@@ -4,30 +4,33 @@ const MAX_FAILURES = 10;
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_KEYS = 10_000;
 
-const failures = new Map<string, { count: number; resetAt: number }>();
+const attempts = new Map<string, { count: number; resetAt: number }>();
 
-export function assertLoginAllowed(key: string, now = Date.now()): void {
-  const entry = failures.get(key);
-  if (!entry || entry.resetAt <= now || entry.count < MAX_FAILURES) return;
+export function assertAllowed(key: string, reason: string, max: number, now = Date.now()): void {
+  const entry = attempts.get(key);
+  if (!entry || entry.resetAt <= now || entry.count < max) return;
   const minutes = Math.ceil((entry.resetAt - now) / 60_000);
-  throw new AppError(`Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ${minutes} phút.`, 429, {
+  throw new AppError(`${reason} Vui lòng thử lại sau ${minutes} phút.`, 429, {
     code: 'TOO_MANY_ATTEMPTS',
   });
 }
 
-export function recordLoginFailure(key: string, now = Date.now()): void {
-  const entry = failures.get(key);
+export const assertLoginAllowed = (key: string) =>
+  assertAllowed(key, 'Đăng nhập sai quá nhiều lần.', MAX_FAILURES);
+
+export function recordAttempt(key: string, now = Date.now()): void {
+  const entry = attempts.get(key);
   if (entry && entry.resetAt > now) {
     entry.count++;
     return;
   }
-  if (failures.size >= MAX_KEYS) {
-    for (const [k, v] of failures) if (v.resetAt <= now) failures.delete(k);
-    if (failures.size >= MAX_KEYS) failures.delete(failures.keys().next().value!);
+  if (attempts.size >= MAX_KEYS) {
+    for (const [k, v] of attempts) if (v.resetAt <= now) attempts.delete(k);
+    if (attempts.size >= MAX_KEYS) attempts.delete(attempts.keys().next().value!);
   }
-  failures.set(key, { count: 1, resetAt: now + WINDOW_MS });
+  attempts.set(key, { count: 1, resetAt: now + WINDOW_MS });
 }
 
 export function clearLoginFailures(key: string): void {
-  failures.delete(key);
+  attempts.delete(key);
 }

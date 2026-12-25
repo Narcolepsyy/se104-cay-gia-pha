@@ -4,9 +4,11 @@ import {
   requireMemberView,
   requirePermission,
   requireTreeAccess,
+  requireTreeView,
   requireWritePermission,
 } from '../middleware/auth.middleware.js';
 import { memberSearchQuerySchema, treeIdSchema } from '../schemas/memberSearch.schema.js';
+import { hidePrivateDetails, isPublicOnly } from '../services/access.service.js';
 import { getTreeGraph } from '../services/graph.service.js';
 import {
   createMemberInTree,
@@ -26,11 +28,12 @@ membersRouter.get(
   '/trees/:treeId/members',
   requireAuth,
   requirePermission('tra-cuu'),
+  requireTreeView,
   asyncHandler(async (req, res) => {
     const treeId = treeIdSchema.parse(req.params.treeId);
     const query = memberSearchQuerySchema.parse(req.query);
 
-    const result = await searchMembers(treeId, query);
+    const result = await searchMembers(treeId, query, isPublicOnly(res.locals.access));
     if (!result) {
       sendError(res, `Không tìm thấy cây gia phả "${treeId}"`, 404);
       return;
@@ -49,9 +52,11 @@ membersRouter.get(
   '/trees/:treeId/members/all',
   requireAuth,
   requireMemberView,
+  requireTreeView,
   asyncHandler(async (req, res) => {
     const treeId = String(req.params.treeId).trim();
-    const members = await listMembersByTree(treeId);
+    const rows = await listMembersByTree(treeId);
+    const members = isPublicOnly(res.locals.access) ? rows.map(hidePrivateDetails) : rows;
     sendOk(res, `Đã tải ${members.length} thành viên của cây gia phả ${treeId}.`, members);
   })
 );
@@ -113,9 +118,11 @@ membersRouter.get(
   '/trees/:treeId/graph',
   requireAuth,
   requirePermission('dashboard'),
+  requireTreeView,
   asyncHandler(async (req, res) => {
     const treeId = String(req.params.treeId).trim();
     const graph = await getTreeGraph(treeId);
+    if (isPublicOnly(res.locals.access)) graph.members = graph.members.map(hidePrivateDetails);
     sendOk(
       res,
       `Đã tải sơ đồ gia phả ${treeId} (${graph.stats.total} thành viên, ${graph.links.length} liên kết).`,

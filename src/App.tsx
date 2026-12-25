@@ -15,14 +15,40 @@ import { KinshipLookupPage } from './pages/KinshipLookupPage';
 import { MultiTreePage } from './pages/MultiTreePage';
 import { AccountsRbacPage } from './pages/AccountsRbacPage';
 import { HeritageCard, PageHeader } from './components/ui/Primitives';
-import { CloseButton, RetryButton, SecondaryButton } from './components/ui/actions';
+import { CloseButton, PrimaryButton, RetryButton, SecondaryButton } from './components/ui/actions';
 import { UnsavedDialog } from './components/ui/Dialog';
 import { HeritageSeal } from './components/ui/HeritageArt';
 import { AppNotice } from './components/ui/AppNotice';
 import type { ScreenId } from './types/models';
 
-/** Nhập hồ sơ và sổ quỹ chỉ dành cho người quản lý cây. */
-const TREE_WRITE_SCREENS: ScreenId[] = ['tiep-nhan', 'thanh-tich', 'ket-thuc', 'quy-dong-ho'];
+/** Nhập hồ sơ chỉ dành cho người được sửa cây. */
+const TREE_WRITE_SCREENS: ScreenId[] = ['tiep-nhan', 'thanh-tich', 'ket-thuc'];
+
+/** Không cần chọn cây vẫn dùng được. */
+const TREELESS_SCREENS: ScreenId[] = ['da-pha-he', 'quy-dinh', 'tai-khoan'];
+/** Người lạ xem cây công khai không mở được. */
+const INVITED_ONLY_SCREENS: ScreenId[] = ['su-kien', 'bao-cao'];
+
+/** Tài khoản chưa có cây nào: mới đăng ký, hoặc chưa được ai mời. */
+const NoTreeScreen: React.FC = () => {
+  const { currentUser, loiMoi, navigate } = useGenealogy();
+  const guest = currentUser?.maNhomQuyen === 'NQ_GUEST';
+  return (
+    <HeritageCard className="mx-auto mt-10 max-w-lg">
+      <div className="flex flex-col items-center gap-4 py-4 text-center">
+        <HeritageSeal />
+        <h1 className="text-xl font-bold text-strong">
+          {guest ? 'Chưa có cây công khai nào' : 'Bạn chưa có cây gia phả nào'}
+        </h1>
+        {!guest && (
+          <PrimaryButton onClick={() => navigate('da-pha-he')}>
+            {loiMoi.length > 0 ? `Xem ${loiMoi.length} lời mời đang chờ` : 'Tạo cây gia phả'}
+          </PrimaryButton>
+        )}
+      </div>
+    </HeritageCard>
+  );
+};
 
 /** Thay cho màn hình mà tài khoản hoặc cây đang chọn không dùng được. */
 const NoAccessScreen: React.FC<{ message: string }> = ({ message }) => {
@@ -96,10 +122,28 @@ const AppWorkspace: React.FC = () => {
       );
     }
 
+    if (!activeTree && !TREELESS_SCREENS.includes(activeScreen)) return <NoTreeScreen />;
+
+    if (INVITED_ONLY_SCREENS.includes(activeScreen) && activeTree?.quyen === 'Công khai') {
+      return (
+        <NoAccessScreen
+          message={`Phần này của "${activeTree.tenCayGiaPha}" chỉ dành cho người được chủ cây mời.`}
+        />
+      );
+    }
+
+    if (activeScreen === 'quy-dong-ho' && activeTree && !activeTree.xemQuy) {
+      return (
+        <NoAccessScreen
+          message={`Sổ quỹ của "${activeTree.tenCayGiaPha}" chỉ dành cho người trong họ và người được sửa cây.`}
+        />
+      );
+    }
+
     if (TREE_WRITE_SCREENS.includes(activeScreen) && activeTree && !activeTree.thuocQuanLy) {
       return (
         <NoAccessScreen
-          message={`Bạn chỉ được xem phả đồ của "${activeTree.tenCayGiaPha}". Hãy chọn cây do bạn quản lý để dùng chức năng này.`}
+          message={`Bạn chỉ được xem phả đồ của "${activeTree.tenCayGiaPha}". Hãy chọn cây bạn được sửa để dùng chức năng này.`}
         />
       );
     }

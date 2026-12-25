@@ -39,9 +39,11 @@ after(async () => {
   await ctx.close();
 });
 
-test('Chưa đăng nhập trả 401; NQ_MEMBER bị chặn 403 khi tạo/xóa cây', async () => {
+test('Chưa đăng nhập trả 401; NQ_MEMBER tự tạo được cây, không xóa được cây người khác', async () => {
   assert.equal((await api('/api/trees', undefined, null)).status, 401);
-  assert.equal((await api('/api/trees', { method: 'POST', body: JSON.stringify(validTree) }, memberToken)).status, 403);
+  const own = await api('/api/trees', { method: 'POST', body: JSON.stringify(validTree) }, memberToken);
+  assert.equal(own.status, 201);
+  assert.equal((await api(`/api/trees/${own.body.data.maCayGiaPha}`, { method: 'DELETE' }, memberToken)).status, 200);
   assert.equal((await api('/api/trees/CGP01', { method: 'DELETE' }, memberToken)).status, 403);
 });
 

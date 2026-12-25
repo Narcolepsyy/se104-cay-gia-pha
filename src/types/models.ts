@@ -1,4 +1,4 @@
-// Exact 23-table relational schema from Final/Nhom16QLCGP.pdf (Chapter 4)
+// Exact 24-table relational schema from Final/Nhom16QLCGP.pdf (Chapter 4)
 
 export type GioiTinh = 'Nam' | 'Nữ';
 export type TrangThaiThanhVien = 'Còn sống' | 'Đã mất';
@@ -15,10 +15,42 @@ export interface CayGiaPha {
   nguoiTao: string; // FK -> TAIKHOAN.tenDangNhap
   ngayTao: string; // YYYY-MM-DD
   moTaLoiBat: string;
+  /** Bật thì ai cũng xem được phả đồ; mặc định là riêng tư. */
+  congKhai: boolean;
   // Quyền của người đang đăng nhập trên cây này, do máy chủ tính (BM10)
-  quyen?: 'Chủ sở hữu' | 'Quản trị hệ thống' | 'Được biên tập' | 'Chỉ xem';
+  quyen?: 'Chủ sở hữu' | 'Được biên tập' | 'Chỉ xem' | 'Công khai';
   thuocQuanLy?: boolean;
   laChuSoHuu?: boolean;
+  xemQuy?: boolean;
+  tenChuCay?: string;
+  /** Mã thành viên của chính người đang đăng nhập trong cây này. */
+  toiLa?: string | null;
+  /** Vào cây qua lời mời nên tự rời được. */
+  roiDuoc?: boolean;
+}
+
+export type QuyenChiaSe = 'Xem' | 'Sửa';
+
+/** 24. CHIASECAY: một người trong danh sách chia sẻ của cây. */
+export interface ChiaSeCay {
+  maCayGiaPha: string;
+  tenDangNhap: string;
+  hoTenHienThi: string;
+  quyen: QuyenChiaSe;
+  trangThai: 'Chờ đồng ý' | 'Đã đồng ý';
+  maThanhVien: string | null;
+  tenThanhVien: string | null;
+  ngayMoi: string;
+}
+
+/** Lời mời đang chờ người đăng nhập trả lời. */
+export interface LoiMoi {
+  maCayGiaPha: string;
+  tenCayGiaPha: string;
+  nguoiMoi: string;
+  quyen: QuyenChiaSe;
+  tenThanhVien: string | null;
+  ngayMoi: string;
 }
 
 // 2. THANHVIEN

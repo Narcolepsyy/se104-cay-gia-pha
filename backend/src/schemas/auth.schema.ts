@@ -59,14 +59,23 @@ const displayName = z.preprocess(
 
 export const accountStatusEnum = z.enum(['Kích hoạt', 'Khóa']);
 
+const username = z
+  .string({ required_error: 'Vui lòng nhập tên đăng nhập.' })
+  .trim()
+  .min(1, 'Vui lòng nhập tên đăng nhập.')
+  .min(3, 'Tên đăng nhập phải có tối thiểu 3 ký tự.')
+  .max(50, 'Tên đăng nhập tối đa 50 ký tự.')
+  .regex(/^[a-zA-Z0-9._-]+$/, 'Tên đăng nhập chỉ gồm chữ cái không dấu, số, dấu chấm, gạch dưới hoặc gạch nối.');
+
+/** Người dùng tự đăng ký: chỉ ba ô, nhóm quyền do hệ thống đặt. */
+export const registerSchema = z.object({
+  tenDangNhap: username,
+  matKhau: newPassword,
+  hoTenHienThi: titleText('Họ và tên', MAX_NAME_LENGTH),
+});
+
 export const createAccountSchema = z.object({
-  tenDangNhap: z
-    .string()
-    .trim()
-    .min(1, 'Vui lòng nhập tên đăng nhập.')
-    .min(3, 'Tên đăng nhập phải có tối thiểu 3 ký tự.')
-    .max(50, 'Tên đăng nhập tối đa 50 ký tự.')
-    .regex(/^[a-zA-Z0-9._-]+$/, 'Tên đăng nhập chỉ gồm chữ cái không dấu, số, dấu chấm, gạch dưới hoặc gạch nối.'),
+  tenDangNhap: username,
   matKhau: newPassword,
   maThanhVien: z.preprocess(emptyToNull, z.string().nullable().optional()),
   maNhomQuyen: z.string().trim().min(1, 'Vui lòng chọn nhóm quyền.'),

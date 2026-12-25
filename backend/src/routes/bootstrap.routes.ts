@@ -10,8 +10,9 @@ bootstrapRouter.get(
   '/bootstrap',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const database = await bootstrapService.getSnapshotFor(req.auth!);
-    sendOk(res, 'Đã tải dữ liệu gia phả.', { database });
+    const openTreeId = typeof req.query.tree === 'string' ? req.query.tree.trim() : undefined;
+    const snapshot = await bootstrapService.getSnapshotFor(req.auth!, openTreeId);
+    sendOk(res, 'Đã tải dữ liệu gia phả.', snapshot);
   })
 );
 

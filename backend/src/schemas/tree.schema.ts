@@ -9,6 +9,8 @@ export const treeBodySchema = z.object({
     errorMap: () => ({ message: `Loại cây phải là một trong: ${LOAI_CAY.join(', ')}.` }),
   }),
   moTaLoiBat: z.string().trim().max(2000, 'Lời bạt tối đa 2000 ký tự.').default(''),
+  /** Không gửi lên thì giữ nguyên; cây mới mặc định riêng tư. */
+  congKhai: z.boolean().optional(),
 });
 
 export type TreeBody = z.infer<typeof treeBodySchema>;

@@ -15,7 +15,7 @@ try {
 ")
 
 if [ "$ROW_COUNT" = "0" ]; then
-  echo "Database is empty — seeding 23-table initial dataset..."
+  echo "Database is empty — seeding 24-table initial dataset..."
   node dist/prisma/seed.js
 else
   echo "Database already initialized ($ROW_COUNT trees) — skipping seed."

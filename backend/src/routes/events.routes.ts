@@ -3,6 +3,7 @@ import {
   requireAuth,
   requirePermission,
   requireTreeAccess,
+  requireTreeMember,
   requireWritePermission,
 } from '../middleware/auth.middleware.js';
 import {
@@ -24,6 +25,7 @@ eventsRouter.get(
   '/trees/:treeId/events/upcoming',
   requireAuth,
   requirePermission('su-kien'),
+  requireTreeMember,
   asyncHandler(async (req, res) => {
     const query = upcomingEventsQuerySchema.parse(req.query);
     const result = await eventsService.getUpcomingEvents(String(req.params.treeId), query);
@@ -53,6 +55,7 @@ eventsRouter.get(
   '/trees/:treeId/events',
   requireAuth,
   requirePermission('su-kien'),
+  requireTreeMember,
   asyncHandler(async (req, res) => {
     const query = listEventsQuerySchema.parse(req.query);
     const result = await eventsService.listEvents(String(req.params.treeId), query);

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, Coins, Crown, Eye, EyeOff, Lock, LogIn, ScrollText, User } from 'lucide-react';
+import { BookOpen, Coins, Crown, Eye, EyeOff, Lock, LogIn, ScrollText, User, UserPlus } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
 import { focusFirstField } from '../utils/revealForm';
-import { collectErrors, type FieldErrors } from '../utils/validate';
-import { HeritageForm, RequiredMark } from '../components/ui/Field';
+import { showToast } from '../utils/feedback';
+import { checkNewPassword, collectErrors, requireText, type FieldErrors } from '../utils/validate';
+import { Field, HeritageForm, RequiredMark } from '../components/ui/Field';
 import { SealTitle } from '../components/ui/SealTitle';
 import { FeedbackBanner } from '../components/ui/Primitives';
 import { PrimaryButton, SecondaryButton } from '../components/ui/actions';
@@ -33,7 +34,112 @@ const DEMO_ROLES = [
   },
 ];
 
+/** Tự đăng ký: xong là vào thẳng, chưa thấy cây nào cho tới khi tự tạo hoặc được mời. */
+const RegisterForm: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+  const { register } = useGenealogy();
+  const [fullName, setFullName] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [failure, setFailure] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    const problems = collectErrors({
+      hoTenHienThi: requireText(fullName, 'họ và tên'),
+      tenDangNhap: requireText(username, 'tên đăng nhập'),
+      matKhau: checkNewPassword(password),
+      xacNhan: password === confirm ? undefined : 'Mật khẩu nhập lại không khớp.',
+    });
+    setErrors(problems);
+    setFailure(null);
+    if (Object.keys(problems).length > 0) return;
+    setSaving(true);
+    const res = await register({
+      hoTenHienThi: fullName.trim(),
+      tenDangNhap: username.trim(),
+      matKhau: password,
+    });
+    if (res.ok) {
+      showToast(res.message);
+      return;
+    }
+    if (res.fieldErrors) setErrors(res.fieldErrors);
+    else setFailure(res.message);
+    setSaving(false);
+  };
+
+  return (
+    <>
+      {failure && (
+        <div className="mt-4 [&>div]:mb-0">
+          <FeedbackBanner type="error" message={failure} onClose={() => setFailure(null)} />
+        </div>
+      )}
+      <HeritageForm errors={errors} onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <Field label="Họ và tên" required error={errors.hoTenHienThi}>
+          <input
+            type="text"
+            maxLength={100}
+            autoComplete="name"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            className="heritage-input"
+          />
+        </Field>
+        <Field label="Tên đăng nhập" required error={errors.tenDangNhap}>
+          <input
+            type="text"
+            maxLength={50}
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            className="heritage-input"
+          />
+        </Field>
+        <Field label="Mật khẩu" required error={errors.matKhau} hint="Ít nhất 6 ký tự">
+          <input
+            type="password"
+            maxLength={72}
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="heritage-input"
+          />
+        </Field>
+        <Field label="Nhập lại mật khẩu" required error={errors.xacNhan}>
+          <input
+            type="password"
+            maxLength={72}
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            className="heritage-input"
+          />
+        </Field>
+        <div className="grid gap-2.5 pt-1">
+          <PrimaryButton
+            type="submit"
+            disabled={saving}
+            className="min-h-11"
+            icon={<UserPlus className="h-4 w-4" />}
+          >
+            {saving ? 'Đang tạo tài khoản...' : 'Đăng ký'}
+          </PrimaryButton>
+          <SecondaryButton disabled={saving} onClick={onBack} icon={<LogIn className="h-4 w-4" />}>
+            Đã có tài khoản, đăng nhập
+          </SecondaryButton>
+        </div>
+      </HeritageForm>
+    </>
+  );
+};
+
 export const LoginPage: React.FC = () => {
+  const [registering, setRegistering] = useState(false);
   const { login, loginAsGuest, sessionNotice } = useGenealogy();
 
   const [username, setUsername] = useState('');
@@ -76,7 +182,7 @@ export const LoginPage: React.FC = () => {
   };
 
   const formRef = useRef<HTMLDivElement>(null);
-  useEffect(() => focusFirstField(formRef.current), []);
+  useEffect(() => focusFirstField(formRef.current), [registering]);
 
   return (
     <div className="login-scene relative min-h-screen w-full overflow-x-hidden transition-colors duration-300 text-strong">
@@ -100,9 +206,15 @@ export const LoginPage: React.FC = () => {
               className="app-panel animate-unfurl relative rounded-panel border border-line px-6 py-6 sm:px-10 sm:py-6"
             >
               <div className="border-b pb-4 border-line">
-                <h2 className="text-2xl font-bold text-strong">Đăng nhập</h2>
+                <h2 className="text-2xl font-bold text-strong">
+                  {registering ? 'Đăng ký tài khoản' : 'Đăng nhập'}
+                </h2>
               </div>
 
+              {registering ? (
+                <RegisterForm onBack={() => setRegistering(false)} />
+              ) : (
+                <>
               <div className="mt-4 [&>div]:mb-0">
                 {sessionNotice && !error && <FeedbackBanner type="info" message={sessionNotice} />}
                 {error && (
@@ -193,6 +305,13 @@ export const LoginPage: React.FC = () => {
                   </PrimaryButton>
                   <SecondaryButton
                     disabled={submitting}
+                    onClick={() => setRegistering(true)}
+                    icon={<UserPlus className="h-4 w-4" />}
+                  >
+                    Đăng ký tài khoản mới
+                  </SecondaryButton>
+                  <SecondaryButton
+                    disabled={submitting}
                     onClick={handleGuestLogin}
                     icon={<BookOpen className="h-4 w-4" />}
                   >
@@ -244,6 +363,8 @@ export const LoginPage: React.FC = () => {
                   })}
                 </div>
               </div>
+                </>
+              )}
             </div>
           </section>
         </main>

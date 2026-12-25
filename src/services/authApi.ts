@@ -54,6 +54,14 @@ export function loginApi(tenDangNhap: string, matKhau: string) {
   );
 }
 
+/** Đi qua requestJson để lấy lỗi của từng ô. */
+export function registerApi(input: { hoTenHienThi: string; tenDangNhap: string; matKhau: string }) {
+  return requestJson<AuthSessionPayload>('/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
 export function loginGuestApi() {
   return apiClient.post<AuthSessionPayload>('/auth/guest', undefined, {
     skipAuthRefresh: true,

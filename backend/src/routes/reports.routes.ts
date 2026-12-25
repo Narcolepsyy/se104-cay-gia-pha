@@ -1,5 +1,9 @@
 import { Router } from 'express';
-import { requireAuth, requirePermission } from '../middleware/auth.middleware.js';
+import {
+  requireAuth,
+  requirePermission,
+  requireTreeMember,
+} from '../middleware/auth.middleware.js';
 import {
   getAchievementsReport,
   getDemographicsReport,
@@ -15,6 +19,7 @@ reportsRouter.get(
   '/trees/:treeId/reports/demographics',
   requireAuth,
   requirePermission('bao-cao'),
+  requireTreeMember,
   asyncHandler(async (req, res) => {
     const { fromYear, toYear } = parseReportRange(req.query.fromYear, req.query.toYear);
     sendOk(
@@ -29,6 +34,7 @@ reportsRouter.get(
   '/trees/:treeId/reports/achievements',
   requireAuth,
   requirePermission('bao-cao'),
+  requireTreeMember,
   asyncHandler(async (req, res) => {
     const { fromYear, toYear } = parseReportRange(req.query.fromYear, req.query.toYear);
     sendOk(

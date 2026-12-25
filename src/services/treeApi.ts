@@ -11,6 +11,7 @@ export interface TreePayload {
   tenCayGiaPha: string;
   loaiCay: LoaiCayType;
   moTaLoiBat: string;
+  congKhai?: boolean;
 }
 
 export function listTreesApi(signal?: AbortSignal) {

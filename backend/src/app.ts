@@ -16,6 +16,7 @@ import { kinshipRouter } from './routes/kinship.routes.js';
 import { membersRouter } from './routes/members.routes.js';
 import { reportsRouter } from './routes/reports.routes.js';
 import { settingsRouter } from './routes/settings.routes.js';
+import { sharesRouter } from './routes/shares.routes.js';
 import { treesRouter } from './routes/trees.routes.js';
 import { sendOk } from './utils/response.js';
 import './utils/zodMessages.js';
@@ -48,10 +49,11 @@ export function createApp() {
         openapi: 'GET /api/openapi.json',
         bootstrap: 'GET /api/bootstrap',
         backup: 'GET /api/backup/export | GET|POST /api/backups | POST /api/backups/:fileName/restore | POST /api/backup/restore',
-        auth: 'POST /api/auth/login | POST /api/auth/guest | GET /api/auth/me | POST /api/auth/refresh | PUT /api/auth/change-password',
+        auth: 'POST /api/auth/register | POST /api/auth/login | POST /api/auth/guest | GET /api/auth/me | POST /api/auth/refresh | PUT /api/auth/change-password',
         accounts: 'GET|POST /api/accounts | GET|PUT|DELETE /api/accounts/:username | PATCH /api/accounts/:username/status',
         roles: 'GET|POST /api/roles | GET|PUT /api/roles/:id/permissions',
         trees: 'GET|POST /api/trees | GET|PUT|DELETE /api/trees/:treeId | GET /api/trees/:treeId/summary | GET /api/trees/:treeId/export',
+        shares: 'GET /api/trees/public | GET|POST /api/trees/:treeId/shares | PUT|DELETE /api/trees/:treeId/shares/:username | PUT /api/trees/:treeId/me | POST /api/invitations/:treeId/accept | DELETE /api/invitations/:treeId',
         members: 'GET /api/trees/:treeId/members (BM3 search) | GET /api/trees/:treeId/members/all | POST /api/trees/:treeId/members | PUT|DELETE /api/members/:id',
         graph: 'GET /api/trees/:treeId/graph',
         deaths: 'GET|POST /api/trees/:treeId/deaths | PUT|DELETE /api/trees/:treeId/deaths/:id | GET /api/settings/death-catalogs',
@@ -73,6 +75,7 @@ export function createApp() {
   app.use('/api', healthRouter);
   app.use('/api', authRouter);
   app.use('/api', bootstrapRouter);
+  app.use('/api', sharesRouter);
   app.use('/api/trees', treesRouter);
   app.use('/api', membersRouter);
   app.use('/api', achievementsRouter);

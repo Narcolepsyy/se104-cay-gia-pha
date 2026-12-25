@@ -97,7 +97,9 @@ function buildComparator(sortBy: MemberSearchQuery['sortBy'], sortDir: MemberSea
  */
 export async function searchMembers(
   treeId: string,
-  query: MemberSearchQuery
+  query: MemberSearchQuery,
+  /** Người lạ xem cây công khai: không lộ ngày sinh của người còn sống, kể cả qua bộ lọc năm sinh. */
+  hideLiving = false
 ): Promise<MemberSearchResult | null> {
   const tree = await prisma.cayGiaPha.findUnique({
     where: { maCayGiaPha: treeId },
@@ -118,6 +120,7 @@ export async function searchMembers(
     if (query.namSinhTu !== undefined) range.gte = String(query.namSinhTu).padStart(4, '0');
     if (query.namSinhDen !== undefined) range.lt = String(query.namSinhDen + 1).padStart(4, '0');
     where.ngayGioSinh = range;
+    if (hideLiving) where.AND = { trangThai: 'Đã mất' };
   }
 
   const [rows, totalInTree] = await Promise.all([
@@ -144,7 +147,7 @@ export async function searchMembers(
     maThanhVien: m.maThanhVien,
     hoTen: m.hoTen,
     gioiTinh: m.gioiTinh,
-    ngaySinh: m.ngayGioSinh,
+    ngaySinh: hideLiving && m.trangThai !== 'Đã mất' ? '' : m.ngayGioSinh,
     doi: m.doi,
     maCha: m.maCha,
     maMe: m.maMe,

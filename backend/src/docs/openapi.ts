@@ -4,7 +4,7 @@ export const openApiSpec = {
     title: 'Gia Phả Việt API — SE104.R11 Nhóm 16 (UIT)',
     version: '1.0.0',
     description:
-      'REST API cho Hệ thống Quản lý Cây Gia Phả với lược đồ CSDL 23 bảng chuẩn Chương 4 báo cáo SE104, tích hợp xác thực JWT & phân quyền động RBAC (MH01–MH13).',
+      'REST API cho Hệ thống Quản lý Cây Gia Phả với lược đồ CSDL 24 bảng chuẩn Chương 4 báo cáo SE104, tích hợp xác thực JWT & phân quyền động RBAC (MH01–MH13).',
   },
   servers: [{ url: 'http://localhost:4000/api', description: 'Local development server' }],
   paths: {
@@ -18,7 +18,7 @@ export const openApiSpec = {
     },
     '/health': {
       get: {
-        summary: 'Kiểm tra trạng thái server và kết nối CSDL 23 bảng',
+        summary: 'Kiểm tra trạng thái server và kết nối CSDL 24 bảng',
         responses: {
           '200': { description: 'Hệ thống hoạt động bình thường' },
           '503': { description: 'Không thể kết nối CSDL' },
@@ -42,6 +42,18 @@ export const openApiSpec = {
           '400': { description: 'Dữ liệu đầu vào không hợp lệ' },
           '401': { description: 'Sai tên đăng nhập hoặc mật khẩu' },
           '403': { description: 'Tài khoản bị khóa' },
+        },
+      },
+    },
+    '/auth/register': {
+      post: {
+        tags: ['Auth & RBAC (MH01, MH13)'],
+        summary: 'Tự đăng ký tài khoản nhóm Thành viên, trả về phiên đăng nhập như /auth/login',
+        responses: {
+          '201': { description: 'Đã tạo tài khoản và đăng nhập' },
+          '400': { description: 'Dữ liệu đầu vào không hợp lệ' },
+          '409': { description: 'Tên đăng nhập đã tồn tại' },
+          '429': { description: 'Đăng ký quá nhiều lần từ một địa chỉ' },
         },
       },
     },
@@ -107,7 +119,7 @@ export const openApiSpec = {
         summary: 'Tải dữ liệu khởi tạo cho Frontend, lọc theo quyền và cây của tài khoản',
         security: [{ bearerAuth: [] }],
         responses: {
-          '200': { description: 'Snapshot CSDL 23 bảng dạng GenealogyDatabase' },
+          '200': { description: 'Snapshot CSDL 24 bảng dạng GenealogyDatabase' },
           '401': { description: 'Chưa xác thực' },
         },
       },
@@ -115,7 +127,7 @@ export const openApiSpec = {
     '/backup/export': {
       get: {
         tags: ['Integration'],
-        summary: 'Xuất bản sao lưu JSON toàn vẹn 23 bảng từ CSDL (RBAC: tai-khoan)',
+        summary: 'Xuất bản sao lưu JSON toàn vẹn 24 bảng từ CSDL (RBAC: tai-khoan)',
         security: [{ bearerAuth: [] }],
         responses: {
           '200': { description: 'Dữ liệu sao lưu gồm exportedAt, schemaVersion, database' },
@@ -295,6 +307,79 @@ export const openApiSpec = {
           '200': { description: 'Đã xóa' },
           '409': { description: 'Cây duy nhất, hoặc còn thành viên, sự kiện, phiếu thu chi (kèm số lượng)' },
         },
+      },
+    },
+    '/trees/public': {
+      get: {
+        tags: ['Trees (MH12)'],
+        summary: 'Tìm cây công khai theo tên, tối đa 20 kết quả',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'q', in: 'query', schema: { type: 'string' } }],
+        responses: { '200': { description: 'Các cây công khai khớp tên' } },
+      },
+    },
+    '/trees/{treeId}/shares': {
+      parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+      get: {
+        tags: ['Trees (MH12)'],
+        summary: 'Danh sách người được mời (chỉ chủ cây)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Danh sách chia sẻ' }, '403': { description: 'Không phải chủ cây' } },
+      },
+      post: {
+        tags: ['Trees (MH12)'],
+        summary: 'Mời một tài khoản xem hoặc sửa cây (chỉ chủ cây)',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '201': { description: 'Đã gửi lời mời' },
+          '404': { description: 'Không có tài khoản này' },
+          '409': { description: 'Đã mời, hoặc thành viên đã gắn với tài khoản khác' },
+        },
+      },
+    },
+    '/trees/{treeId}/shares/{username}': {
+      parameters: [
+        { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
+        { name: 'username', in: 'path', required: true, schema: { type: 'string' } },
+      ],
+      put: {
+        tags: ['Trees (MH12)'],
+        summary: 'Đổi quyền hoặc thành viên gắn với người được mời (chỉ chủ cây)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Đã cập nhật' } },
+      },
+      delete: {
+        tags: ['Trees (MH12)'],
+        summary: 'Thu hồi lời mời hoặc quyền xem (chỉ chủ cây)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Đã thu hồi' } },
+      },
+    },
+    '/trees/{treeId}/me': {
+      put: {
+        tags: ['Trees (MH12)'],
+        summary: 'Chủ cây chọn mình là ai trong cây',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Đã lưu' } },
+      },
+    },
+    '/invitations/{treeId}/accept': {
+      post: {
+        tags: ['Trees (MH12)'],
+        summary: 'Đồng ý lời mời vào cây',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Đã vào cây' }, '404': { description: 'Lời mời không còn hiệu lực' } },
+      },
+    },
+    '/invitations/{treeId}': {
+      delete: {
+        tags: ['Trees (MH12)'],
+        summary: 'Từ chối lời mời, hoặc rời cây đã nhận',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Đã gỡ khỏi danh sách' } },
       },
     },
     '/trees/{treeId}/summary': {

@@ -1,6 +1,6 @@
 # Gia Phả Việt — Backend API & Database (SE104.R11 · Nhóm 16 · UIT)
 
-Backend Express + TypeScript + Prisma ORM triển khai lược đồ CSDL **23 bảng** theo Chương 4 báo cáo SE104 và đồng bộ 100% với `src/types/models.ts`.
+Backend Express + TypeScript + Prisma ORM triển khai lược đồ CSDL **24 bảng** theo Chương 4 báo cáo SE104 và đồng bộ 100% với `src/types/models.ts`.
 
 ## Cài đặt & Chạy local
 
@@ -23,7 +23,7 @@ API chạy mặc định tại `http://localhost:4000/api`.
 | `npm run build` | Biên dịch TypeScript sang `dist/` |
 | `npm run db:generate` | Sinh Prisma Client từ `prisma/schema.prisma` |
 | `npm run db:migrate` | Chạy Prisma migration |
-| `npm run db:seed` | Nạp dữ liệu mẫu 23 bảng |
+| `npm run db:seed` | Nạp dữ liệu mẫu 24 bảng |
 | `npm run db:reset` | Xóa CSDL, chạy lại migration và seed |
 | `npm test` | Chạy kiểm thử tự động |
 
@@ -43,6 +43,8 @@ Route tách theo phân hệ trong `src/routes/`: thành viên, thành tích, k�
 - Ghi nhận kết thúc thì sự kiện sắp tới do người đó chủ trì chuyển sang người chủ trì mới, lễ mừng thọ sau ngày mất bị bỏ. Xóa hồ sơ kết thúc không đưa các sự kiện này về như cũ.
 - Xóa hồ sơ kết thúc thì thành viên trở lại "Còn sống" và lễ giỗ tự tạo bị xóa theo; còn phiếu chi phúng viếng cho người đó thì không xóa được.
 - Lễ giỗ bắt đầu từ năm sau năm mất. Rà soát mừng thọ không tạo lễ khi mùng 4 Tết của năm đó đã qua.
+- Quyền theo cây: chủ cây, người được mời quyền `Sửa` và tài khoản quản trị gắn với thành viên của cây được sửa; người được mời quyền `Xem` và thành viên được gắn chỉ xem. Người khác không thấy cây, trừ khi cây công khai (`congKhai`), lúc đó địa chỉ và ngày sinh người còn sống bị ẩn.
+- `POST /api/auth/register` tạo tài khoản nhóm Thành viên; mỗi địa chỉ IP đăng ký tối đa 20 lần trong 15 phút.
 - Không xóa được tài khoản đang đăng nhập, tài khoản `admin` và tài khoản đã tạo cây gia phả.
 - Chỉ xóa được cây gia phả không còn dữ liệu.
 

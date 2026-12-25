@@ -1,25 +1,167 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Download, GitBranch, Users } from 'lucide-react';
+import {
+  Check,
+  CheckCircle2,
+  Download,
+  GitBranch,
+  LogOut,
+  Search,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
-import type { CayGiaPha, LoaiCayType } from '../types/models';
+import type { CayGiaPha, LoaiCayType, LoiMoi } from '../types/models';
 import { downloadJson, formatDateVN, todayIso } from '../utils/format';
 import { collectErrors, requireText, type FieldErrors } from '../utils/validate';
 import { useUnsaved } from '../hooks/useUnsaved';
 import { createTreeApi, deleteTreeApi, exportTreeApi, updateTreeApi } from '../services/treeApi';
-import { DeleteButton, FeedbackDialog, ModalDialog } from '../components/ui/Dialog';
+import {
+  acceptInvitationApi,
+  dropInvitationApi,
+  searchPublicTreesApi,
+  type PublicTree,
+} from '../services/shareApi';
+import { ShareTreeDialog } from '../components/ShareTreeDialog';
+import { ConfirmDialog, DeleteButton, FeedbackDialog, ModalDialog } from '../components/ui/Dialog';
 import { Field, HeritageForm } from '../components/ui/Field';
 import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
 import {
   AddButton,
+  DangerButton,
   EditButton,
   FormActions,
   PrimaryButton,
   SecondaryButton,
 } from '../components/ui/actions';
 
-export const MultiTreePage: React.FC = () => {
-  const { db, activeTreeId, setActiveTreeId, navigate, canWrite, refreshDatabase } = useGenealogy();
+const TreeSection: React.FC<{ title: string; children: React.ReactNode }> = ({
+  title,
+  children,
+}) => (
+  <section className="mb-6">
+    <h2 className="mb-3 text-lg font-bold text-strong">{title}</h2>
+    {children}
+  </section>
+);
 
+const LeaveButton: React.FC<{ tree: CayGiaPha; onConfirm: () => void }> = ({ tree, onConfirm }) => {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <SecondaryButton
+        compact
+        icon={<LogOut className="h-4 w-4" />}
+        onClick={() => setAsking(true)}
+      >
+        Rời cây
+      </SecondaryButton>
+      <ConfirmDialog
+        open={asking}
+        title="Rời cây này?"
+        message={`Bạn sẽ không còn xem được "${tree.tenCayGiaPha}". Muốn vào lại phải được chủ cây mời.`}
+        confirm={
+          <DangerButton
+            icon={<LogOut className="h-4 w-4" />}
+            onClick={() => {
+              setAsking(false);
+              onConfirm();
+            }}
+          >
+            Rời cây
+          </DangerButton>
+        }
+        onClose={() => setAsking(false)}
+      />
+    </>
+  );
+};
+
+/** Cây công khai của người khác không tự hiện ra, phải tìm theo tên hoặc mở bằng liên kết. */
+const PublicTreeSearch: React.FC = () => {
+  const { openPublicTree, navigate } = useGenealogy();
+  const [keyword, setKeyword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [results, setResults] = useState<PublicTree[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const res = await searchPublicTreesApi(keyword.trim());
+    if (res.ok) setResults(res.data ?? []);
+    else setError(res.message);
+    setBusy(false);
+  };
+
+  const handleOpen = async (tree: PublicTree) => {
+    setBusy(true);
+    setError(null);
+    const opened = await openPublicTree(tree.maCayGiaPha);
+    setBusy(false);
+    if (opened) navigate('dashboard');
+    else setError(`Chưa mở được "${tree.tenCayGiaPha}". Có thể chủ cây vừa đổi sang riêng tư.`);
+  };
+
+  return (
+    <HeritageCard title="Tìm cây công khai" className="mb-6">
+      {error && <FeedbackBanner type="error" message={error} onClose={() => setError(null)} />}
+      <form onSubmit={handleSearch} className="flex flex-wrap gap-2">
+        <input
+          type="search"
+          aria-label="Tên cây gia phả cần tìm"
+          maxLength={100}
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+          placeholder="Tên cây gia phả"
+          className="heritage-input min-w-0 !w-auto flex-1 basis-60"
+        />
+        <PrimaryButton type="submit" disabled={busy} icon={<Search className="h-4 w-4" />}>
+          Tìm
+        </PrimaryButton>
+      </form>
+      {results && (
+        <ul role="status" className="mt-3 divide-y divide-line">
+          {results.length === 0 && (
+            <li className="pt-2 text-sm text-muted">Không có cây công khai nào tên như vậy.</li>
+          )}
+          {results.map((tree) => (
+            <li
+              key={tree.maCayGiaPha}
+              className="flex flex-wrap items-center justify-between gap-3 py-3 last:pb-0"
+            >
+              <div className="min-w-0">
+                <div className="font-semibold text-strong [overflow-wrap:anywhere]">
+                  {tree.tenCayGiaPha}
+                </div>
+                <div className="text-sm text-muted">
+                  Chủ cây: {tree.tenChuCay}, {tree.soThanhVien} thành viên
+                </div>
+              </div>
+              <SecondaryButton
+                compact
+                disabled={busy}
+                icon={<GitBranch className="h-4 w-4" />}
+                onClick={() => void handleOpen(tree)}
+              >
+                Mở phả đồ
+              </SecondaryButton>
+            </li>
+          ))}
+        </ul>
+      )}
+    </HeritageCard>
+  );
+};
+
+export const MultiTreePage: React.FC = () => {
+  const { db, loiMoi, activeTreeId, setActiveTreeId, navigate, canWrite, refreshDatabase } =
+    useGenealogy();
+
+  const [sharingId, setSharingId] = useState<string | null>(null);
+  const [answering, setAnswering] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editId, setEditId] = useState<string | undefined>(undefined);
   const [tenCay, setTenCay] = useState('');
@@ -109,28 +251,44 @@ export const MultiTreePage: React.FC = () => {
     }
   };
 
-  return (
-    <div>
-      <PageHeader
-        title="Quản lý đa phả hệ"
-        actions={
-          canWrite('da-pha-he') ? (
-            <AddButton onClick={openCreateModal}>Thêm cây gia phả</AddButton>
-          ) : undefined
-        }
-      />
+  const answerInvitation = async (invitation: LoiMoi, accept: boolean) => {
+    if (answering) return;
+    setAnswering(true);
+    setFeedback(null);
+    try {
+      const { maCayGiaPha, tenCayGiaPha } = invitation;
+      const res = accept
+        ? await acceptInvitationApi(maCayGiaPha)
+        : await dropInvitationApi(maCayGiaPha);
+      setFeedback({
+        type: res.ok ? 'success' : 'error',
+        message: res.ok && !accept ? `Đã từ chối lời mời vào "${tenCayGiaPha}".` : res.message,
+      });
+      await refreshDatabase();
+      if (res.ok && accept) setActiveTreeId(maCayGiaPha);
+    } finally {
+      setAnswering(false);
+    }
+  };
 
-      {feedback && (
-        <FeedbackDialog
-          type={feedback.type}
-          message={feedback.message}
-          onClose={() => setFeedback(null)}
-        />
-      )}
+  const handleLeave = async (tree: CayGiaPha) => {
+    setFeedback(null);
+    const res = await dropInvitationApi(tree.maCayGiaPha);
+    setFeedback({
+      type: res.ok ? 'success' : 'error',
+      message: res.ok ? `Bạn đã rời cây "${tree.tenCayGiaPha}".` : res.message,
+    });
+    if (res.ok) await refreshDatabase();
+  };
 
-      {/* Tree Cards Grid */}
-      <div className="mb-6 grid grid-cols-1 gap-5 md:grid-cols-2">
-        {db.cayGiaPha.map((tree) => {
+  const myTrees = db.cayGiaPha.filter((tree) => tree.laChuSoHuu);
+  const publicTrees = db.cayGiaPha.filter((tree) => tree.quyen === 'Công khai');
+  const sharedTrees = db.cayGiaPha.filter(
+    (tree) => !tree.laChuSoHuu && tree.quyen !== 'Công khai'
+  );
+  const sharingTree = myTrees.find((tree) => tree.maCayGiaPha === sharingId);
+
+  const renderTree = (tree: CayGiaPha) => {
           const count = db.thanhVien.filter((m) => m.maCayGiaPha === tree.maCayGiaPha).length;
           const maxGen = db.thanhVien
             .filter((m) => m.maCayGiaPha === tree.maCayGiaPha)
@@ -151,6 +309,9 @@ export const MultiTreePage: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-bold text-muted">{tree.maCayGiaPha}</span>
                   <StatusBadge variant="neutral">{tree.loaiCay}</StatusBadge>
+                  <StatusBadge variant="neutral">
+                    {tree.congKhai ? 'Công khai' : 'Riêng tư'}
+                  </StatusBadge>
                   {isActive && (
                     <StatusBadge variant="success">
                       <CheckCircle2 className="h-3 w-3" /> Đang làm việc
@@ -161,6 +322,12 @@ export const MultiTreePage: React.FC = () => {
                 <h3 className="mt-3 text-xl font-bold text-strong [overflow-wrap:anywhere]">
                   {tree.tenCayGiaPha}
                 </h3>
+
+                {!tree.laChuSoHuu && (
+                  <p className="mt-1 text-sm text-muted">
+                    Chủ cây: {tree.tenChuCay}. Bạn {tree.thuocQuanLy ? 'được xem và sửa' : 'chỉ xem'}.
+                  </p>
+                )}
 
                 <p className="mt-2 text-sm leading-relaxed text-normal line-clamp-3">
                   {tree.moTaLoiBat || 'Chưa cập nhật lời bạt dòng họ.'}
@@ -176,8 +343,18 @@ export const MultiTreePage: React.FC = () => {
                   <span>Tạo: {formatDateVN(tree.ngayTao)}</span>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-end gap-1.5 border-t border-line pt-4">
+                  {tree.roiDuoc && !tree.laChuSoHuu && (
+                    <LeaveButton tree={tree} onConfirm={() => void handleLeave(tree)} />
+                  )}
                   {tree.laChuSoHuu && (
                     <>
+                      <SecondaryButton
+                        compact
+                        icon={<UserPlus className="h-4 w-4" />}
+                        onClick={() => setSharingId(tree.maCayGiaPha)}
+                      >
+                        Chia sẻ
+                      </SecondaryButton>
                       <SecondaryButton
                         compact
                         icon={<Download className="h-4 w-4" />}
@@ -212,49 +389,132 @@ export const MultiTreePage: React.FC = () => {
               </div>
             </div>
           );
-        })}
-      </div>
+  };
 
-      {/* Summary Table */}
-      <HeritageCard
-        title="Danh sách cây gia phả"
-        badge={`${db.cayGiaPha.length} phả hệ`}
-        bodyClassName="p-0"
-      >
-        <div className="table-scroll">
-          <table className="archival-table">
-            <thead>
-              <tr>
-                <th className="text-center w-14">STT</th>
-                <th>Mã cây</th>
-                <th>Tên cây gia phả</th>
-                <th>Loại cây</th>
-                <th>Người tạo</th>
-                <th className="text-right">Số thành viên</th>
-                <th>Quyền</th>
-              </tr>
-            </thead>
-            <tbody>
-              {db.cayGiaPha.map((c, idx) => {
-                const count = db.thanhVien.filter((m) => m.maCayGiaPha === c.maCayGiaPha).length;
-                return (
-                  <tr key={c.maCayGiaPha}>
-                    <td className="text-center text-muted">{idx + 1}</td>
-                    <td className="font-semibold text-muted">{c.maCayGiaPha}</td>
-                    <td className="cell-text font-semibold text-strong">{c.tenCayGiaPha}</td>
-                    <td>
-                      <StatusBadge variant="neutral">{c.loaiCay}</StatusBadge>
-                    </td>
-                    <td className="text-normal">{c.nguoiTao}</td>
-                    <td className="text-right font-bold text-strong">{count}</td>
-                    <td className="text-normal">{c.quyen ?? 'Chỉ xem'}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </HeritageCard>
+  return (
+    <div>
+      <PageHeader
+        title="Quản lý đa phả hệ"
+        actions={
+          canWrite('da-pha-he') ? (
+            <AddButton onClick={openCreateModal}>Thêm cây gia phả</AddButton>
+          ) : undefined
+        }
+      />
+
+      {feedback && (
+        <FeedbackDialog
+          type={feedback.type}
+          message={feedback.message}
+          onClose={() => setFeedback(null)}
+        />
+      )}
+
+      {loiMoi.length > 0 && (
+        <HeritageCard title="Lời mời đang chờ" className="mb-6" bodyClassName="px-5">
+          <ul className="divide-y divide-line">
+            {loiMoi.map((invitation) => (
+              <li
+                key={invitation.maCayGiaPha}
+                className="flex flex-wrap items-center justify-between gap-3 py-4"
+              >
+                <div className="min-w-0">
+                  <div className="font-bold text-strong [overflow-wrap:anywhere]">
+                    {invitation.tenCayGiaPha}
+                  </div>
+                  <div className="mt-0.5 text-sm text-muted">
+                    {invitation.nguoiMoi} mời bạn{' '}
+                    {invitation.quyen === 'Sửa' ? 'xem và sửa' : 'xem'}
+                    {invitation.tenThanhVien && `, bạn là ${invitation.tenThanhVien}`}
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <SecondaryButton
+                    disabled={answering}
+                    icon={<X className="h-4 w-4" />}
+                    onClick={() => void answerInvitation(invitation, false)}
+                  >
+                    Từ chối
+                  </SecondaryButton>
+                  <PrimaryButton
+                    disabled={answering}
+                    icon={<Check className="h-4 w-4" />}
+                    onClick={() => void answerInvitation(invitation, true)}
+                  >
+                    Đồng ý
+                  </PrimaryButton>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </HeritageCard>
+      )}
+
+      {canWrite('da-pha-he') && (
+        <TreeSection title="Cây của tôi">
+          {myTrees.length > 0 ? (
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">{myTrees.map(renderTree)}</div>
+          ) : (
+            <p className="text-sm text-muted">Bạn chưa tạo cây nào.</p>
+          )}
+        </TreeSection>
+      )}
+      {sharedTrees.length > 0 && (
+        <TreeSection title="Cây được chia sẻ">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">{sharedTrees.map(renderTree)}</div>
+        </TreeSection>
+      )}
+      {publicTrees.length > 0 && (
+        <TreeSection title="Cây công khai đang mở">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">{publicTrees.map(renderTree)}</div>
+        </TreeSection>
+      )}
+
+      <PublicTreeSearch />
+
+      {db.cayGiaPha.length > 0 && (
+        <HeritageCard
+          title="Danh sách cây gia phả"
+          badge={`${db.cayGiaPha.length} phả hệ`}
+          bodyClassName="p-0"
+        >
+          <div className="table-scroll">
+            <table className="archival-table">
+              <thead>
+                <tr>
+                  <th className="text-center w-14">STT</th>
+                  <th>Mã cây</th>
+                  <th>Tên cây gia phả</th>
+                  <th>Loại cây</th>
+                  <th>Chủ cây</th>
+                  <th className="text-right">Số thành viên</th>
+                  <th>Quyền</th>
+                </tr>
+              </thead>
+              <tbody>
+                {db.cayGiaPha.map((c, idx) => {
+                  const count = db.thanhVien.filter((m) => m.maCayGiaPha === c.maCayGiaPha).length;
+                  return (
+                    <tr key={c.maCayGiaPha}>
+                      <td className="text-center text-muted">{idx + 1}</td>
+                      <td className="font-semibold text-muted">{c.maCayGiaPha}</td>
+                      <td className="cell-text font-semibold text-strong">{c.tenCayGiaPha}</td>
+                      <td>
+                        <StatusBadge variant="neutral">{c.loaiCay}</StatusBadge>
+                      </td>
+                      <td className="text-normal">{c.tenChuCay}</td>
+                      <td className="text-right font-bold text-strong">{count}</td>
+                      <td className="text-normal">{c.quyen}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </HeritageCard>
+      )}
+
+      {sharingTree && <ShareTreeDialog tree={sharingTree} onClose={() => setSharingId(null)} />}
 
       {/* Create / Edit Tree Modal Dialog */}
       <ModalDialog

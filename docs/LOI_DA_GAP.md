@@ -162,14 +162,26 @@ Một kỳ vọng test cũ đã đổi: rà soát mừng thọ của năm 2026 t
 | X05 | Thông báo dài ba dòng che tên cột | Vị trí tên cột tính theo thông báo một dòng | Tên cột bám theo chiều cao thật của thông báo |
 | X06 | Tạo cây mới xong nhưng vẫn làm việc trên cây cũ, trái bước 5 của yêu cầu 10 trong báo cáo | Lưu xong chỉ tải lại danh sách | Chuyển sang cây vừa tạo và ghi rõ trong thông báo |
 
-## 10. Lưu ý khi nâng cấp
+## 10. Đợt 8: nhiều người cùng dùng, mỗi cây có chủ riêng
+
+| Mã | Lỗi | Nguyên nhân | Cách sửa |
+| :--- | :--- | :--- | :--- |
+| Y01 | Khách và mọi tài khoản tải được mọi cây, kể cả địa chỉ, ngày sinh người còn sống | Máy chủ chỉ kiểm tra quyền theo cây khi ghi, không kiểm tra khi đọc | Mọi đường đọc đều kiểm tra quyền xem; cây mặc định riêng tư; cây công khai ẩn địa chỉ, ngày sinh người còn sống |
+| Y02 | Người thường không tự tạo được tài khoản và cây | Chỉ quản trị tạo tài khoản, chỉ nhóm Quản trị tạo cây | Có đăng ký; ai cũng tạo được cây và là chủ cây đó |
+| Y03 | Hai tài khoản không có cách tự nhiên để xem chung một cây | Quyền chỉ suy ra từ người tạo và người được liên kết | Bảng `CHIASECAY`: chủ cây mời với quyền Xem hoặc Sửa, người được mời đồng ý mới thấy cây |
+| Y04 | Quản trị gốc xem và sửa được cây của mọi người | Có ngoại lệ cho tài khoản `admin` | Bỏ ngoại lệ; quản trị chỉ lo tài khoản, quy định và sao lưu. File sao lưu vẫn chứa toàn bộ dữ liệu |
+| Y05 | Hai người lạ không thể đặt cây trùng tên | Tên cây phải duy nhất trên toàn hệ thống | Tên chỉ cần duy nhất trong các cây của cùng một chủ |
+
+## 11. Lưu ý khi nâng cấp
+
+- Sau migration `share_trees`, mọi cây đang có đều thành riêng tư. Chủ cây vào Quản lý đa phả hệ, bấm Chia sẻ để mời người hoặc bật công khai cho khách xem.
 
 - Chạy `npm run db:migrate` trong `backend/` (Docker tự chạy). Migration sẽ dừng nếu dữ liệu cũ vi phạm ràng buộc, chẳng hạn phiếu có số tiền bằng 0.
 - File sao lưu tải về không chứa mật khẩu. Khi khôi phục, tài khoản đang có trên máy chủ giữ mật khẩu hiện tại; tài khoản không còn trên máy chủ bị khóa cho đến khi được đặt mật khẩu mới.
 - File sao lưu tạo trước đợt 2 vẫn khôi phục được: tham số nhận ngày áp dụng mặc định 01/01/2025, phiếu thưởng cũ được gắn với thành tích khi khớp duy nhất theo người nhận và định mức.
 - Bản sao lưu trên máy chủ nằm trong `BACKUP_DIR` và có chứa mật khẩu đã băm, nên không đưa thư mục này lên Git.
 
-## 11. Chưa làm
+## 12. Chưa làm
 
 - Báo cáo ghi ASP.NET và SQL Server, còn code dùng Express và SQLite. Nhóm cần chọn sửa báo cáo hay sửa code.
 - Chưa lưu ảnh chân dung thành viên.

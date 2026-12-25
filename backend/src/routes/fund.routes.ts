@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   requireAuth,
+  requireFundView,
   requireLinkedMember,
   requirePermission,
   requireTreeAccess,
@@ -29,7 +30,7 @@ fundRouter.get(
   '/trees/:treeId/fund/receipts',
   requireAuth,
   requirePermission('quy-dong-ho'),
-  requireTreeAccess,
+  requireFundView,
   asyncHandler(async (req, res) => {
     sendOk(res, 'Đã tải phiếu thu.', await listReceipts(String(req.params.treeId)));
   })
@@ -44,7 +45,7 @@ fundRouter.post(
   asyncHandler(async (req, res) => {
     const created = await createReceipt(
       String(req.params.treeId),
-      req.auth!.maThanhVien!,
+      res.locals.actorMemberId as string,
       fundInputSchema.parse(req.body)
     );
     sendOk(
@@ -67,7 +68,7 @@ fundRouter.put(
     const updated = await updateReceipt(
       String(req.params.treeId),
       id,
-      req.auth!.maThanhVien!,
+      res.locals.actorMemberId as string,
       fundInputSchema.parse(req.body)
     );
     sendOk(res, `Đã lưu phiếu thu ${id}, số tiền ${formatVnd(updated.soTienThu)}.`, updated);
@@ -91,7 +92,7 @@ fundRouter.get(
   '/trees/:treeId/fund/disbursements',
   requireAuth,
   requirePermission('quy-dong-ho'),
-  requireTreeAccess,
+  requireFundView,
   asyncHandler(async (req, res) => {
     sendOk(res, 'Đã tải phiếu chi.', await listDisbursements(String(req.params.treeId)));
   })
@@ -106,7 +107,7 @@ fundRouter.post(
   asyncHandler(async (req, res) => {
     const created = await createDisbursement(
       String(req.params.treeId),
-      req.auth!.maThanhVien!,
+      res.locals.actorMemberId as string,
       fundInputSchema.parse(req.body)
     );
     sendOk(
@@ -129,7 +130,7 @@ fundRouter.put(
     const updated = await updateDisbursement(
       String(req.params.treeId),
       id,
-      req.auth!.maThanhVien!,
+      res.locals.actorMemberId as string,
       fundInputSchema.parse(req.body)
     );
     sendOk(res, `Đã lưu phiếu chi ${id}, số tiền ${formatVnd(updated.soTienChi)}.`, updated);
@@ -153,7 +154,7 @@ fundRouter.get(
   '/trees/:treeId/fund/summary',
   requireAuth,
   requirePermission('quy-dong-ho'),
-  requireTreeAccess,
+  requireFundView,
   asyncHandler(async (req, res) => {
     sendOk(res, 'Đã tổng hợp quỹ.', await getFundSummary(String(req.params.treeId)));
   })

@@ -1,9 +1,7 @@
 import type { AuthContext } from '../middleware/auth.middleware.js';
 import { prisma } from '../db/prisma.js';
 
-export const ROOT_ADMIN = 'admin';
-
-/** Chức năng chỉ dùng để nhập liệu: được cấp trong ma trận phân quyền là được ghi. */
+/** Chức năng chỉ dùng để nhập liệu, không cấp cho nhóm Khách. */
 export const INPUT_FUNCTIONS = new Set([
   'tiep-nhan',
   'thanh-tich',
@@ -35,27 +33,50 @@ export async function listFunctions() {
 }
 
 /**
- * QĐ11: Khách chỉ được xem. Thành viên được ghi ở chức năng nhập liệu đã cấp riêng; ở các màn hình
- * vừa xem vừa nhập (sự kiện, đa phả hệ, quỹ) thì quyền được cấp chỉ là quyền xem.
+ * QĐ11: Khách chỉ được xem. Các nhóm khác được ghi ở chức năng đã cấp; với chức năng gắn với một cây
+ * thì còn phải có quyền sửa trên chính cây đó (requireTreeAccess).
  */
 export function canWriteFunction(
   auth: Pick<AuthContext, 'maNhomQuyen' | 'permissions'>,
   maChucNang: string
 ): boolean {
-  if (!auth.permissions.includes(maChucNang)) return false;
-  if (auth.maNhomQuyen === 'NQ_GUEST') return false;
-  if (auth.maNhomQuyen === 'NQ_MEMBER') return INPUT_FUNCTIONS.has(maChucNang);
-  return true;
+  return auth.maNhomQuyen !== 'NQ_GUEST' && auth.permissions.includes(maChucNang);
 }
 
-export function isTreeOwner(auth: AuthContext, tree: { nguoiTao: string }): boolean {
-  return auth.tenDangNhap === ROOT_ADMIN || tree.nguoiTao === auth.tenDangNhap;
+/** BM10: quyền của người đang đăng nhập trên một cây. */
+export type TreeRole = 'Chủ sở hữu' | 'Được biên tập' | 'Chỉ xem' | 'Công khai';
+
+export interface TreeAccess {
+  quyen: TreeRole;
+  /** Người đang đăng nhập là ai trong cây này, nếu đã được gắn. */
+  maThanhVien: string | null;
+  /** Vào cây qua lời mời, nên tự rời được. */
+  quaLoiMoi?: boolean;
 }
 
-/** Cây tài khoản được quản lý: cây mình tạo, cây có thành viên liên kết của mình, hoặc mọi cây với quản trị gốc. */
-export async function listManagedTreeIds(auth: AuthContext): Promise<Set<string>> {
-  const [trees, linked] = await Promise.all([
-    prisma.cayGiaPha.findMany({ select: { maCayGiaPha: true, nguoiTao: true } }),
+export const canEditTree = (access?: TreeAccess) =>
+  access?.quyen === 'Chủ sở hữu' || access?.quyen === 'Được biên tập';
+
+/** Sổ quỹ dành cho người trong họ (đã gắn với một thành viên) và người được sửa cây. */
+export const canViewFund = (access?: TreeAccess) =>
+  canEditTree(access) || Boolean(access?.maThanhVien);
+
+/** Người lạ xem cây công khai: không thấy quỹ, sự kiện và thông tin riêng của người còn sống. */
+export const isPublicOnly = (access?: TreeAccess) => access?.quyen === 'Công khai';
+
+/**
+ * Các cây của riêng tài khoản: cây mình tạo, cây đã nhận lời mời và cây có thành viên được quản trị
+ * gắn với tài khoản. Không gồm cây công khai của người khác. Quản trị hệ thống không có ngoại lệ.
+ */
+export async function listTreeAccess(auth: AuthContext): Promise<Map<string, TreeAccess>> {
+  const [owned, shares, linked] = await Promise.all([
+    prisma.cayGiaPha.findMany({
+      where: { nguoiTao: auth.tenDangNhap },
+      select: { maCayGiaPha: true },
+    }),
+    prisma.chiaSeCay.findMany({
+      where: { tenDangNhap: auth.tenDangNhap, trangThai: 'Đã đồng ý' },
+    }),
     auth.maThanhVien
       ? prisma.thanhVien.findUnique({
           where: { maThanhVien: auth.maThanhVien },
@@ -63,25 +84,57 @@ export async function listManagedTreeIds(auth: AuthContext): Promise<Set<string>
         })
       : null,
   ]);
-  return new Set(
-    trees
-      .filter((tree) => isTreeOwner(auth, tree) || tree.maCayGiaPha === linked?.maCayGiaPha)
-      .map((tree) => tree.maCayGiaPha)
-  );
+
+  const access = new Map<string, TreeAccess>();
+  if (linked) {
+    const readOnly = auth.maNhomQuyen === 'NQ_MEMBER' || auth.maNhomQuyen === 'NQ_GUEST';
+    access.set(linked.maCayGiaPha, {
+      quyen: readOnly ? 'Chỉ xem' : 'Được biên tập',
+      maThanhVien: auth.maThanhVien,
+    });
+  }
+  for (const share of shares) {
+    const current = access.get(share.maCayGiaPha);
+    access.set(share.maCayGiaPha, {
+      quyen: share.quyen === 'Sửa' || canEditTree(current) ? 'Được biên tập' : 'Chỉ xem',
+      maThanhVien: share.maThanhVien ?? current?.maThanhVien ?? null,
+      quaLoiMoi: true,
+    });
+  }
+  for (const { maCayGiaPha } of owned) {
+    access.set(maCayGiaPha, {
+      quyen: 'Chủ sở hữu',
+      maThanhVien: access.get(maCayGiaPha)?.maThanhVien ?? null,
+    });
+  }
+  return access;
 }
 
-/** BM10: quyền của người đang đăng nhập trên từng cây. */
-export type TreeRole = 'Chủ sở hữu' | 'Quản trị hệ thống' | 'Được biên tập' | 'Chỉ xem';
-
-export function describeTreeAccess(
+/** Quyền trên một cây, tính cả cây công khai; undefined khi không được xem. */
+export async function getTreeAccess(
   auth: AuthContext,
-  managedTreeIds: Set<string>,
-  tree: { maCayGiaPha: string; nguoiTao: string }
-): { quyen: TreeRole; thuocQuanLy: boolean; laChuSoHuu: boolean } {
-  const editor = auth.maNhomQuyen !== 'NQ_MEMBER' && auth.maNhomQuyen !== 'NQ_GUEST';
-  const managed = managedTreeIds.has(tree.maCayGiaPha);
-  let quyen: TreeRole = managed && editor ? 'Được biên tập' : 'Chỉ xem';
-  if (auth.tenDangNhap === ROOT_ADMIN) quyen = 'Quản trị hệ thống';
-  if (tree.nguoiTao === auth.tenDangNhap) quyen = 'Chủ sở hữu';
-  return { quyen, thuocQuanLy: managed, laChuSoHuu: editor && isTreeOwner(auth, tree) };
+  tree: { maCayGiaPha: string; congKhai: boolean }
+): Promise<TreeAccess | undefined> {
+  const own = (await listTreeAccess(auth)).get(tree.maCayGiaPha);
+  return own ?? (tree.congKhai ? { quyen: 'Công khai', maThanhVien: null } : undefined);
+}
+
+export function describeTreeAccess(auth: AuthContext, access: TreeAccess) {
+  const guest = auth.maNhomQuyen === 'NQ_GUEST';
+  return {
+    quyen: access.quyen,
+    thuocQuanLy: !guest && canEditTree(access),
+    laChuSoHuu: !guest && access.quyen === 'Chủ sở hữu',
+    xemQuy: canViewFund(access),
+    toiLa: access.maThanhVien,
+    roiDuoc: Boolean(access.quaLoiMoi),
+  };
+}
+
+/** Người lạ xem cây công khai không thấy địa chỉ, ngày sinh của người còn sống. */
+export function hidePrivateDetails<
+  T extends { trangThai: string; ngayGioSinh: string; ngayPhatSinh: string; diaChi: string },
+>(member: T): T {
+  if (member.trangThai === 'Đã mất') return member;
+  return { ...member, ngayGioSinh: '', ngayPhatSinh: '', diaChi: '' };
 }

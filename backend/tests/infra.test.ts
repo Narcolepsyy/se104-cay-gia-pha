@@ -12,7 +12,7 @@ before(async () => {
 
 after(() => ctx.close());
 
-test('database has all 23 tables seeded with expected counts', async () => {
+test('database has all 24 tables seeded with expected counts', async () => {
   const { prisma } = ctx;
   const counts = await Promise.all([
     prisma.cayGiaPha.count(),

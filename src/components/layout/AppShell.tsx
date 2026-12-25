@@ -84,9 +84,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     dbLoading,
     dbError,
     refreshDatabase,
+    linkNotice,
+    clearLinkNotice,
+    loiMoi,
   } = useGenealogy();
 
-  const isTreeScreen = activeScreen === 'dashboard';
+  const isTreeScreen = activeScreen === 'dashboard' && db.cayGiaPha.length > 0;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -197,6 +200,16 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                           />
                           <Icon className="h-[1.125rem] w-[1.125rem] shrink-0" />
                           <span className="leading-snug">{label}</span>
+                          {item.maChucNang === 'da-pha-he' && loiMoi.length > 0 && (
+                            <span
+                              className={`ml-auto rounded-full px-2 text-xs font-bold ${
+                                isActive ? 'bg-panel text-action' : 'bg-action-fill text-on-fill'
+                              }`}
+                              aria-label={`${loiMoi.length} lời mời đang chờ`}
+                            >
+                              {loiMoi.length}
+                            </span>
+                          )}
                         </button>
                       </li>
                     );
@@ -264,6 +277,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     onChange={(e) => setActiveTreeId(e.target.value)}
                     className="heritage-input !min-h-8 appearance-none truncate !py-1 !pr-7 font-semibold"
                   >
+                    {db.cayGiaPha.length === 0 && <option value="">Chưa có cây nào</option>}
                     {db.cayGiaPha.map((tree) => (
                       <option key={tree.maCayGiaPha} value={tree.maCayGiaPha}>
                         {tree.tenCayGiaPha} ({tree.loaiCay})
@@ -303,6 +317,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         {!dbLoading && dbError && (
           <div className="px-4 pt-4 sm:px-8 [&>div]:mb-0">
             <FeedbackBanner type="error" message={dbError} onRetry={() => void refreshDatabase()} />
+          </div>
+        )}
+
+        {linkNotice && (
+          <div className="px-4 pt-4 sm:px-8 [&>div]:mb-0">
+            <FeedbackBanner type="info" message={linkNotice} onClose={clearLinkNotice} />
           </div>
         )}
 

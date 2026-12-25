@@ -35,6 +35,7 @@ const TABLES = [
   'taiKhoan',
   'cayGiaPha',
   'thanhVien',
+  'chiaSeCay',
   'ghiNhanThanhTich',
   'ketThuc',
   'baoCaoTangGiam',
@@ -43,6 +44,9 @@ const TABLES = [
   'phieuThuQuy',
   'phieuChiQuy',
 ] as const;
+
+/** Bảng thêm sau này: file sao lưu cũ không có thì coi như rỗng. */
+const OPTIONAL_TABLES = new Set<string>(['chiaSeCay']);
 
 const KEEP: Record<BackupKind, number> = { auto: 14, manual: 30, 'pre-restore': 10 };
 const FILE_PATTERN = /^giaphaviet-(\d{8}T\d{9}Z)-(auto|manual|pre-restore)\.json$/;
@@ -111,7 +115,7 @@ function parseSnapshot(payload: unknown): Snapshot {
 
   const snapshot: Snapshot = {};
   for (const table of TABLES) {
-    const rows = database[table];
+    const rows = database[table] ?? (OPTIONAL_TABLES.has(table) ? [] : undefined);
     if (!Array.isArray(rows)) throw invalidBackup(`thiếu phần dữ liệu "${table}".`);
     const fields = modelByKey.get(table)!.fields.filter((field) => field.kind === 'scalar');
     snapshot[table] = rows.map((row, index) => {
@@ -128,7 +132,9 @@ function parseSnapshot(payload: unknown): Snapshot {
             ? !field.isRequired
             : field.type === 'String'
               ? typeof value === 'string'
-              : Number.isSafeInteger(value);
+              : field.type === 'Boolean'
+                ? typeof value === 'boolean'
+                : Number.isSafeInteger(value);
         if (!valid) {
           throw invalidBackup(`phần "${table}", dòng ${index + 1}, mục "${field.name}".`);
         }

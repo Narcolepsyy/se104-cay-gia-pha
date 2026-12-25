@@ -128,7 +128,7 @@ test('Chỉ quản lý được cây của mình; tên cây không trùng; có g
   assert.equal((await call('DELETE', '/trees/CGP01', editor)).status, 403);
 
   const existing = await ctx.prisma.cayGiaPha.findUniqueOrThrow({ where: { maCayGiaPha: 'CGP01' } });
-  const duplicate = await call('POST', '/trees', editor, {
+  const duplicate = await call('POST', '/trees', admin, {
     tenCayGiaPha: ` ${existing.tenCayGiaPha.toUpperCase()} `, loaiCay: 'Họ Nội',
   });
   assert.equal(duplicate.status, 409);
@@ -259,10 +259,17 @@ test('YC11: tài khoản Thành viên phải liên kết, quyền nhập liệu 
   const current: string[] = (await call('GET', '/roles/NQ_MEMBER/permissions', admin)).data.permissions;
   const achievement = { maThanhVien: 'TV015', maLoaiThanhTich: 'LTT01', ngayPhatSinh: '2024-05-05' };
   assert.equal((await call('POST', '/trees/CGP01/achievements', member, achievement)).status, 403);
-  await call('PUT', '/roles/NQ_MEMBER/permissions', admin, { permissions: [...current, 'thanh-tich'] });
+  // Gắn với một thành viên thì chỉ xem; chủ cây mời quyền Sửa và người đó đồng ý thì mới ghi được
+  const invite = { tenDangNhap: 'thanhvien_hung', quyen: 'Sửa', maThanhVien: 'TV015' };
+  assert.equal((await call('POST', '/trees/CGP01/shares', admin, invite)).status, 201);
+  assert.equal((await call('POST', '/trees/CGP01/achievements', member, achievement)).status, 403);
+  assert.equal((await call('POST', '/invitations/CGP01/accept', member)).status, 200);
+  await call('PUT', '/roles/NQ_MEMBER/permissions', admin, { permissions: current.filter((code) => code !== 'thanh-tich') });
+  assert.equal((await call('POST', '/trees/CGP01/achievements', member, achievement)).status, 403);
+  await call('PUT', '/roles/NQ_MEMBER/permissions', admin, { permissions: current });
   assert.equal((await call('POST', '/trees/CGP01/achievements', member, achievement)).status, 201);
   assert.equal((await call('POST', '/trees/CGP02/achievements', member, achievement)).status, 403);
-  await call('PUT', '/roles/NQ_MEMBER/permissions', admin, { permissions: current });
+  assert.equal((await call('DELETE', '/trees/CGP01/shares/thanhvien_hung', admin)).status, 200);
 
   const rejected = await call('PUT', '/roles/NQ_GUEST/permissions', admin, { permissions: ['dashboard', 'tiep-nhan'] });
   assert.equal(rejected.status, 400);

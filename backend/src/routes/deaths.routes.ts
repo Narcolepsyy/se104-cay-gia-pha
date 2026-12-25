@@ -3,8 +3,10 @@ import {
   requireAuth,
   requireMemberView,
   requireTreeAccess,
+  requireTreeView,
   requireWritePermission,
 } from '../middleware/auth.middleware.js';
+import { isPublicOnly } from '../services/access.service.js';
 import { createDeath, deleteDeath, listDeaths, updateDeath } from '../services/death.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { sendOk } from '../utils/response.js';
@@ -17,8 +19,12 @@ deathsRouter.get(
   '/trees/:treeId/deaths',
   requireAuth,
   requireMemberView,
+  requireTreeView,
   asyncHandler(async (req, res) => {
-    const deaths = await listDeaths(String(req.params.treeId).trim());
+    const rows = await listDeaths(String(req.params.treeId).trim());
+    const deaths = isPublicOnly(res.locals.access)
+      ? rows.map((row) => ({ ...row, suKien: [] }))
+      : rows;
     sendOk(res, 'Đã tải hồ sơ kết thúc.', deaths);
   })
 );

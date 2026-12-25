@@ -83,7 +83,10 @@ const ArchivalPlaque: React.FC<{
   }) => {
     const birthYear = getYearFromIso(member.ngayGioSinh);
     const deceased = member.trangThai === 'Đã mất';
-    const lifespan = `${birthYear} – ${deceased ? deathYear || 'đã mất' : 'nay'}`;
+    // Cây công khai của người khác không cho biết năm sinh của người còn sống
+    const lifespan = birthYear
+      ? `${birthYear} – ${deceased ? deathYear || 'đã mất' : 'nay'}`
+      : member.trangThai;
 
     const marked = isCurrentMatch || isSelected || isInLineage || isHighlighted;
     const strokeTone = marked ? 'bg-action' : 'bg-carved group-hover:bg-strong';
@@ -228,7 +231,7 @@ export const DashboardTreePage: React.FC = () => {
   const requestIdRef = useRef(0);
   const centeredTreeRef = useRef<string | null>(null);
 
-  const showFund = canAccess('quy-dong-ho') && Boolean(activeTree?.thuocQuanLy);
+  const showFund = canAccess('quy-dong-ho') && Boolean(activeTree?.xemQuy);
   const statCount = 2 + Number(showFund) + Number(canAccess('su-kien'));
   const statColumns = {
     2: 'sm:grid-cols-2',
@@ -637,7 +640,8 @@ export const DashboardTreePage: React.FC = () => {
       : m.trangThai === 'Đã mất'
         ? 'đã mất'
         : 'nay';
-    return `${m.hoTen} (${getYearFromIso(m.ngayGioSinh)} – ${end})`;
+    const birth = getYearFromIso(m.ngayGioSinh);
+    return birth ? `${m.hoTen} (${birth} – ${end})` : m.hoTen;
   };
 
   const renderUnit = (unit: TreeNodeUnit): React.ReactNode => {

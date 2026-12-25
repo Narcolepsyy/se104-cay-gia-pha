@@ -2,7 +2,7 @@
   "name": "qlcgp-backend",
   "version": "1.0.0",
   "private": true,
-  "description": "Backend API & 23-table Database for Hệ thống Quản lý Cây Gia Phả (SE104.R11 - Nhóm 16 UIT)",
+  "description": "Backend API & 24-table Database for Hệ thống Quản lý Cây Gia Phả (SE104.R11 - Nhóm 16 UIT)",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",

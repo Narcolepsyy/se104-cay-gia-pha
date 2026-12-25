@@ -1,7 +1,9 @@
-import { Router, type RequestHandler } from 'express';
+import { Router } from 'express';
 import {
   requireAuth,
   requirePermission,
+  requireTreeOwner,
+  requireTreeView,
   requireWritePermission,
 } from '../middleware/auth.middleware.js';
 import { treeScope } from '../middleware/treeScope.js';
@@ -14,20 +16,11 @@ import {
   treeSummary,
   updateTree,
 } from '../services/tree.service.js';
-import { isTreeOwner, listManagedTreeIds } from '../services/access.service.js';
+import { canViewFund, isPublicOnly } from '../services/access.service.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { sendError, sendOk } from '../utils/response.js';
+import { sendOk } from '../utils/response.js';
 
 export const treesRouter = Router();
-
-/** Đổi tên, xóa và xuất toàn bộ dữ liệu của cây: chỉ người tạo cây hoặc quản trị gốc. */
-const requireTreeOwner: RequestHandler = (req, res, next) => {
-  if (!isTreeOwner(req.auth!, res.locals.tree)) {
-    sendError(res, 'Chỉ người tạo cây gia phả hoặc quản trị hệ thống mới được thực hiện thao tác này.', 403);
-    return;
-  }
-  next();
-};
 
 treesRouter.get(
   '/',
@@ -59,8 +52,14 @@ treesRouter.get(
   requireAuth,
   requirePermission('da-pha-he'),
   treeScope,
+  requireTreeView,
   asyncHandler(async (_req, res) => {
-    sendOk(res, 'Thông tin cây gia phả', res.locals.tree);
+    const { tree } = res.locals;
+    sendOk(
+      res,
+      'Thông tin cây gia phả',
+      isPublicOnly(res.locals.access) ? { ...tree, nguoiTao: '' } : tree
+    );
   })
 );
 
@@ -94,10 +93,11 @@ treesRouter.get(
   requireAuth,
   requirePermission('da-pha-he'),
   treeScope,
+  requireTreeView,
   asyncHandler(async (req, res) => {
     const includeFund =
       req.auth!.permissions.includes('quy-dong-ho') &&
-      (await listManagedTreeIds(req.auth!)).has(res.locals.treeId);
+      canViewFund(res.locals.access);
     sendOk(
       res,
       'Số liệu tổng quan của cây gia phả',

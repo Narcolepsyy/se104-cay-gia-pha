@@ -5,33 +5,37 @@ import { getVietnamTodayIso } from '../utils/codeGen.js';
 import { AppError, fieldError } from '../utils/errors.js';
 import { writeLock } from '../utils/lock.js';
 import { disbursementToJson, receiptToJson, toMoney } from '../utils/money.js';
-import { describeTreeAccess, listManagedTreeIds } from './access.service.js';
+import { describeTreeAccess, listTreeAccess } from './access.service.js';
 import { getParam } from './params.service.js';
 
+/** Các cây của riêng tài khoản; cây công khai của người khác tìm ở searchPublicTrees. */
 export async function listTrees(auth: AuthContext) {
-  const [trees, maxDoi, managed] = await Promise.all([
+  const access = await listTreeAccess(auth);
+  const visible = { maCayGiaPha: { in: [...access.keys()] } };
+  const [trees, maxDoi] = await Promise.all([
     prisma.cayGiaPha.findMany({
+      where: visible,
       orderBy: { maCayGiaPha: 'asc' },
       include: { _count: { select: { thanhVien: true } } },
     }),
-    prisma.thanhVien.groupBy({ by: ['maCayGiaPha'], _max: { doi: true } }),
-    listManagedTreeIds(auth),
+    prisma.thanhVien.groupBy({ by: ['maCayGiaPha'], where: visible, _max: { doi: true } }),
   ]);
   const doiMap = new Map(maxDoi.map((g) => [g.maCayGiaPha, g._max.doi ?? 0]));
   return trees.map(({ _count, ...tree }) => ({
     ...tree,
     soThanhVien: _count.thanhVien,
     soDoi: doiMap.get(tree.maCayGiaPha) ?? 0,
-    ...describeTreeAccess(auth, managed, tree),
+    ...describeTreeAccess(auth, access.get(tree.maCayGiaPha)!),
   }));
 }
 
 const foldName = (value: string) =>
   value.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi');
 
+/** Chỉ so với các cây của cùng một chủ: hai người lạ đều có thể lập "Họ Nguyễn". */
 function assertUniqueName(rows: { tenCayGiaPha: string }[], name: string) {
   if (rows.some((row) => foldName(row.tenCayGiaPha) === foldName(name))) {
-    throw fieldError('tenCayGiaPha', `Tên cây gia phả "${name}" đã tồn tại.`, 'TREE_NAME_EXISTS', 409);
+    throw fieldError('tenCayGiaPha', `Bạn đã có cây gia phả tên "${name}".`, 'TREE_NAME_EXISTS', 409);
   }
 }
 
@@ -41,8 +45,9 @@ export function createTree(body: TreeBody, nguoiTao: string) {
       tx.cayGiaPha.findMany({ select: { maCayGiaPha: true, tenCayGiaPha: true, nguoiTao: true } }),
       getParam(tx, 'SoCayGiaPhaToiDa'),
     ]);
-    assertUniqueName(rows, body.tenCayGiaPha);
-    if (rows.filter((row) => row.nguoiTao === nguoiTao).length >= limit) {
+    const own = rows.filter((row) => row.nguoiTao === nguoiTao);
+    assertUniqueName(own, body.tenCayGiaPha);
+    if (own.length >= limit) {
       throw new AppError(`Mỗi tài khoản chỉ được tạo tối đa ${limit} cây gia phả.`, 409, {
         code: 'TREE_LIMIT_REACHED',
         limit,
@@ -62,8 +67,9 @@ export function createTree(body: TreeBody, nguoiTao: string) {
 
 export async function updateTree(maCayGiaPha: string, body: TreeBody) {
   return prisma.$transaction(async (tx) => {
+    const { nguoiTao } = await tx.cayGiaPha.findUniqueOrThrow({ where: { maCayGiaPha } });
     const others = await tx.cayGiaPha.findMany({
-      where: { maCayGiaPha: { not: maCayGiaPha } },
+      where: { nguoiTao, maCayGiaPha: { not: maCayGiaPha } },
       select: { tenCayGiaPha: true },
     });
     assertUniqueName(others, body.tenCayGiaPha);

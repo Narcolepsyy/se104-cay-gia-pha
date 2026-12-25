@@ -3,6 +3,7 @@ import {
   requireAuth,
   requireMemberView,
   requireTreeAccess,
+  requireTreeView,
   requireWritePermission,
 } from '../middleware/auth.middleware.js';
 import {
@@ -22,6 +23,7 @@ achievementsRouter.get(
   '/trees/:treeId/achievements',
   requireAuth,
   requireMemberView,
+  requireTreeView,
   asyncHandler(async (req, res) => {
     sendOk(res, 'Đã tải thành tích.', await listAchievements(String(req.params.treeId).trim()));
   })

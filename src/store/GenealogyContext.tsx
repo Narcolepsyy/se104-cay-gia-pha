@@ -16,6 +16,7 @@ import type {
   GenealogyDatabase,
   GhiNhanThanhTich,
   KetThuc,
+  LoiMoi,
   PhieuChiQuy,
   PhieuThuQuy,
   QuickLinkPrefill,
@@ -29,6 +30,7 @@ import {
   getMeApi,
   loginApi,
   loginGuestApi,
+  registerApi,
   type ApiAccount,
 } from '../services/authApi';
 import {
@@ -44,6 +46,8 @@ import { guardUnsaved, hasUnsaved } from '../utils/unsaved';
 
 const LEGACY_DB_KEY = 'giaphaviet_db_v2';
 const ACTIVE_TREE_KEY = 'giaphaviet_active_tree_v1';
+/** Cây công khai của người khác đang mở, giữ lại khi tải lại trang. */
+const OPENED_TREE_KEY = 'giaphaviet_opened_tree_v1';
 /** Thứ tự của mục trong lịch sử trình duyệt, để biết người dùng đang lùi hay tiến mấy bước. */
 const DEPTH_KEY = 'depth';
 
@@ -63,6 +67,13 @@ interface GenealogyContextValue {
   dbLoaded: boolean;
   dbError: string | null;
   refreshDatabase: () => Promise<void>;
+  /** Lời mời vào cây đang chờ mình trả lời. */
+  loiMoi: LoiMoi[];
+  /** Vì sao chưa mở được cây trong liên kết người khác gửi. */
+  linkNotice: string | null;
+  clearLinkNotice: () => void;
+  /** Mở cây công khai của người khác; trả về false khi cây không còn xem được. */
+  openPublicTree: (treeId: string) => Promise<boolean>;
   currentUser: TaiKhoan | null;
   authLoading: boolean;
   /** Lý do phiên trước kết thúc, hiện ở trang đăng nhập. */
@@ -83,6 +94,11 @@ interface GenealogyContextValue {
     remember?: boolean
   ) => Promise<ActionResult<TaiKhoan>>;
   loginAsGuest: () => Promise<ActionResult<TaiKhoan>>;
+  register: (input: {
+    hoTenHienThi: string;
+    tenDangNhap: string;
+    matKhau: string;
+  }) => Promise<ActionResult<TaiKhoan>>;
   logout: () => void;
   changePassword: (currentPassword: string, newPassword: string) => Promise<ActionResult>;
   syncRolePermissions: (maNhomQuyen: string, permissions: ScreenId[]) => void;
@@ -156,9 +172,21 @@ const EMPTY_DB: GenealogyDatabase = {
   quyTacXungHo: [],
 };
 
-/** Chức năng chỉ dùng để nhập liệu: nhóm Thành viên được cấp là được ghi (khớp quy tắc của máy chủ). */
-const INPUT_SCREENS: ScreenId[] = ['tiep-nhan', 'thanh-tich', 'ket-thuc', 'quy-dinh', 'tai-khoan'];
+/** Ghi ở các màn này còn cần quyền sửa trên cây đang chọn (khớp quy tắc của máy chủ). */
 const TREE_SCREENS: ScreenId[] = ['tiep-nhan', 'thanh-tich', 'ket-thuc', 'su-kien', 'quy-dong-ho'];
+
+/** Địa chỉ chủ cây gửi cho người khác có dạng /...?cay=CGP01. */
+function readLinkedTree(): string | null {
+  return new URLSearchParams(window.location.search).get('cay')?.trim() || null;
+}
+
+function readOpenedTree(): string | null {
+  try {
+    return readLinkedTree() ?? sessionStorage.getItem(OPENED_TREE_KEY);
+  } catch {
+    return null;
+  }
+}
 
 function toSafeUser(account: ApiAccount): TaiKhoan {
   return {
@@ -175,6 +203,10 @@ function toSafeUser(account: ApiAccount): TaiKhoan {
 export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [db, setDb] = useState<GenealogyDatabase>(EMPTY_DB);
   const [dbLoaded, setDbLoaded] = useState<boolean>(false);
+  const [loiMoi, setLoiMoi] = useState<LoiMoi[]>([]);
+  const [linkNotice, setLinkNotice] = useState<string | null>(null);
+  const [initialOpenedTree] = useState(readOpenedTree);
+  const openedTreeRef = useRef(initialOpenedTree);
   const sessionRef = useRef(0);
   const [currentUser, setCurrentUser] = useState<TaiKhoan | null>(() => {
     try {
@@ -205,9 +237,9 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [dbError, setDbError] = useState<string | null>(null);
   const [activeTreeId, setActiveTreeId] = useState<string>(() => {
     try {
-      return localStorage.getItem(ACTIVE_TREE_KEY) ?? 'CGP01';
+      return readLinkedTree() ?? localStorage.getItem(ACTIVE_TREE_KEY) ?? '';
     } catch {
-      return 'CGP01';
+      return '';
     }
   });
   const [activeScreen, setActiveScreen] = useState<ScreenId>(
@@ -287,8 +319,9 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [db.cayGiaPha, activeTreeId]
   );
 
-  const resolvedTreeId = activeTree?.maCayGiaPha ?? activeTreeId;
+  const resolvedTreeId = activeTree?.maCayGiaPha ?? '';
   useEffect(() => {
+    if (!resolvedTreeId) return;
     try {
       localStorage.setItem(ACTIVE_TREE_KEY, resolvedTreeId);
     } catch {
@@ -302,20 +335,46 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setPrefill(null); // bỏ dữ liệu điền sẵn của cây cũ
     });
 
-  const refreshDatabase = useCallback(async () => {
-    if (!getAuthToken()) return;
+  const setOpenedTree = useCallback((treeId: string | null) => {
+    openedTreeRef.current = treeId;
+    try {
+      if (treeId) sessionStorage.setItem(OPENED_TREE_KEY, treeId);
+      else sessionStorage.removeItem(OPENED_TREE_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const loadDatabase = useCallback(async (): Promise<GenealogyDatabase | null> => {
+    if (!getAuthToken()) return null;
     setDbLoading(true);
     setDbError(null);
     const session = sessionRef.current;
-    const res = await fetchBootstrapApi();
-    if (session !== sessionRef.current) return; // đã đăng xuất hoặc đổi tài khoản
+    const res = await fetchBootstrapApi(openedTreeRef.current);
+    if (session !== sessionRef.current) return null; // đã đăng xuất hoặc đổi tài khoản
     if (res.aborted) {
       setDbLoading(false);
-      return;
+      return null;
     }
     if (res.ok && res.data?.database) {
       const nextDb = res.data.database;
       setDb(nextDb);
+      setLoiMoi(res.data.loiMoi);
+      const linked = readLinkedTree();
+      if (linked) {
+        // Dùng liên kết một lần rồi bỏ khỏi địa chỉ, để lần tải sau theo cây đang chọn
+        window.history.replaceState(window.history.state, '', window.location.pathname);
+        const visible = nextDb.cayGiaPha.some((c) => c.maCayGiaPha === linked);
+        const invited = res.data.loiMoi.some((row) => row.maCayGiaPha === linked);
+        setOpenedTree(visible ? linked : null);
+        setLinkNotice(
+          visible
+            ? null
+            : invited
+              ? 'Bạn có lời mời vào cây này. Hãy bấm Đồng ý ở màn Đa phả hệ để xem.'
+              : 'Cây trong liên kết là cây riêng tư. Hãy nhờ chủ cây mời tài khoản của bạn.'
+        );
+      }
       setDbLoaded(true);
       setActiveTreeId((prev) =>
         nextDb.cayGiaPha.some((c) => c.maCayGiaPha === prev)
@@ -323,17 +382,38 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           : (nextDb.cayGiaPha[0]?.maCayGiaPha ?? prev)
       );
       setDbError(null);
-    } else {
-      setDbError(res.message);
+      setDbLoading(false);
+      return nextDb;
     }
+    setDbError(res.message);
     setDbLoading(false);
-  }, []);
+    return null;
+  }, [setOpenedTree]);
+
+  const refreshDatabase = useCallback(async () => {
+    await loadDatabase();
+  }, [loadDatabase]);
+
+  const openPublicTree = async (treeId: string) => {
+    const previous = openedTreeRef.current;
+    setOpenedTree(treeId);
+    const nextDb = await loadDatabase();
+    if (!nextDb?.cayGiaPha.some((c) => c.maCayGiaPha === treeId)) {
+      setOpenedTree(previous);
+      return false;
+    }
+    setActiveTreeId(treeId);
+    setPrefill(null);
+    return true;
+  };
 
   const endSession = (notice: string | null) => {
     clearAuthToken();
     setSessionNotice(notice);
     sessionRef.current += 1;
     setDb(EMPTY_DB);
+    setLoiMoi([]);
+    setLinkNotice(null);
     setDbLoaded(false);
     setCurrentUser(null);
     setAuthPermissions(null);
@@ -352,6 +432,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const logout = () =>
     guardUnsaved(() => {
       endSession(null);
+      setOpenedTree(null);
       openScreen('dashboard');
     });
 
@@ -433,7 +514,6 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const canWrite = (screen: ScreenId): boolean => {
     if (!currentUser || !canAccess(screen) || currentUser.maNhomQuyen === 'NQ_GUEST') return false;
-    if (currentUser.maNhomQuyen === 'NQ_MEMBER' && !INPUT_SCREENS.includes(screen)) return false;
     return !TREE_SCREENS.includes(screen) || Boolean(activeTree?.thuocQuanLy);
   };
 
@@ -502,6 +582,19 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       remember
     );
     return { ok: true, message: res.message, data: safeUser };
+  };
+
+  const register: GenealogyContextValue['register'] = async (input) => {
+    const res = await registerApi(input);
+    if (!res.ok || !res.data) {
+      return { ok: false, message: res.message, fieldErrors: res.fieldErrors };
+    }
+    const { token, account, permissions } = res.data;
+    return {
+      ok: true,
+      message: res.message,
+      data: applyAuthenticatedSession(token, account, permissions, true),
+    };
   };
 
   const loginAsGuest = async (): Promise<ActionResult<TaiKhoan>> => {
@@ -660,6 +753,10 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     dbLoaded,
     dbError,
     refreshDatabase,
+    loiMoi,
+    linkNotice,
+    clearLinkNotice: () => setLinkNotice(null),
+    openPublicTree,
     currentUser,
     authLoading,
     sessionNotice,
@@ -673,6 +770,7 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     clearPrefill,
     login,
     loginAsGuest,
+    register,
     logout,
     changePassword,
     syncRolePermissions,
