@@ -337,7 +337,7 @@ export const AchievementPage: React.FC = () => {
                       <td className="text-normal cell-text max-w-xs">
                         {item.noiDungThanhTich || '—'}
                       </td>
-                      <td className="whitespace-nowrap text-right font-semibold text-success">
+                      <td className="whitespace-nowrap text-right font-semibold text-strong">
                         {formatVND(ltt?.dinhMucKhenThuong ?? 0)}
                       </td>
                       <td className="text-right">

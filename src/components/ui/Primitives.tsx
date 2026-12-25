@@ -79,7 +79,7 @@ export const FieldGroup: React.FC<{
 const FEEDBACK_STYLES = {
   success: {
     icon: CheckCircle2,
-    tone: 'border-success/40 border-l-success bg-action-soft text-success',
+    tone: 'border-success/40 border-l-success bg-success-soft text-success',
   },
   error: { icon: AlertCircle, tone: 'border-danger/40 border-l-danger bg-danger-soft text-danger' },
   info: { icon: Info, tone: 'border-warning/40 border-l-warning bg-warning-soft text-warning' },
@@ -128,7 +128,7 @@ export const FeedbackBanner: React.FC<{
 };
 
 const BADGE_TONES = {
-  success: 'bg-action-soft text-success border-success/35',
+  success: 'bg-success-soft text-success border-success/35',
   warning: 'bg-warning-soft text-warning border-warning/40',
   neutral: 'bg-raised text-normal border-line',
 };

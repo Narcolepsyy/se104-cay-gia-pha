@@ -1,6 +1,6 @@
 # Design System: Gia Phả Việt
 
-Visual system of **Hệ Thống Quản Lý Cây Gia Phả** (Nhóm 16, SE104.R11, UIT). The look is a quiet paper archive: neutral paper surfaces, one cool jade for everything the user can act on, thin gold ornament, and a red seal as the logo.
+Visual system of **Hệ Thống Quản Lý Cây Gia Phả** (Nhóm 16, SE104.R11, UIT). The look is a quiet paper archive: neutral paper surfaces, one cool indigo for everything the user can act on, thin gold ornament, and a red seal as the logo.
 
 Values live in [`src/index.css`](./src/index.css). Pages use token classes (`text-strong`, `bg-panel`, `border-line`…); no page contains a hex colour.
 
@@ -15,14 +15,14 @@ Light is the default. `Alt+T` or the header button switches to dark. Both themes
 | `strong` | Headings, names, amounts | `#1b1714` | `#f6f1e6` |
 | `normal` | Body and table text | `#463c32` | `#d3cabb` |
 | `muted` | Hints, units, secondary data | `#665a4c` | `#aa9f8d` |
-| `action` | Links, active menu and tabs, focus ring | `#1f5a50` | `#7bd4c2` |
+| `action` | Links, active menu and tabs, focus ring | `#234b80` | `#9fc0f2` |
 | `success`, `warning`, `danger` | State text, always with words | `#1f5a50`, `#7d4f0c`, `#9b1f24` | `#7bd4c2`, `#ebc476`, `#f59da1` |
-| `action-fill`, `danger-fill` | Filled buttons, with `on-fill` text | `#245c52`, `#9b1f24` | `#1f6b5e`, `#a3262c` |
+| `action-fill`, `danger-fill` | Filled buttons, with `on-fill` text | `#274f86`, `#9b1f24` | `#2d5796`, `#a3262c` |
 | `page`, `panel`, `raised`, `well`, `field` | Background, card, card header, inset, input | neutral paper | neutral black |
 | `line`, `line-strong` | Dividers, control borders (at least 3:1) | `#d6cdba`, `#95886f` | `#3b372f`, `#7d7463` |
 | `gold` | Ornament and pedigree lines only | `#a67c2e` | `#c9a45c` |
 
-- Jade is the only action and selection colour.
+- Indigo is the only action and selection colour. Green is only for a good state (saved, living, paid), always with words.
 - Red is for the seal logo, deleting (or restoring over data) and errors. Never for headings, dates or numbers.
 - All text is at least 4.5:1 on its background. Text over a picture sits on an opaque panel.
 

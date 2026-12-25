@@ -9,7 +9,7 @@ const AUTO_DISMISS_MS = 5000;
 const TOAST_STYLES = {
   success: {
     icon: CheckCircle2,
-    tone: 'border-success/40 border-l-success bg-action-soft text-success',
+    tone: 'border-success/40 border-l-success bg-success-soft text-success',
   },
   warning: {
     icon: AlertTriangle,

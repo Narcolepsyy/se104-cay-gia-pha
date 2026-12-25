@@ -40,7 +40,7 @@ const RelativeList: React.FC<{
             type="button"
             title={`Mở hồ sơ ${person.hoTen}`}
             onClick={() => onOpen(person.maThanhVien)}
-            className="text-right font-semibold text-success underline underline-offset-2 [overflow-wrap:anywhere] hover:no-underline"
+            className="text-right font-semibold text-action underline underline-offset-2 [overflow-wrap:anywhere] hover:no-underline"
           >
             {person.hoTen}
           </button>
@@ -91,7 +91,7 @@ const HistoryItem: React.FC<{ entry: HistoryEntry; onOpenMember: (id: string) =>
             <button
               type="button"
               onClick={() => onOpenMember(entry.relativeId!)}
-              className="font-semibold text-success underline underline-offset-2 hover:no-underline"
+              className="font-semibold text-action underline underline-offset-2 hover:no-underline"
             >
               Mở hồ sơ người này
             </button>
