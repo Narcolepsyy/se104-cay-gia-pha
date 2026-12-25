@@ -278,9 +278,16 @@
   }
 }
 
-/* Trang đăng nhập: nền đỏ sơn mài trơn, chữ ngà cùng màu khung giấy */
+/* Trang đăng nhập: nền đỏ sơn mài trơn, chữ ngà */
 .login-scene {
   background-color: #6e1616;
+}
+/* Khung đăng nhập để trắng cho nổi trên nền đỏ; các màn khác vẫn màu giấy */
+html[data-theme='light'] .login-scene {
+  --panel: #ffffff;
+  --field: #ffffff;
+  --raised: #f4ede0;
+  --line: #e6dccb;
 }
 html[data-theme='dark'] .login-scene {
   background-color: #3a0f0f;

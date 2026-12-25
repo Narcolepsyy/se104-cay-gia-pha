@@ -82,8 +82,8 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="login-scene relative min-h-screen w-full overflow-x-hidden transition-colors duration-300 text-strong">
       <div className="flex min-h-screen flex-col">
-        <main className="mx-auto grid w-full max-w-[1380px] flex-1 grid-cols-1 items-center gap-6 px-4 py-5 sm:px-8 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-8">
-          <section className="animate-unfurl flex flex-col items-center text-center login-ivory lg:col-span-7">
+        <main className="mx-auto grid w-full max-w-[1380px] flex-1 grid-cols-1 items-center gap-6 px-4 py-5 sm:px-8 lg:grid-cols-2 lg:gap-10 lg:px-10 lg:py-8">
+          <section className="animate-unfurl flex flex-col items-center text-center login-ivory">
             <h1>
               <SealTitle className="w-36 lg:w-[380px]" />
             </h1>
@@ -95,10 +95,10 @@ export const LoginPage: React.FC = () => {
           </section>
 
           {/* Khung đăng nhập */}
-          <section className="mx-auto w-full max-w-[430px] lg:col-span-5 lg:ml-auto lg:mr-0">
+          <section className="mx-auto w-full max-w-[520px] lg:ml-auto lg:mr-0">
             <div
               ref={formRef}
-              className="app-panel animate-unfurl relative rounded-panel border border-line px-6 py-6 sm:px-8"
+              className="app-panel animate-unfurl relative rounded-panel border border-line px-6 py-6 sm:px-10 sm:py-8"
             >
               <div className="border-b pb-4 border-line">
                 <h2 className="text-2xl font-bold text-strong">Đăng nhập</h2>
