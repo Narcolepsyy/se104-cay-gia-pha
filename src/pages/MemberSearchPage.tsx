@@ -258,9 +258,7 @@ export const MemberSearchPage: React.FC = () => {
   return (
     <div>
       <PageHeader
-        badge="Tra cứu phả hệ"
         title="Tra cứu thành viên"
-        subtitle="Tìm kiếm linh hoạt theo họ tên, đời, quê quán, nghề nghiệp, năm sinh; xem hồ sơ từng người, in hoặc xuất danh sách."
         actions={
           <>
             <ExportCsvButton onClick={handleExportCsv} disabled={busy || invalid} />
@@ -275,7 +273,6 @@ export const MemberSearchPage: React.FC = () => {
             className="sm:col-span-2"
             label="Họ tên hoặc mã thành viên"
             error={keywordError}
-            hint="Gõ không dấu vẫn tìm được."
           >
             <input
               type="search"
@@ -456,9 +453,8 @@ export const MemberSearchPage: React.FC = () => {
             ? 'Bộ lọc chưa hợp lệ'
             : error
               ? 'Chưa tải được danh sách'
-              : `Tìm thấy ${total} / ${totalInTree} thành viên`
+              : `${total}/${totalInTree} thành viên`
         }
-        subtitle="Bấm vào một dòng để xem hồ sơ và quá trình hoạt động."
         bodyClassName="p-0"
       >
         <div className={`table-scroll transition-opacity ${loading ? 'opacity-60' : ''}`}>
@@ -535,7 +531,7 @@ export const MemberSearchPage: React.FC = () => {
                         </SecondaryButton>
                         {canWrite('tiep-nhan') && (
                           <EditButton
-                            compact
+                            iconOnly
                             what={`hồ sơ ${m.hoTen}`}
                             onClick={() =>
                               navigate('tiep-nhan', {

@@ -1,24 +1,18 @@
-import React, { useLayoutEffect, useRef } from 'react';
-import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
+import React, { useId, useLayoutEffect, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, CircleHelp, Info } from 'lucide-react';
 import { CloseButton, RetryButton } from './actions';
 import { CarvedMark } from './HeritageArt';
 
 /** `actions` xếp từ trái: nút chuyển màn hình, Xuất CSV, In; nút chính luôn ngoài cùng bên phải. */
 export const PageHeader: React.FC<{
   title: string;
-  subtitle?: string;
-  badge?: string;
   actions?: React.ReactNode;
-}> = ({ title, subtitle, badge, actions }) => (
+}> = ({ title, actions }) => (
   <div className="mb-6">
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        {badge && (
-          <div className="mb-1 text-sm text-muted">{badge}</div>
-        )}
-        <h1 className="text-[1.6875rem] font-bold leading-tight tracking-tight text-strong">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-normal">{subtitle}</p>}
-      </div>
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <h1 className="text-[1.6875rem] font-bold leading-tight tracking-tight text-strong min-w-0">
+        {title}
+      </h1>
       {actions && (
         <div className="no-print flex shrink-0 flex-wrap items-center gap-2 sm:justify-end lg:flex-nowrap">
           {actions}
@@ -31,32 +25,65 @@ export const PageHeader: React.FC<{
 export const HeritageCard: React.FC<{
   title?: string;
   subtitle?: string;
+  /** Quy định cần biết nhưng không phải lúc nào cũng đọc: mở bằng nút ? cạnh tiêu đề */
+  help?: string;
   badge?: string;
   headerRight?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
   bodyClassName?: string;
-}> = ({ title, subtitle, badge, headerRight, children, className = '', bodyClassName = 'p-5' }) => (
-  <section className={`app-panel relative rounded-panel border border-line ${className}`}>
-    {(title || headerRight) && (
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            {title && <h2 className="text-base font-bold text-strong">{title}</h2>}
-            {badge && (
-              <span className="rounded-full bg-raised px-2.5 py-0.5 text-xs font-semibold text-normal">
-                {badge}
-              </span>
+}> = ({
+  title,
+  subtitle,
+  help,
+  badge,
+  headerRight,
+  children,
+  className = '',
+  bodyClassName = 'p-5',
+}) => {
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpId = useId();
+  return (
+    <section className={`app-panel relative rounded-panel border border-line ${className}`}>
+      {(title || headerRight) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {title && <h2 className="text-base font-bold text-strong">{title}</h2>}
+              {badge && (
+                <span className="rounded-full bg-raised px-2.5 py-0.5 text-xs font-semibold text-normal">
+                  {badge}
+                </span>
+              )}
+              {help && (
+                <button
+                  type="button"
+                  aria-label={`Giải thích: ${title}`}
+                  title="Giải thích"
+                  aria-expanded={helpOpen}
+                  aria-controls={helpId}
+                  onClick={() => setHelpOpen((open) => !open)}
+                  className="no-print rounded-full p-1 text-muted hover:bg-raised hover:text-strong aria-expanded:text-action"
+                >
+                  <CircleHelp className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
+            {help && (
+              <p id={helpId} hidden={!helpOpen} className="mt-1 text-sm text-normal">
+                {help}
+              </p>
             )}
           </div>
-          {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
+          {headerRight && <div className="no-print flex items-center gap-2">{headerRight}</div>}
         </div>
-        {headerRight && <div className="no-print flex items-center gap-2">{headerRight}</div>}
-      </div>
-    )}
-    <div className={bodyClassName}>{children}</div>
-  </section>
-);
+      )}
+      <div className={bodyClassName}>{children}</div>
+    </section>
+  );
+};
 
 /** Nhóm các ô liên quan trong một form; hai nhóm liền nhau cách bằng một đường kẻ. */
 export const FieldGroup: React.FC<{
@@ -151,11 +178,7 @@ export function SegmentedControl<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className="inline-flex frame frame-line-strong bg-field"
-    >
+    <div role="group" aria-label={label} className="inline-flex frame frame-line-strong bg-field">
       {options.map(([option, text]) => (
         <button
           key={option}
@@ -166,9 +189,7 @@ export function SegmentedControl<T extends string>({
             option === value ? 'text-on-fill' : 'text-normal hover:text-action'
           }`}
         >
-          {option === value && (
-            <CarvedMark seed={option} className="inset-0.5 bg-action-fill" />
-          )}
+          {option === value && <CarvedMark seed={option} className="inset-0.5 bg-action-fill" />}
           {text}
         </button>
       ))}

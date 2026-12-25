@@ -352,9 +352,7 @@ export const EventsAnniversaryPage: React.FC = () => {
         </p>
       </PrintSheet>
       <PageHeader
-        badge="Văn hóa & Truyền thống"
         title="Lịch giỗ và mừng thọ"
-        subtitle="Quản lý lễ giỗ, mừng thọ và sự kiện vui của dòng họ; tự nhắc trước ngày cúng."
         actions={
           <>
             {editable && (
@@ -392,13 +390,12 @@ export const EventsAnniversaryPage: React.FC = () => {
       {/* Live Upcoming Reminder & Longevity Summary */}
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
         <HeritageCard
-          title="Sự kiện sắp tới"
-          subtitle={`Nhắc trước ${reminderDays} ngày`}
+          title={`Sự kiện trong ${reminderDays} ngày tới`}
           badge={`${upcomingCount} sự kiện`}
         >
           {upcomingCount === 0 ? (
             <p className="text-sm text-muted">
-              Không có lễ giỗ, mừng thọ hay sự kiện vui nào trong {reminderDays} ngày tới.
+              Không có sự kiện nào.
             </p>
           ) : (
             <ul className="space-y-2 text-sm">
@@ -427,12 +424,11 @@ export const EventsAnniversaryPage: React.FC = () => {
 
         <HeritageCard
           title={`Đạt mốc mừng thọ năm ${filterYear}`}
-          subtitle="So tuổi các cụ còn sống với danh mục mốc mừng thọ"
           badge={`${longevityCandidates.length} cụ`}
         >
           {longevityCandidates.length === 0 ? (
             <p className="text-sm text-muted">
-              Chưa có thành viên còn sống chạm mốc mừng thọ trong năm {filterYear}.
+              Không có cụ nào.
             </p>
           ) : (
             <ul className="space-y-2 text-sm">
@@ -661,9 +657,7 @@ export const EventsAnniversaryPage: React.FC = () => {
         onClose={closeForm}
         title={editingEvent ? 'Sửa sự kiện' : 'Thêm sự kiện'}
         subtitle={
-          fromDeathRecord
-            ? 'Lễ giỗ này theo hồ sơ kết thúc; muốn đổi ngày hãy sửa hồ sơ kết thúc.'
-            : 'Nhân vật chính là người được giỗ hoặc mừng thọ; người chủ trì là người đứng ra tổ chức.'
+          fromDeathRecord ? 'Muốn đổi ngày, hãy sửa hồ sơ kết thúc.' : undefined
         }
         maxWidthClass="max-w-2xl"
       >

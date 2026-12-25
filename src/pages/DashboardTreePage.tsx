@@ -825,9 +825,6 @@ export const DashboardTreePage: React.FC = () => {
         }`}
       >
         <div className="min-w-0">
-          <div className="text-xs text-muted">
-            Phả đồ trực quan, {activeTree?.loaiCay ?? 'Họ Nội'}, mã cây {activeTree?.maCayGiaPha}
-          </div>
           <h1 className="truncate text-2xl font-bold tracking-tight text-strong">
             {activeTree?.tenCayGiaPha ?? 'Phả đồ trực quan'}
           </h1>
@@ -937,8 +934,8 @@ export const DashboardTreePage: React.FC = () => {
         )}
       </section>
       <section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="no-print relative z-10 flex flex-wrap items-center justify-between gap-3 px-6 pb-2 pt-4">
-          <h2 className="text-sm font-bold text-strong">Phả đồ huyết thống</h2>
+        <div className="no-print relative z-10 flex flex-wrap items-center justify-end gap-3 px-6 pb-2 pt-4">
+          <h2 className="sr-only">Phả đồ huyết thống</h2>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             {(hiddenSides.left || hiddenSides.right) && (
               <>
@@ -1090,7 +1087,7 @@ export const DashboardTreePage: React.FC = () => {
         {hoveredMember && activeLineageIds && (
           <div className="animate-unfurl pointer-events-none absolute bottom-12 left-1/2 z-20 -translate-x-1/2 rounded-full max-sm:w-[92%] max-sm:text-center sm:whitespace-nowrap border border-line bg-panel px-4 py-1.5 text-sm text-strong">
             <strong>{hoveredMember.hoTen}</strong>, đời {hoveredMember.doi}:{' '}
-            {activeLineageIds.size - 1} người cùng dòng cha mẹ và con đang được làm nổi
+            {activeLineageIds.size - 1} người cùng dòng
           </div>
         )}
 

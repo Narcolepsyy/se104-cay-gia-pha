@@ -177,9 +177,7 @@ export const RecordDeathPage: React.FC = () => {
   return (
     <div>
       <PageHeader
-        badge="Hồ sơ hậu sự"
         title="Ghi nhận kết thúc (qua đời)"
-        subtitle="Nhập ngày giờ mất theo Dương lịch; trạng thái thành viên và ngày giỗ Âm lịch hằng năm được cập nhật theo."
         actions={
           <>
             {canAccess('su-kien') && (
@@ -222,7 +220,7 @@ export const RecordDeathPage: React.FC = () => {
               ? `Sửa hồ sơ kết thúc ${editing.maKetThuc}`
               : 'Phiếu ghi nhận qua đời và tạo lịch giỗ'
           }
-          subtitle="Khi lưu, thành viên chuyển sang Đã mất và lễ giỗ Âm lịch được tạo hoặc đổi theo ngày mất."
+          help="Khi lưu, thành viên chuyển sang Đã mất và lễ giỗ Âm lịch được tạo hoặc đổi theo ngày mất."
         >
           <HeritageForm
             errors={errors}
@@ -295,11 +293,7 @@ export const RecordDeathPage: React.FC = () => {
                 </select>
               </Field>
 
-              <Field
-                label="Người chủ trì cúng giỗ"
-                error={errors.maNguoiChuTri}
-                hint={!maNguoiChuTri && 'Để trống thì lấy thành viên còn sống đầu tiên.'}
-              >
+              <Field label="Người chủ trì cúng giỗ" error={errors.maNguoiChuTri}>
                 <select
                   value={maNguoiChuTri}
                   onChange={(e) => setMaNguoiChuTri(e.target.value)}

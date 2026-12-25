@@ -491,9 +491,7 @@ export const AdmitMemberPage: React.FC = () => {
   return (
     <div>
       <PageHeader
-        badge="Hồ sơ nhân đinh"
         title={editingMember ? 'Sửa hồ sơ thành viên' : 'Tiếp nhận thành viên mới'}
-        subtitle="Ghi nhận thành viên mới sinh hoặc mới kết hôn vào cây gia phả; đời được tính tự động."
         actions={
           <>
             {canAccess('dashboard') && (
@@ -538,7 +536,7 @@ export const AdmitMemberPage: React.FC = () => {
       <div ref={formCardRef} className="scroll-mt-20">
         <HeritageCard
           title={editingMember ? `Sửa hồ sơ ${editingMember.hoTen}` : 'Hồ sơ tiếp nhận thành viên'}
-          subtitle="Thủy tổ là đời 1; con thêm một đời so với cha mẹ; vợ hoặc chồng cùng đời với nhau."
+          help="Thủy tổ là đời 1; con thêm một đời so với cha mẹ; vợ hoặc chồng cùng đời với nhau."
           badge={
             editingMemberId
               ? `Đang sửa: ${editingMemberId}${computedDoi !== null ? ` (Đời ${computedDoi})` : ''}`
@@ -674,9 +672,9 @@ export const AdmitMemberPage: React.FC = () => {
 
             <FieldGroup
               title="Thông tin cá nhân"
-              className="grid grid-cols-1 items-start gap-x-4 gap-y-3 md:grid-cols-2 lg:grid-cols-4"
+              className="grid grid-cols-1 items-start gap-x-4 gap-y-3 md:grid-cols-2 xl:grid-cols-[1fr_1fr_0.85fr_1.25fr]"
             >
-              <Field className="lg:col-span-2" label="Họ và tên" required error={fieldErrors.hoTen}>
+              <Field className="md:col-span-2" label="Họ và tên" required error={fieldErrors.hoTen}>
                 <input
                   type="text"
                   name="hoTen"
@@ -750,7 +748,7 @@ export const AdmitMemberPage: React.FC = () => {
               </Field>
 
               <Field
-                className="lg:col-span-2"
+                className="md:col-span-2"
                 label="Địa chỉ thường trú"
                 error={fieldErrors.diaChi}
               >
@@ -759,7 +757,7 @@ export const AdmitMemberPage: React.FC = () => {
                   maxLength={250}
                   value={diaChi}
                   onChange={(e) => setDiaChi(e.target.value)}
-                  placeholder="Số nhà, đường, quận/huyện, tỉnh/thành phố..."
+                  placeholder="Số nhà, đường, tỉnh/thành"
                   className="heritage-input"
                 />
               </Field>
@@ -776,7 +774,9 @@ export const AdmitMemberPage: React.FC = () => {
         subtitle={
           isSyncing
             ? 'Đang tải danh sách thành viên...'
-            : `Hiển thị ${displayedMembers.length} trên ${matchedMembers.length} hồ sơ của cây gia phả đang chọn`
+            : displayedMembers.length < membersInTree.length
+              ? `Hiển thị ${displayedMembers.length}/${matchedMembers.length}`
+              : undefined
         }
         badge={`${membersInTree.length} thành viên`}
         bodyClassName="p-0"

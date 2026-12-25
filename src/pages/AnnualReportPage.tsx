@@ -206,9 +206,7 @@ export const AnnualReportPage: React.FC = () => {
   return (
     <div>
       <PageHeader
-        badge="Thống kê & Tổng hợp"
         title="Báo cáo thống kê năm"
-        subtitle={`Tổng hợp biến động thành viên và thành tích theo khoảng năm của ${activeTree?.tenCayGiaPha ?? 'cây gia phả'}.`}
         actions={
           <>
             <ExportCsvButton onClick={handleExport} disabled={!ready} />
@@ -277,7 +275,7 @@ export const AnnualReportPage: React.FC = () => {
           <div className="flex w-full flex-wrap gap-x-4">
             <RequiredNote className="!mt-0" />
             <p className="field-hint !mt-0">
-              Từ năm {MIN_YEAR} đến {currentYear}, mỗi báo cáo tối đa {MAX_YEARS} năm.
+              {MIN_YEAR} – {currentYear}, tối đa {MAX_YEARS} năm
             </p>
           </div>
         </HeritageForm>

@@ -51,7 +51,7 @@ export const ShortcutsDialog: React.FC<{ open: boolean; onClose: () => void }> =
       open={open}
       onClose={onClose}
       title="Phím tắt"
-      subtitle="Phím đơn như / hay [ chỉ có tác dụng khi con trỏ không ở trong ô nhập."
+      subtitle="Phím đơn không có tác dụng khi đang gõ trong ô nhập."
       maxWidthClass="max-w-3xl"
     >
       <div className="grid gap-x-8 gap-y-5 md:grid-cols-2">

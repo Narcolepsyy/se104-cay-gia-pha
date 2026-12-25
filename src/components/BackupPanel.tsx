@@ -124,7 +124,11 @@ export const BackupPanel: React.FC<{ onRestored: () => void }> = ({ onRestored }
     });
 
   return (
-    <HeritageCard className="xl:col-span-4" title="Sao lưu và khôi phục">
+    <HeritageCard
+      className="xl:col-span-4"
+      title="Sao lưu và khôi phục"
+      help="Máy chủ tự sao lưu mỗi ngày và giữ 14 bản gần nhất."
+    >
       <div className="space-y-4 text-sm leading-relaxed">
         {feedback && (
           <FeedbackBanner
@@ -133,9 +137,6 @@ export const BackupPanel: React.FC<{ onRestored: () => void }> = ({ onRestored }
             onClose={() => setFeedback(null)}
           />
         )}
-        <p className="text-muted">
-          Máy chủ tự sao lưu toàn bộ dữ liệu mỗi ngày và giữ 14 bản gần nhất.
-        </p>
         <div className="grid grid-cols-1 gap-2">
           <SecondaryButton
             disabled={busy}

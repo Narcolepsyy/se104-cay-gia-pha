@@ -90,10 +90,10 @@ export const KinshipLookupPage: React.FC = () => {
 
   const samplePairs = useMemo(() => {
     const presets = [
-      { a: 'TV015', b: 'TV012', label: 'Gia Hưng và Quốc Bảo (chú, cháu)' },
-      { a: 'TV015', b: 'TV003', label: 'Gia Hưng và Văn Trưởng (ông nội, cháu)' },
-      { a: 'TV015', b: 'TV014', label: 'Gia Hưng và Minh Quân (nhánh ngoại)' },
-      { a: 'TV010', b: 'TV003', label: 'Ngọc Lan và Văn Trưởng (con dâu, cha chồng)' },
+      { a: 'TV015', b: 'TV012', label: 'Chú, cháu' },
+      { a: 'TV015', b: 'TV003', label: 'Ông nội, cháu' },
+      { a: 'TV015', b: 'TV014', label: 'Họ ngoại' },
+      { a: 'TV010', b: 'TV003', label: 'Con dâu, cha chồng' },
     ];
     const idSet = new Set(treeMembers.map((m) => m.maThanhVien));
     return presets.filter((p) => idSet.has(p.a) && idSet.has(p.b));
@@ -102,9 +102,7 @@ export const KinshipLookupPage: React.FC = () => {
   return (
     <div>
       <PageHeader
-        badge="Xưng hô dòng họ"
         title="Tra cứu quan hệ và xưng hô"
-        subtitle="Tìm tổ tiên chung gần nhất trên phả đồ và cách xưng hô hai chiều giữa hai thành viên."
         actions={<PrintButton onClick={() => window.print()} disabled={!result} />}
       />
       <HeritageCard
@@ -190,7 +188,7 @@ export const KinshipLookupPage: React.FC = () => {
 
         {samplePairs.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3.5">
-            <span className="inline-flex items-center text-sm text-muted">Thử nhanh:</span>
+            <span className="inline-flex items-center text-sm text-muted">Ví dụ:</span>
             {samplePairs.map((sp) => (
               <SecondaryButton
                 key={sp.label}
@@ -232,8 +230,7 @@ export const KinshipLookupPage: React.FC = () => {
             <div className="relative z-10 px-7 py-5 sm:px-9">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-sm font-semibold text-muted">A gọi B</div>
-                  <div className="mt-2 text-sm text-normal">
+                  <div className="text-sm text-normal">
                     <strong className="text-strong">{result.memberA.hoTen}</strong> (Đời{' '}
                     {result.memberA.doi}) gọi{' '}
                     <strong className="text-strong">{result.memberB.hoTen}</strong> (Đời{' '}
@@ -255,8 +252,7 @@ export const KinshipLookupPage: React.FC = () => {
             <div className="relative z-10 px-7 py-5 sm:px-9">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-sm font-semibold text-muted">B gọi A</div>
-                  <div className="mt-2 text-sm text-normal">
+                  <div className="text-sm text-normal">
                     <strong className="text-strong">{result.memberB.hoTen}</strong> (Đời{' '}
                     {result.memberB.doi}) gọi{' '}
                     <strong className="text-strong">{result.memberA.hoTen}</strong> (Đời{' '}
@@ -311,66 +307,54 @@ export const KinshipLookupPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="mt-4 rounded-control border border-line bg-well p-4">
-              <div className="text-sm font-semibold text-muted">Kết luận quan hệ họ hàng</div>
-              <p className="mt-1 text-sm font-medium text-strong">{result.relationSummary}</p>
-              {result.lca && (
-                <div className="mt-4 border-t border-line pt-5">
-                  <div className="mb-3 flex items-center justify-between text-sm">
-                    <span className="text-sm font-semibold text-muted">
-                      Đường nối từ A qua tổ tiên chung đến B
-                    </span>
-                    <span className="text-sm text-muted">
-                      {result.pathAtoLCA.length + result.pathLCAtoB.length - 1} người trên đường nối
-                    </span>
-                  </div>
-
-                  <div className="rounded-control border border-line bg-panel px-4 py-5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {result.pathAtoLCA.map((node, i) => {
-                        const isLca = node.maThanhVien === result.lca?.maThanhVien;
-                        return (
-                          <React.Fragment key={`a-${node.maThanhVien}-${i}`}>
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-sm font-semibold ${
-                                isLca
-                                  ? 'border-line-strong bg-raised text-strong'
-                                  : i === 0
-                                    ? 'border-action-fill bg-action-fill text-on-fill'
-                                    : 'border-line bg-field text-strong'
-                              }`}
-                            >
-                              {isLca && <Crown className="h-4 w-4 text-muted" />}
-                              {node.hoTen} (Đời {node.doi})
-                            </span>
-                            {(!isLca || result.pathLCAtoB.length > 1) && (
-                              <ArrowRight className="h-3.5 w-3.5 text-muted" />
-                            )}
-                          </React.Fragment>
-                        );
-                      })}
-                      {result.pathLCAtoB.slice(1).map((node, i, arr) => {
-                        const isEnd = i === arr.length - 1;
-                        return (
-                          <React.Fragment key={`b-${node.maThanhVien}-${i}`}>
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-sm font-semibold ${
-                                isEnd
-                                  ? 'border-action-fill bg-action-fill text-on-fill'
-                                  : 'border-line bg-field text-strong'
-                              }`}
-                            >
-                              {node.hoTen} (Đời {node.doi})
-                            </span>
-                            {!isEnd && <ArrowRight className="h-3.5 w-3.5 text-muted" />}
-                          </React.Fragment>
-                        );
-                      })}
-                    </div>
-                  </div>
+            {result.lca ? (
+              <div className="mt-5">
+                <div className="mb-2.5 text-sm font-semibold text-muted">Đường nối từ A đến B</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {result.pathAtoLCA.map((node, i) => {
+                    const isLca = node.maThanhVien === result.lca?.maThanhVien;
+                    return (
+                      <React.Fragment key={`a-${node.maThanhVien}-${i}`}>
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-sm font-semibold ${
+                            isLca
+                              ? 'border-line-strong bg-raised text-strong'
+                              : i === 0
+                                ? 'border-action-fill bg-action-fill text-on-fill'
+                                : 'border-line bg-field text-strong'
+                          }`}
+                        >
+                          {isLca && <Crown className="h-4 w-4 text-muted" />}
+                          {node.hoTen} (Đời {node.doi})
+                        </span>
+                        {(!isLca || result.pathLCAtoB.length > 1) && (
+                          <ArrowRight className="h-3.5 w-3.5 text-muted" />
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                  {result.pathLCAtoB.slice(1).map((node, i, arr) => {
+                    const isEnd = i === arr.length - 1;
+                    return (
+                      <React.Fragment key={`b-${node.maThanhVien}-${i}`}>
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-sm font-semibold ${
+                            isEnd
+                              ? 'border-action-fill bg-action-fill text-on-fill'
+                              : 'border-line bg-field text-strong'
+                          }`}
+                        >
+                          {node.hoTen} (Đời {node.doi})
+                        </span>
+                        {!isEnd && <ArrowRight className="h-3.5 w-3.5 text-muted" />}
+                      </React.Fragment>
+                    );
+                  })}
                 </div>
-              )}
-            </div>
+              </div>
+            ) : (
+              <p className="mt-4 text-sm font-medium text-strong">{result.relationSummary}</p>
+            )}
           </HeritageCard>
         </div>
       )}

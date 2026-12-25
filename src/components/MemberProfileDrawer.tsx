@@ -264,7 +264,6 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
 
           <div>
             <h4 className={SECTION_TITLE}>Quá trình hoạt động ({history.length} mục)</h4>
-            <p className="field-hint mb-2 !mt-0">Bấm vào từng mục để xem chi tiết.</p>
             <ol className="ml-1">
               {history.map((entry) => (
                 <HistoryItem key={entry.key} entry={entry} onOpenMember={onOpenMember} />

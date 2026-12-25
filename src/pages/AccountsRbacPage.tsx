@@ -252,9 +252,7 @@ export const AccountsRbacPage: React.FC = () => {
   return (
     <div>
       <PageHeader
-        badge="Quản trị & Bảo mật"
         title="Tài khoản, phân quyền và sao lưu"
-        subtitle="Quản lý tài khoản đăng nhập, quyền của từng nhóm người dùng và các bản sao lưu dữ liệu."
         actions={<AddButton onClick={openCreateModal}>Thêm tài khoản</AddButton>}
       />
 
@@ -279,7 +277,6 @@ export const AccountsRbacPage: React.FC = () => {
       <HeritageCard
         className="mb-6"
         title="Danh sách tài khoản"
-        subtitle="Mỗi thành viên liên kết với nhiều nhất một tài khoản đăng nhập."
         badge={`${accounts.length} tài khoản`}
         bodyClassName="p-0"
       >
@@ -384,7 +381,7 @@ export const AccountsRbacPage: React.FC = () => {
         <HeritageCard
           className="xl:col-span-8"
           title="Phân quyền chức năng"
-          subtitle="Đánh dấu để cho phép, bỏ đánh dấu để chặn từng màn hình; thay đổi được lưu ngay."
+          help="Đánh dấu để cho phép, bỏ đánh dấu để chặn từng màn hình; thay đổi được lưu ngay."
           bodyClassName="p-0"
         >
           <div className="table-scroll">
@@ -471,7 +468,7 @@ export const AccountsRbacPage: React.FC = () => {
               label="Tên đăng nhập"
               required
               error={errors.tenDangNhap}
-              hint="Chữ không dấu, số, dấu chấm hoặc gạch; không có khoảng trắng."
+              hint="Chữ không dấu, số, dấu chấm, gạch."
             >
               <input
                 type="text"
@@ -504,7 +501,7 @@ export const AccountsRbacPage: React.FC = () => {
           <Field
             label="Tên hiển thị"
             error={errors.hoTenHienThi}
-            hint="Để trống thì lấy theo tên thành viên liên kết."
+            hint="Để trống: lấy tên thành viên."
           >
             <input
               type="text"

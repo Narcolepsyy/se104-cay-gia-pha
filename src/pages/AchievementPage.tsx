@@ -163,9 +163,7 @@ export const AchievementPage: React.FC = () => {
   return (
     <div>
       <PageHeader
-        badge="Khuyến học & Vinh danh"
         title="Ghi nhận thành tích thành viên"
-        subtitle="Lưu trữ bảng vàng học tập và công tác của con cháu làm căn cứ tổng hợp báo cáo năm và chi thưởng khuyến học."
         actions={
           canAccess('bao-cao') ? (
             <SecondaryButton
@@ -189,7 +187,7 @@ export const AchievementPage: React.FC = () => {
       <div ref={formRef} className="scroll-mt-20">
         <HeritageCard
           title={editingId ? `Sửa thành tích ${editingId}` : 'Phiếu ghi nhận thành tích'}
-          subtitle="Ngày phát sinh phải nằm trong khoảng từ ngày sinh đến hôm nay, hoặc đến ngày mất nếu thành viên đã mất."
+          help="Ngày phát sinh phải nằm trong khoảng từ ngày sinh đến hôm nay, hoặc đến ngày mất nếu thành viên đã mất."
         >
           <HeritageForm
             errors={errors}

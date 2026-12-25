@@ -198,5 +198,5 @@ export function buildMemberProfile(
 
 /** Cột Cha/Mẹ (BM3) khi không có cha mẹ trong phả hệ. */
 export function originLabel(member: Pick<ThanhVien, 'doi'>, marriedIn: boolean): string {
-  return member.doi === 1 && !marriedIn ? '(Thủy tổ chi họ)' : '(Thành viên kết hôn)';
+  return member.doi === 1 && !marriedIn ? 'Thủy tổ' : 'Dâu, rể';
 }

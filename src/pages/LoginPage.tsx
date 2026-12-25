@@ -1,13 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
-  CalendarHeart,
   Coins,
   Crown,
   Eye,
   EyeOff,
-  GitBranch,
-  GitCompareArrows,
   Lock,
   LogIn,
   Moon,
@@ -54,26 +51,6 @@ const DEMO_ROLES = [
   },
 ];
 
-const CHAPTERS = [
-  {
-    title: 'Phả đồ',
-    icon: GitBranch,
-    detail:
-      'Vẽ cây gia phả nhiều đời, tự tính đời của từng người và làm nổi nhánh huyết thống khi chọn.',
-  },
-  {
-    title: 'Lịch giỗ và mừng thọ',
-    icon: CalendarHeart,
-    detail: 'Tự đổi ngày mất sang âm lịch, nhắc trước ngày giỗ và tìm các cụ đến tuổi mừng thọ.',
-  },
-  {
-    title: 'Xưng hô và quỹ họ',
-    icon: GitCompareArrows,
-    detail:
-      'Cho biết hai người gọi nhau thế nào qua tổ tiên chung; ghi thu, chi quỹ và số dư từng ngày.',
-  },
-];
-
 export const LoginPage: React.FC = () => {
   const { login, loginAsGuest, sessionNotice, theme, toggleTheme, soundEnabled, setSoundEnabled } =
     useGenealogy();
@@ -86,7 +63,6 @@ export const LoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
-  const [activeChapter, setActiveChapter] = useState<0 | 1 | 2>(0);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
 
   const todayLunarLabel = useMemo(() => {
@@ -134,8 +110,6 @@ export const LoginPage: React.FC = () => {
 
   const formRef = useRef<HTMLDivElement>(null);
   useEffect(() => focusFirstField(formRef.current), []);
-
-  const currentChapter = CHAPTERS[activeChapter];
 
   return (
     <div
@@ -217,38 +191,6 @@ export const LoginPage: React.FC = () => {
                 Nước có nguồn mới bể rộng sông sâu”
               </p>
             </div>
-
-            <div className="mt-auto max-w-[600px] pt-24">
-              <div className="inline-flex flex-wrap items-center gap-1.5">
-                {CHAPTERS.map((ch, idx) => {
-                  const active = activeChapter === idx;
-                  const Icon = ch.icon;
-                  return (
-                    <button
-                      key={ch.title}
-                      type="button"
-                      onClick={() => {
-                        playWoodClick();
-                        setActiveChapter(idx as 0 | 1 | 2);
-                      }}
-                      aria-pressed={active}
-                      className={`seal-press inline-flex items-center gap-2 frame px-3 py-1.5 text-sm font-medium ${
-                        active
-                          ? 'frame-fill bg-action-fill text-on-fill'
-                          : 'frame-line-strong bg-field text-normal hover:frame-line-strong hover:bg-raised hover:text-strong'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" />
-                      <span>{ch.title}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="mt-2.5 rounded-control border border-line bg-panel px-4 py-2.5 text-strong">
-                <p className="text-sm leading-relaxed">{currentChapter.detail}</p>
-              </div>
-            </div>
           </section>
 
           <div className="app-panel rounded-panel border border-line px-5 py-3 lg:hidden">
@@ -267,9 +209,6 @@ export const LoginPage: React.FC = () => {
 
               <div className="border-b pb-4 border-line">
                 <h2 className="text-2xl font-bold text-strong">Đăng nhập</h2>
-                <p className="mt-0.5 text-sm text-muted">
-                  Dùng tài khoản do người quản trị dòng họ cấp.
-                </p>
               </div>
 
               <div className="mt-4 [&>div]:mb-0">
@@ -372,7 +311,7 @@ export const LoginPage: React.FC = () => {
 
               {/* Tài khoản có sẵn trong dữ liệu mẫu */}
               <div className="mt-5 border-t pt-4 border-line">
-                <div className="mb-2.5 text-sm text-muted">Tài khoản dùng thử, bấm để điền sẵn</div>
+                <div className="mb-2.5 text-sm text-muted">Tài khoản dùng thử</div>
                 <div className="grid grid-cols-2 gap-2">
                   {DEMO_ROLES.map((acc) => {
                     const selected = username === acc.user;
@@ -421,9 +360,6 @@ export const LoginPage: React.FC = () => {
         <footer className="w-full border-t border-line bg-panel text-normal">
           <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs sm:px-8 lg:px-10">
             <span>Gia Phả Việt, gìn giữ cội nguồn dòng họ</span>
-            <span className="text-xs text-muted">
-              Có đổi ngày âm lịch và lưu được nhiều cây gia phả
-            </span>
           </div>
         </footer>
       </div>

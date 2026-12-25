@@ -6,7 +6,6 @@ import { downloadJson, formatDateVN, todayIso } from '../utils/format';
 import { collectErrors, requireText, type FieldErrors } from '../utils/validate';
 import { useUnsaved } from '../hooks/useUnsaved';
 import { createTreeApi, deleteTreeApi, exportTreeApi, updateTreeApi } from '../services/treeApi';
-import { AncestralHallIcon } from '../components/ui/ArchivalIcons';
 import { DeleteButton, ModalDialog } from '../components/ui/Dialog';
 import { Field, HeritageForm } from '../components/ui/Field';
 import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
@@ -19,9 +18,7 @@ import {
 } from '../components/ui/actions';
 
 export const MultiTreePage: React.FC = () => {
-  const { db, activeTreeId, setActiveTreeId, navigate, canWrite, refreshDatabase, theme } =
-    useGenealogy();
-  const isLight = theme === 'light';
+  const { db, activeTreeId, setActiveTreeId, navigate, canWrite, refreshDatabase } = useGenealogy();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editId, setEditId] = useState<string | undefined>(undefined);
@@ -109,9 +106,7 @@ export const MultiTreePage: React.FC = () => {
   return (
     <div>
       <PageHeader
-        badge="Tàng thư phả hệ"
         title="Quản lý đa phả hệ"
-        subtitle="Thêm, sửa thông tin và chuyển đổi giữa các cây gia phả độc lập. Chỉ xóa được cây chưa có dữ liệu."
         actions={
           canWrite('da-pha-he') ? (
             <AddButton onClick={openCreateModal}>Thêm cây gia phả</AddButton>
@@ -126,27 +121,6 @@ export const MultiTreePage: React.FC = () => {
           onClose={() => setFeedback(null)}
         />
       )}
-
-      {/* Ancestral Hall Banner */}
-      <div className="app-panel relative mb-6 flex flex-col items-center justify-between gap-4 overflow-hidden rounded-panel border border-line px-6 py-4 sm:flex-row">
-        <div className="max-w-xl relative z-10">
-          <div className="flex items-center gap-2 text-sm font-semibold text-strong">
-            <AncestralHallIcon size={16} />
-            <span>Đang lưu {db.cayGiaPha.length} cây gia phả</span>
-          </div>
-          <p className="mt-1.5 text-sm leading-relaxed text-normal">
-            “Mỗi chi họ Nội – Ngoại được lưu trữ độc lập về nhân đinh, lịch giỗ và sổ quỹ dòng họ;
-            có thể chuyển đổi tức thời ngay trên thanh tiêu đề hoặc danh mục bên dưới.”
-          </p>
-        </div>
-        <div className="relative h-24 w-48 shrink-0 overflow-hidden rounded-control border border-line">
-          <img
-            src={isLight ? '/art/login-game-stage-light.jpg' : '/art/login-game-stage.jpg'}
-            alt="Minh họa Từ đường dòng họ"
-            className="h-full w-full object-cover object-[24%_58%]"
-          />
-        </div>
-      </div>
 
       {/* Tree Cards Grid */}
       <div className="mb-6 grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -281,7 +255,6 @@ export const MultiTreePage: React.FC = () => {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editId ? `Sửa cây gia phả ${editId}` : 'Thêm cây gia phả'}
-        subtitle="Mỗi cây gia phả có danh sách thành viên, lịch sự kiện và quỹ dòng họ độc lập."
         maxWidthClass="max-w-xl"
       >
         {modalError && (

@@ -630,9 +630,7 @@ export const ClanFundPage: React.FC = () => {
         </PrintSheet>
       )}
       <PageHeader
-        badge="Tài chính dòng họ"
         title="Thu chi quỹ dòng họ"
-        subtitle="Lập phiếu thu, phiếu chi khen thưởng hoặc phúng viếng và xem sổ quỹ theo từng kỳ."
         actions={
           <>
             <ExportCsvButton onClick={handleExport} disabled={!periodValid} />
@@ -651,7 +649,6 @@ export const ClanFundPage: React.FC = () => {
           <div className="mt-1 text-2xl font-bold tabular-nums text-strong">
             +{formatVND(fundSummary.totalIn)}
           </div>
-          <div className="mt-1 text-sm text-muted">{treeReceipts.length} chứng từ thu</div>
         </div>
 
         <div className="px-5 py-3.5">
@@ -662,7 +659,6 @@ export const ClanFundPage: React.FC = () => {
           <div className="mt-1 text-2xl font-bold tabular-nums text-strong">
             −{formatVND(fundSummary.totalOut)}
           </div>
-          <div className="mt-1 text-sm text-muted">{treeExpenses.length} chứng từ chi</div>
         </div>
 
         <div className="px-5 py-3.5">
@@ -673,7 +669,6 @@ export const ClanFundPage: React.FC = () => {
           <div className="mt-1 text-2xl font-bold tabular-nums text-strong">
             {formatVND(fundSummary.balance)}
           </div>
-          <div className="mt-1 text-sm text-muted">Không cho lập phiếu chi vượt số dư</div>
         </div>
       </div>
 
@@ -725,7 +720,7 @@ export const ClanFundPage: React.FC = () => {
               className="space-y-4"
             >
               <div
-                className={`grid grid-cols-1 items-start gap-4 md:grid-cols-2 ${editing ? 'lg:grid-cols-[0.45fr_1.2fr_1.5fr_0.9fr_0.9fr]' : 'lg:grid-cols-[1fr_1.4fr_0.8fr_1fr]'}`}
+                className={`grid grid-cols-1 items-start gap-4 md:grid-cols-2 ${editing ? 'xl:grid-cols-[0.5fr_1.2fr_1.4fr_1.15fr_0.9fr]' : 'xl:grid-cols-[1.1fr_1.3fr_1.1fr_0.9fr]'}`}
               >
                 {editing && (
                   <Field label="Mã phiếu">
@@ -798,9 +793,7 @@ export const ClanFundPage: React.FC = () => {
                     required
                     error={errors.achievementId}
                     hint={
-                      maThanhVienGD && memberAchievements.length === 0
-                        ? 'Người nhận chưa có thành tích nào được ghi nhận.'
-                        : 'Mỗi thành tích chỉ được thưởng một lần.'
+                      maThanhVienGD && memberAchievements.length === 0 && 'Người nhận chưa có thành tích nào được ghi nhận.'
                     }
                   >
                     <select
@@ -861,7 +854,7 @@ export const ClanFundPage: React.FC = () => {
       <HeritageCard
         title="Sổ quỹ thu chi"
         badge={periodValid ? `${ledgerRows.length} chứng từ` : 'Bộ lọc chưa hợp lệ'}
-        subtitle={periodValid ? criteria : undefined}
+        subtitle={periodValid && criteria !== periodLabel(ALL_TIME) ? criteria : undefined}
         bodyClassName="p-0"
       >
         <div className="flex flex-wrap items-start gap-3 px-5 py-4 min-[1366px]:flex-nowrap [.text-elderly_&]:flex-wrap">

@@ -183,6 +183,9 @@ const NumberField: React.FC<
 const formatParam = (param: ThamSo, value: number) =>
   param.donVi === 'đ' ? formatVND(value) : `${value.toLocaleString('vi-VN')} ${param.donVi}`;
 
+/** Hàng tiêu đề và các hàng tham số dùng chung cột */
+const PARAM_COLUMNS = 'gap-x-5 gap-y-2 px-5 py-3 md:grid-cols-[1.8fr_1fr_1.2fr_1.3fr]';
+
 /** Các tham số trong một form: ô để trống nghĩa là giữ nguyên giá trị hiện tại. */
 const ParamsForm: React.FC<{
   onSubmit: () => void;
@@ -250,24 +253,28 @@ const ParamsForm: React.FC<{
 
   return (
     <HeritageForm errors={errors} unsaved={unsaved} onSubmit={handleSubmit}>
+      <div
+        className={`${PARAM_COLUMNS} hidden bg-raised text-sm font-semibold text-strong md:grid`}
+      >
+        <div>Tham số</div>
+        <div>Hiện tại</div>
+        <div>Áp dụng từ</div>
+        <div>Giá trị mới</div>
+      </div>
       <div className="divide-y divide-line">
         {db.thamSo.map((param) => (
-          <div
-            key={param.tenThamSo}
-            className="grid grid-cols-1 gap-x-5 gap-y-3 px-5 py-3 md:grid-cols-[1.8fr_1fr_1.2fr_1.3fr] md:items-start"
-          >
-            <div>
+          <div key={param.tenThamSo} className={`${PARAM_COLUMNS} grid grid-cols-2 md:items-start`}>
+            <div className="max-md:col-span-2">
               <div className="text-sm font-semibold text-strong">{param.nhan}</div>
-              <p className="field-hint">{param.moTa}</p>
             </div>
             <div>
-              <div className="heritage-label">Giá trị hiện tại</div>
-              <div className="text-lg font-bold tabular-nums text-strong">
+              <div className="text-sm text-muted md:hidden">Hiện tại</div>
+              <div className="text-base font-bold tabular-nums text-strong">
                 {formatParam(param, param.giaTri)}
               </div>
             </div>
             <div>
-              <div className="heritage-label">Ngày áp dụng</div>
+              <div className="text-sm text-muted md:hidden">Áp dụng từ</div>
               <div className="text-sm font-semibold text-strong">
                 {formatDateVN(param.ngayApDung)}
               </div>
@@ -279,9 +286,10 @@ const ParamsForm: React.FC<{
               )}
             </div>
             <NumberField
+              className="max-md:col-span-2 md:[&_.heritage-label]:sr-only"
               label={`Giá trị mới (${param.donVi})`}
               error={errors[param.tenThamSo]}
-              hint={`Từ ${formatParam(param, param.toiThieu)} đến ${formatParam(param, param.toiDa)}`}
+              hint={`${param.toiThieu} – ${formatParam(param, param.toiDa)}`}
               inputProps={{ 'aria-label': `${param.nhan}: giá trị mới` }}
               money={param.donVi === 'đ'}
               range={{ min: param.toiThieu, max: param.toiDa }}
@@ -419,9 +427,7 @@ export const RulesSettingsPage: React.FC = () => {
         </table>
       </PrintSheet>
       <PageHeader
-        badge="Cấu hình"
         title="Danh mục và quy định"
-        subtitle="Tham số vận hành, định mức khen thưởng và các danh mục dùng chung cho mọi cây gia phả."
         actions={<PrintButton title="In danh mục đang chọn" onClick={() => window.print()} />}
       />
 
@@ -436,7 +442,7 @@ export const RulesSettingsPage: React.FC = () => {
       <div className="space-y-6">
         <HeritageCard
           title="Tham số vận hành"
-          subtitle="Giá trị mới có hiệu lực từ ngày lưu. Phiếu và hồ sơ đã lập trước đó không bị tính lại."
+          help="Giá trị mới có hiệu lực từ ngày lưu. Phiếu và hồ sơ đã lập trước đó không bị tính lại."
           bodyClassName="p-0"
         >
           <ParamsForm
@@ -451,7 +457,7 @@ export const RulesSettingsPage: React.FC = () => {
 
         <HeritageCard
           title="Danh mục"
-          subtitle="Mục đã được hồ sơ, thành tích hoặc phiếu thu chi sử dụng thì không xóa được, nhưng vẫn đổi được tên."
+          help="Mục đã được hồ sơ, thành tích hoặc phiếu thu chi sử dụng thì không xóa được, nhưng vẫn đổi được tên."
         >
           <div className="mb-4 flex flex-wrap gap-2">
             {CATALOGS.map((tab) => (

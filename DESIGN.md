@@ -65,6 +65,12 @@ Do not write a page-level button for an action that already has a component: tex
 - `useUnsaved` compares a form with its last saved values. Leaving by menu, shortcut, Back, tree switch, sign-out or closing a dialog asks first only if something changed.
 - Shortcuts are listed once in `utils/shortcuts.ts`; the menu, the "Phím tắt" dialog (`F1`) and the key handlers read that list. Plain keys do nothing while typing.
 
+### Text on screen
+
+- A page has its title and actions, nothing more: no line above the title, no sentence under it.
+- Do not explain what the labels already say. Always keep field labels, the red `*` and its note, units, allowed ranges, empty states and error messages.
+- A rule people need only now and then goes in `help` on `HeritageCard`: a `?` button beside the card title shows it, by mouse or keyboard.
+
 ## 5. Charts
 
 Plain HTML and CSS bars, no chart library. Each chart has a title and the unit. A single series has its value on top of each bar; two or more series have a legend with the values in rows under the axis.
