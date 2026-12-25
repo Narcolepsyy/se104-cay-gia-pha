@@ -25,7 +25,7 @@ import { solarIsoToLunar } from '../../utils/lunar';
 import { focusFirstField } from '../../utils/revealForm';
 import { isTyping, SCREEN_KEYS, screenOfKey } from '../../utils/shortcuts';
 import { CloseButton } from '../ui/actions';
-import { HeritageSeal } from '../ui/HeritageArt';
+import { CarvedMark, HeritageSeal } from '../ui/HeritageArt';
 import { FeedbackBanner } from '../ui/Primitives';
 import { MENU_GROUPS, MENU_ITEMS } from './menu';
 import { PasswordDialog } from './PasswordDialog';
@@ -73,7 +73,7 @@ const MobileMenu: React.FC<{ onClose: () => void; children: React.ReactNode }> =
       className="no-print fixed inset-0 z-50 flex lg:hidden"
     >
       <div className="fixed inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative z-10 flex h-full w-[18.5rem] max-w-[88vw] menu flex-col bg-menu">
+      <div className="relative z-10 flex h-full w-[18.5rem] max-w-[88vw] flex-col bg-panel">
         <div className="flex justify-end px-3 pt-3">
           <CloseButton onClick={onClose} />
         </div>
@@ -181,13 +181,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   }, []);
 
   const renderSidebarContent = () => (
-    <div className="flex h-full flex-col justify-between bg-menu text-menu-strong">
+    <div className="flex h-full flex-col justify-between bg-panel text-strong">
       <div className="flex-1 overflow-y-auto px-3 py-3.5">
         <div className="flex items-center gap-3 px-2">
           <HeritageSeal size="sm" />
           <div className="min-w-0">
             <div className="text-base font-bold leading-tight">Thư Tàng Gia Phả</div>
-            <div className="text-xs text-menu-muted">Quản lý cây gia phả</div>
+            <div className="text-xs text-muted">Quản lý cây gia phả</div>
           </div>
         </div>
 
@@ -200,7 +200,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
             return (
               <div key={group.key}>
-                <div className="px-3 pb-1 text-xs font-semibold text-menu-muted">{group.label}</div>
+                <div className="px-3 pb-1 text-xs font-semibold text-muted">{group.label}</div>
                 <ul>
                   {items.map((item) => {
                     const isActive = activeScreen === item.maChucNang;
@@ -217,12 +217,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                             navigate(item.maChucNang);
                             setMobileOpen(false);
                           }}
-                          className={`flex w-full items-center gap-3 rounded-control px-3 py-1.5 text-left text-sm ${
+                          className={`group relative isolate flex w-full items-center gap-3 rounded-control px-3 py-1.5 text-left text-sm ${
                             isActive
-                              ? 'bg-action-fill font-semibold text-on-fill'
-                              : 'font-medium text-menu-text hover:bg-menu-hover hover:text-menu-strong'
+                              ? 'font-semibold text-on-fill'
+                              : 'font-medium text-normal hover:text-strong'
                           }`}
                         >
+                          <CarvedMark
+                            seed={item.maChucNang}
+                            className={
+                              isActive ? 'inset-0 bg-action-fill' : 'inset-0 group-hover:bg-raised'
+                            }
+                          />
                           <Icon className="h-[1.125rem] w-[1.125rem] shrink-0" />
                           <span className="leading-snug">{label}</span>
                         </button>
@@ -236,12 +242,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </nav>
       </div>
 
-      <div className="border-t border-menu-line px-5 py-3 text-sm">
+      <div className="border-t border-line px-5 py-3 text-sm">
         <div className="truncate font-semibold leading-snug" title={currentUser?.hoTenHienThi}>
           {currentUser?.hoTenHienThi || currentUser?.tenDangNhap}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <span className="text-xs text-menu-muted">{roleObj?.tenNhomQuyen ?? 'Người dùng'}</span>
+          <span className="text-xs text-muted">{roleObj?.tenNhomQuyen ?? 'Người dùng'}</span>
           {currentUser && currentUser.maNhomQuyen !== 'NQ_GUEST' && (
             <button
               type="button"
@@ -249,7 +255,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 setMobileOpen(false);
                 setPasswordOpen(true);
               }}
-              className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-menu-text underline-offset-4 hover:text-menu-strong hover:underline"
+              className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-normal underline-offset-4 hover:text-strong hover:underline"
             >
               <KeyRound className="h-3.5 w-3.5" />
               Đổi mật khẩu
@@ -262,7 +268,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   return (
     <div className="flex min-h-screen bg-page text-strong">
-      <aside className="no-print sticky top-0 hidden h-screen menu w-64 shrink-0 lg:block">
+      <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 border-r border-line lg:block">
         {renderSidebarContent()}
       </aside>
 
@@ -400,12 +406,15 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   key={tab.id}
                   type="button"
                   onClick={() => navigate(tab.id)}
-                  className={`flex flex-col items-center justify-center gap-0.5 border-t-2 py-2 text-xs font-medium ${
+                  className={`relative isolate flex flex-col items-center justify-center gap-0.5 py-2.5 text-xs font-medium ${
                     active
-                      ? 'border-action bg-action-soft font-bold text-action'
-                      : 'border-transparent text-normal'
+                      ? 'font-bold text-on-fill'
+                      : 'text-normal'
                   }`}
                 >
+                  {active && (
+                    <CarvedMark seed={tab.id} className="inset-x-0.5 inset-y-1 bg-action-fill" />
+                  )}
                   {tab.icon}
                   <span className="max-w-full text-center leading-tight">{tab.label}</span>
                 </button>
@@ -414,7 +423,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="flex flex-col items-center justify-center gap-0.5 border-t-2 border-transparent py-2 text-xs font-medium text-normal"
+              className="flex flex-col items-center justify-center gap-0.5 py-2.5 text-xs font-medium text-normal"
             >
               <Menu className="h-4 w-4" />
               <span>Mục lục</span>

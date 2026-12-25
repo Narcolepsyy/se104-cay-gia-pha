@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { AlertCircle, CheckCircle2, Info } from 'lucide-react';
 import { CloseButton, RetryButton } from './actions';
+import { CarvedMark } from './HeritageArt';
 
 /** `actions` xếp từ trái: nút chuyển màn hình, Xuất CSV, In; nút chính luôn ngoài cùng bên phải. */
 export const PageHeader: React.FC<{
@@ -153,7 +154,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="inline-flex overflow-hidden rounded-control border border-line-strong/60 bg-field"
+      className="inline-flex rounded-control border border-line-strong/60 bg-field"
     >
       {options.map(([option, text]) => (
         <button
@@ -161,10 +162,13 @@ export function SegmentedControl<T extends string>({
           type="button"
           aria-pressed={option === value}
           onClick={() => onChange(option)}
-          className={`min-h-8 whitespace-nowrap px-3.5 text-sm font-semibold ${
-            option === value ? 'bg-action-fill text-on-fill' : 'text-normal hover:text-action'
+          className={`relative isolate min-h-8 whitespace-nowrap rounded-control px-3.5 text-sm font-semibold ${
+            option === value ? 'text-on-fill' : 'text-normal hover:text-action'
           }`}
         >
+          {option === value && (
+            <CarvedMark seed={option} className="inset-0.5 bg-action-fill" />
+          )}
           {text}
         </button>
       ))}

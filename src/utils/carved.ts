@@ -59,6 +59,7 @@ export const CARVED_FRAME = {
   inner: variants({ corner: 6, rough: 1.3, cuts: [13, 7] }, 100),
 };
 export const CARVED_SEAL = variants({ corner: 4, rough: 1.1, cuts: [5, 5] }, 200);
+export const CARVED_MARK = variants({ corner: 7, rough: 2, cuts: [14, 4] }, 400);
 export const CARVED_BAR = carve(300, { corner: 0, rough: 0.9, cuts: [30, 2] });
 export const CARVED_POST = carve(301, { corner: 0, rough: 0.9, cuts: [2, 5] });
 

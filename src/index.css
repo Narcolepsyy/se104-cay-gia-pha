@@ -99,13 +99,6 @@
   --color-branch: var(--branch);
   --color-carved: var(--carved);
 
-  --color-menu: var(--menu);
-  --color-menu-hover: var(--menu-hover);
-  --color-menu-line: var(--menu-line);
-  --color-menu-strong: var(--menu-strong);
-  --color-menu-text: var(--menu-text);
-  --color-menu-muted: var(--menu-muted);
-
   --shadow-card: var(--shadow);
 }
 
@@ -136,12 +129,6 @@
     --line-strong: #7f7674;
     --branch: #8a7f7c;
     --carved: #a39895;
-    --menu: #0c0b0b;
-    --menu-hover: #242020;
-    --menu-line: #2b2727;
-    --menu-strong: #f4f1f0;
-    --menu-text: #c9c2c0;
-    --menu-muted: #9b9290;
     --chart-0: #d8605a;
     --chart-1: #23ab85;
     --chart-2: #c29438;
@@ -175,12 +162,6 @@
     --line-strong: #8c8482;
     --branch: #857a77;
     --carved: #564b49;
-    --menu: #211c1c;
-    --menu-hover: #342d2d;
-    --menu-line: #3a3232;
-    --menu-strong: #ffffff;
-    --menu-text: #d6cfcd;
-    --menu-muted: #a89f9d;
     --chart-0: #b83a35;
     --chart-1: #0a9079;
     --chart-2: #b8791a;
@@ -335,11 +316,6 @@
   .field-group + .field-group {
     border-top: 1px solid var(--line);
     padding-top: 1.25rem;
-  }
-
-  /* Trên nền menu tối, viền con trỏ phải sáng */
-  .menu :focus-visible {
-    outline-color: var(--menu-strong);
   }
 
   .required-mark,
