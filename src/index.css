@@ -278,12 +278,15 @@
   }
 }
 
-/* Trang đăng nhập như mặt con dấu: nền đỏ son trơn, chữ trắng */
+/* Trang đăng nhập theo lối sơn son thếp vàng: nền đỏ sơn mài trơn, chữ vàng cũ */
 .login-scene {
-  background-color: #a61c1c;
+  background-color: #5a1210;
 }
 html[data-theme='dark'] .login-scene {
-  background-color: #5c1414;
+  background-color: #3a0f0f;
+}
+.login-gilt {
+  color: #e3c388;
 }
 
 /* Tranh núi và nhà thờ họ chìm dưới phả đồ. Ảnh chỉ là khuôn, màu mực lấy theo nền sáng, tối. */
