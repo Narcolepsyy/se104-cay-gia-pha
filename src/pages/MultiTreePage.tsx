@@ -6,7 +6,7 @@ import { downloadJson, formatDateVN, todayIso } from '../utils/format';
 import { collectErrors, requireText, type FieldErrors } from '../utils/validate';
 import { useUnsaved } from '../hooks/useUnsaved';
 import { createTreeApi, deleteTreeApi, exportTreeApi, updateTreeApi } from '../services/treeApi';
-import { DeleteButton, ModalDialog } from '../components/ui/Dialog';
+import { DeleteButton, FeedbackDialog, ModalDialog } from '../components/ui/Dialog';
 import { Field, HeritageForm } from '../components/ui/Field';
 import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
 import {
@@ -121,7 +121,7 @@ export const MultiTreePage: React.FC = () => {
       />
 
       {feedback && (
-        <FeedbackBanner
+        <FeedbackDialog
           type={feedback.type}
           message={feedback.message}
           onClose={() => setFeedback(null)}

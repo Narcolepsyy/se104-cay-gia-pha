@@ -26,7 +26,7 @@ import {
   type UpcomingEventsPayload,
 } from '../services/eventsApi';
 import { LongevityMedallionIcon, MemorialLotusIcon } from '../components/ui/ArchivalIcons';
-import { DeleteButton, ModalDialog } from '../components/ui/Dialog';
+import { DeleteButton, FeedbackDialog, ModalDialog } from '../components/ui/Dialog';
 import { Field, HeritageForm } from '../components/ui/Field';
 import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
 import {
@@ -371,7 +371,7 @@ export const EventsAnniversaryPage: React.FC = () => {
       />
 
       {feedback && (
-        <FeedbackBanner
+        <FeedbackDialog
           type={feedback.type}
           message={feedback.message}
           onClose={() => setFeedback(null)}

@@ -23,7 +23,7 @@ import {
 } from '../services/authApi';
 import { useUnsaved } from '../hooks/useUnsaved';
 import { BackupPanel } from '../components/BackupPanel';
-import { DeleteButton, ModalDialog } from '../components/ui/Dialog';
+import { DeleteButton, FeedbackDialog, ModalDialog } from '../components/ui/Dialog';
 import { Field, HeritageForm } from '../components/ui/Field';
 import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
 import { AddButton, EditButton, FormActions, IconButton } from '../components/ui/actions';
@@ -257,7 +257,7 @@ export const AccountsRbacPage: React.FC = () => {
       />
 
       {feedback && (
-        <FeedbackBanner
+        <FeedbackDialog
           type={feedback.type}
           message={feedback.message}
           onClose={() => setFeedback(null)}

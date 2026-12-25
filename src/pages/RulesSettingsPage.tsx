@@ -20,10 +20,9 @@ import {
   saveCatalogApi,
   updateParamsApi,
 } from '../services/settingsApi';
-import { DeleteButton } from '../components/ui/Dialog';
+import { DeleteButton, FeedbackDialog } from '../components/ui/Dialog';
 import { Field, HeritageForm, MoneyField } from '../components/ui/Field';
 import {
-  FeedbackBanner,
   FieldGroup,
   HeritageCard,
   PageHeader,
@@ -432,7 +431,7 @@ export const RulesSettingsPage: React.FC = () => {
       />
 
       {feedback && (
-        <FeedbackBanner
+        <FeedbackDialog
           type={feedback.type}
           message={feedback.message}
           onClose={() => setFeedback(null)}

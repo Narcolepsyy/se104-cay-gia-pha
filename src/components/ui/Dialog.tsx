@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Trash2 } from 'lucide-react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { guardUnsaved, registerUnsavedPrompt } from '../../utils/unsaved';
+import { FEEDBACK_STYLES } from './Primitives';
 import { Button, CancelButton, CloseButton, DangerButton } from './actions';
 
 /**
@@ -84,6 +85,63 @@ export const SideDrawer: React.FC<{
         </div>
         <div className="flex-1 overflow-y-auto">{children}</div>
       </aside>
+    </div>
+  );
+};
+
+const FEEDBACK_TITLES = { success: 'Thành công', error: 'Chưa thực hiện được', info: 'Lưu ý' };
+
+/** Báo kết quả của việc vừa làm. Con trỏ ở nút Đóng nên Enter hoặc Esc là tắt, rồi về chỗ đang nhập. */
+export const FeedbackDialog: React.FC<{
+  type: keyof typeof FEEDBACK_STYLES;
+  message: string;
+  onClose: () => void;
+}> = (props) => createPortal(<FeedbackPanel {...props} />, document.body);
+
+const FeedbackPanel: React.FC<React.ComponentProps<typeof FeedbackDialog>> = ({
+  type,
+  message,
+  onClose,
+}) => {
+  const panel = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const messageId = useId();
+  const { icon: Icon, tone } = FEEDBACK_STYLES[type];
+  useFocusTrap(panel, onClose);
+
+  return (
+    <div
+      ref={panel}
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      aria-describedby={messageId}
+      className="no-print fixed inset-0 z-[60] flex items-center justify-center p-4 text-strong"
+    >
+      <div className="fixed inset-0 bg-black/60" onClick={onClose} />
+      <div className="app-panel animate-unfurl relative z-10 w-full max-w-md rounded-panel border border-line px-6 py-5">
+        <div className="flex items-start gap-4">
+          <span
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border ${tone}`}
+          >
+            <Icon className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 id={titleId} className="text-lg font-bold">
+              {FEEDBACK_TITLES[type]}
+            </h3>
+            <p
+              id={messageId}
+              className="mt-1 max-h-[50vh] overflow-y-auto text-sm leading-relaxed text-normal [overflow-wrap:anywhere]"
+            >
+              {message}
+            </p>
+          </div>
+        </div>
+        <div className="mt-5 flex justify-end border-t border-line pt-4">
+          <CloseButton data-autofocus="" onClick={onClose} />
+        </div>
+      </div>
     </div>
   );
 };

@@ -41,7 +41,7 @@ import {
 } from '../services/fundApi';
 import { AncientCoinIcon } from '../components/ui/ArchivalIcons';
 import { ColumnChart } from '../components/ui/Charts';
-import { DeleteButton } from '../components/ui/Dialog';
+import { DeleteButton, FeedbackDialog } from '../components/ui/Dialog';
 import { Field, HeritageForm, MoneyField } from '../components/ui/Field';
 import {
   FeedbackBanner,
@@ -675,7 +675,7 @@ export const ClanFundPage: React.FC = () => {
       </div>
 
       {feedback && (
-        <FeedbackBanner
+        <FeedbackDialog
           type={feedback.type}
           message={feedback.message}
           onClose={() => setFeedback(null)}

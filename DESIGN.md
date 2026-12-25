@@ -39,13 +39,15 @@ Light is the default. `Alt+T` or the header button switches to dark. Both themes
 | File | Contents |
 | :--- | :--- |
 | `actions.tsx` | One component per common action: `SaveButton`, `AddButton`, `EditButton`, `CancelButton`, `CloseButton`, `PrintButton`, `ExportCsvButton`, `ResetFilterButton`, `RetryButton`, and `FormActions` |
-| `Dialog.tsx` | `ModalDialog`, `SideDrawer`, `ConfirmDialog`, `DeleteButton` |
+| `Dialog.tsx` | `ModalDialog`, `SideDrawer`, `ConfirmDialog`, `DeleteButton`, `FeedbackDialog` |
 | `Field.tsx` | `HeritageForm`, `Field`, `MoneyField` |
 | `Primitives.tsx` | `PageHeader`, `HeritageCard`, `FieldGroup`, `FeedbackBanner`, `StatusBadge`, `SegmentedControl` |
 | `Charts.tsx` | `ColumnChart`, `BarChart` |
 | `PeriodPicker.tsx`, `DateInput.tsx`, `PrintSheet.tsx` | Period filter, date entry, printed sheet |
 
 Do not write a page-level button for an action that already has a component: text, icon, colour and size come from `actions.tsx`.
+
+The result of an action (saved, deleted, refused) is a `FeedbackDialog`: a small box in the middle of the screen with one Đóng button that already has the focus, so Enter or Esc closes it and the cursor goes back to the form. `FeedbackBanner` is only for states that stay on the page: data that failed to load (with Thử lại), a lost connection, and errors inside an open dialog.
 
 **Order and place**
 

@@ -13,8 +13,8 @@ import {
 } from '../services/backupApi';
 import type { ApiRequestResult } from '../services/apiClient';
 import { downloadJson, todayIso } from '../utils/format';
-import { ConfirmDialog } from './ui/Dialog';
-import { FeedbackBanner, HeritageCard } from './ui/Primitives';
+import { ConfirmDialog, FeedbackDialog } from './ui/Dialog';
+import { HeritageCard } from './ui/Primitives';
 import { DangerButton, IconButton, PrimaryButton, SecondaryButton } from './ui/actions';
 
 const KIND_LABEL: Record<ServerBackup['kind'], string> = {
@@ -131,7 +131,7 @@ export const BackupPanel: React.FC<{ onRestored: () => void }> = ({ onRestored }
     >
       <div className="space-y-4 text-sm leading-relaxed">
         {feedback && (
-          <FeedbackBanner
+          <FeedbackDialog
             type={feedback.type}
             message={feedback.message}
             onClose={() => setFeedback(null)}

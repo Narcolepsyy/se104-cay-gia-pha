@@ -3,6 +3,8 @@ import { firstField, isVisible } from '../utils/revealForm';
 
 export const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
+/** Phát ra khi một lớp vừa đóng, để `useFocusKeeper` lo con trỏ nếu chỗ cũ không còn. */
+export const LAYER_CLOSED = 'layer-closed';
 /** Các lớp đang mở chồng lên nhau; chỉ lớp trên cùng nhận phím Tab và Esc. */
 const layers: HTMLElement[] = [];
 
@@ -58,6 +60,7 @@ export function useFocusTrap(
       if (document.activeElement !== document.body) return;
       const target = opener.current;
       if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+      document.dispatchEvent(new Event(LAYER_CLOSED));
     };
   }, [container]);
 }

@@ -21,7 +21,7 @@ import { focusFirstField, revealForm } from '../utils/revealForm';
 import { useUnsaved } from '../hooks/useUnsaved';
 import { emitApiToast } from '../services/apiClient';
 import { DateInput } from '../components/ui/DateInput';
-import { DeleteButton } from '../components/ui/Dialog';
+import { DeleteButton, FeedbackDialog } from '../components/ui/Dialog';
 import { Field, HeritageForm } from '../components/ui/Field';
 import {
   FeedbackBanner,
@@ -522,7 +522,7 @@ export const AdmitMemberPage: React.FC = () => {
       )}
 
       {feedback && (
-        <FeedbackBanner
+        <FeedbackDialog
           type={feedback.type}
           message={
             feedback.details && feedback.details.length > 0

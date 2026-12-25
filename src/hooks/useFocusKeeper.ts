@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { isVisible } from '../utils/revealForm';
-import { FOCUSABLE, topLayer } from './useFocusTrap';
+import { FOCUSABLE, LAYER_CLOSED, topLayer } from './useFocusTrap';
 
 const controlsOf = (row: Element) =>
   [...row.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(isVisible);
@@ -52,16 +52,10 @@ export function useFocusKeeper(
       current = null;
     };
 
-    const observer = new MutationObserver((records) => {
-      if (!current || topLayer() || document.activeElement !== document.body) return;
-      if (current.isConnected) {
-        const unlocked = records.some((r) => r.type === 'attributes' && r.target === current);
-        if (unlocked && !current.matches(':disabled')) current.focus({ preventScroll: true });
-        return;
-      }
-      const lost = current;
-      const record = records.find((r) => [...r.removedNodes].some((node) => node.contains(lost)));
-      if (!record) return;
+    // Chỗ nút bị mất trong lúc hộp thông báo còn mở, để dành tới khi hộp đóng
+    let lostAt: MutationRecord | undefined;
+
+    const replaceLost = (lost: HTMLElement, record: MutationRecord) => {
       const label = lost.getAttribute('aria-label');
       const same = label && main.querySelector<HTMLElement>(`[aria-label="${CSS.escape(label)}"]`);
       const row = lost.closest('tr, li, [data-row]') && rowNear(record);
@@ -69,10 +63,38 @@ export function useFocusKeeper(
       const target = same || beside || (previous?.isConnected && isVisible(previous) && previous);
       if (target) target.focus({ preventScroll: true });
       if (document.activeElement === document.body) focusHeading(record.target, main);
+    };
+
+    const observer = new MutationObserver((records) => {
+      if (!current) return;
+      const lost = current;
+      const record = records.find((r) => [...r.removedNodes].some((node) => node.contains(lost)));
+      if (topLayer()) {
+        lostAt = record ?? lostAt;
+        return;
+      }
+      if (document.activeElement !== document.body) return;
+      if (current.isConnected) {
+        const unlocked = records.some((r) => r.type === 'attributes' && r.target === current);
+        if (unlocked && !current.matches(':disabled')) current.focus({ preventScroll: true });
+        return;
+      }
+      if (record) replaceLost(lost, record);
     });
+
+    const onLayerClosed = () => {
+      const record = lostAt;
+      lostAt = undefined;
+      if (!current || topLayer() || document.activeElement !== document.body) return;
+      if (current.isConnected && current.matches(':disabled')) return; // chờ nút mở khóa
+      if (current.isConnected) current.focus({ preventScroll: true });
+      else if (record) replaceLost(current, record);
+      if (document.activeElement === document.body) focusHeading(null, main);
+    };
 
     main.addEventListener('focusin', remember);
     main.addEventListener('pointerdown', forget, true);
+    document.addEventListener(LAYER_CLOSED, onLayerClosed);
     observer.observe(main, {
       childList: true,
       subtree: true,
@@ -83,6 +105,7 @@ export function useFocusKeeper(
       observer.disconnect();
       main.removeEventListener('focusin', remember);
       main.removeEventListener('pointerdown', forget, true);
+      document.removeEventListener(LAYER_CLOSED, onLayerClosed);
     };
   }, [container, screen]);
 }

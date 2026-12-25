@@ -12,9 +12,9 @@ import { guardUnsaved } from '../utils/unsaved';
 import { checkDate, collectErrors, requireChoice, type FieldErrors } from '../utils/validate';
 import { useUnsaved } from '../hooks/useUnsaved';
 import { DateInput } from '../components/ui/DateInput';
-import { DeleteButton } from '../components/ui/Dialog';
+import { DeleteButton, FeedbackDialog } from '../components/ui/Dialog';
 import { Field, HeritageForm } from '../components/ui/Field';
-import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
+import { HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
 import { EditButton, FormActions, SecondaryButton } from '../components/ui/actions';
 
 const DEFAULT_WORSHIP_PLACE = 'Từ đường dòng họ';
@@ -206,7 +206,7 @@ export const RecordDeathPage: React.FC = () => {
       />
 
       {feedback && (
-        <FeedbackBanner
+        <FeedbackDialog
           type={feedback.type}
           message={feedback.message}
           onClose={() => setFeedback(null)}

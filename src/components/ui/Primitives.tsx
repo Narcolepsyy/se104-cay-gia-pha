@@ -97,7 +97,7 @@ export const FieldGroup: React.FC<{
   </fieldset>
 );
 
-const FEEDBACK_STYLES = {
+export const FEEDBACK_STYLES = {
   success: {
     icon: CheckCircle2,
     tone: 'border-success/40 bg-success-soft text-success',
