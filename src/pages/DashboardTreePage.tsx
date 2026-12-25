@@ -37,7 +37,6 @@ import {
   formatLunarShort,
   getNextAnniversaryInfo,
 } from '../utils/lunar';
-import { AmbientInkCanvas } from '../components/ui/AmbientInkCanvas';
 import { topLayer } from '../hooks/useFocusTrap';
 import { isTyping } from '../utils/shortcuts';
 import { playBloodlineChime, playSealStamp, playWoodClick } from '../utils/gameAudio';
@@ -49,7 +48,6 @@ import {
   MemorialLotusIcon,
 } from '../components/ui/ArchivalIcons';
 import { ColumnChart } from '../components/ui/Charts';
-import { BrassCorner, CloudDivider } from '../components/ui/HeritageArt';
 import { FeedbackBanner } from '../components/ui/Primitives';
 import {
   AddButton,
@@ -98,8 +96,8 @@ const ArchivalPlaque: React.FC<{
       : isSelected || isInLineage || isHighlighted
         ? 'border-action bg-panel ring-1 ring-action'
         : deceased
-          ? 'border-line-strong bg-raised hover:border-action'
-          : 'border-line-strong bg-panel hover:border-action';
+          ? 'border-line bg-raised hover:border-line-strong'
+          : 'border-line bg-panel hover:border-line-strong';
 
     return (
       <button
@@ -110,18 +108,18 @@ const ArchivalPlaque: React.FC<{
         onClick={() => onSelect(member)}
         onMouseEnter={() => onHoverChange(member.maThanhVien, member.doi)}
         onMouseLeave={() => onHoverChange(null)}
-        className={`group seal-press relative rounded-[2px] border ${
+        className={`group seal-press relative rounded-xl border shadow-card ${
           compact ? 'w-[5.4rem] px-1 py-1.5 text-center' : 'w-[14.5rem] px-3 py-2.5 text-left'
         } ${isDimmed ? 'opacity-40' : ''} ${cardTone}`}
       >
         {compact ? (
-          <span className="block text-[0.9375rem] font-bold leading-tight text-strong group-hover:text-action">
+          <span className="block text-[0.9375rem] font-bold leading-tight text-strong">
             {member.hoTen}
           </span>
         ) : (
           <>
             <span className="flex items-center justify-between gap-1 text-xs font-semibold text-muted">
-              <span className={isSpouse ? '' : 'text-action'}>
+              <span className={isSpouse ? '' : 'text-normal'}>
                 {isSpouse
                   ? member.gioiTinh === 'Nữ'
                     ? 'Vợ'
@@ -145,14 +143,14 @@ const ArchivalPlaque: React.FC<{
                 size="sm"
               />
               <span className="min-w-0 flex-1">
-                <span className="line-clamp-2 text-sm font-bold leading-snug text-strong [overflow-wrap:anywhere] group-hover:text-action">
+                <span className="line-clamp-2 text-sm font-bold leading-snug text-strong [overflow-wrap:anywhere]">
                   {member.hoTen}
                 </span>
                 <span className="mt-0.5 block text-xs tabular-nums text-normal">{lifespan}</span>
               </span>
             </span>
 
-            <span className="mt-2 flex items-center justify-between gap-1.5 border-t border-line pt-1.5 text-xs text-muted">
+            <span className="mt-2.5 flex items-center justify-between gap-1.5 text-xs text-muted">
               <span>{occupationName}</span>
               {deceased ? (
                 <span className="inline-flex shrink-0 items-center gap-0.5">
@@ -160,7 +158,7 @@ const ArchivalPlaque: React.FC<{
                   Mất
                 </span>
               ) : (
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-action" title="Còn sống" />
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" title="Còn sống" />
               )}
             </span>
           </>
@@ -680,7 +678,7 @@ export const DashboardTreePage: React.FC = () => {
                 <div className="flex items-center" title="Vợ chồng">
                   <div
                     className={`h-[1.5px] ${overview ? 'w-0.5' : 'w-2.5'} ${
-                      primaryInLineage && spInLineage ? 'bg-action' : 'bg-gold'
+                      primaryInLineage && spInLineage ? 'bg-action' : 'bg-branch'
                     }`}
                   />
                   <MarriageKnotIcon
@@ -691,7 +689,7 @@ export const DashboardTreePage: React.FC = () => {
                   />
                   <div
                     className={`h-[1.5px] ${overview ? 'w-0.5' : 'w-2.5'} ${
-                      primaryInLineage && spInLineage ? 'bg-action' : 'bg-gold'
+                      primaryInLineage && spInLineage ? 'bg-action' : 'bg-branch'
                     }`}
                   />
                 </div>
@@ -716,7 +714,7 @@ export const DashboardTreePage: React.FC = () => {
 
         {unit.children.length > 0 && (
           <div className="flex flex-col items-center">
-            <div className={`w-px bg-gold ${overview ? 'h-4' : 'h-7'}`} />
+            <div className={`w-px bg-branch ${overview ? 'h-4' : 'h-7'}`} />
             <div
               className={`relative flex items-start justify-center ${overview ? 'gap-2' : 'gap-6'}`}
             >
@@ -731,14 +729,14 @@ export const DashboardTreePage: React.FC = () => {
                   >
                     {!isOnly && (
                       <div
-                        className="absolute top-0 h-px bg-gold"
+                        className="absolute top-0 h-px bg-branch"
                         style={{
                           left: isFirst ? '50%' : overview ? '-4px' : '-12px',
                           right: isLast ? '50%' : overview ? '-4px' : '-12px',
                         }}
                       />
                     )}
-                    <div className={`w-px bg-gold ${overview ? 'h-4' : 'h-7'}`} />
+                    <div className={`w-px bg-branch ${overview ? 'h-4' : 'h-7'}`} />
                     {renderUnit(child)}
                   </div>
                 );
@@ -797,7 +795,7 @@ export const DashboardTreePage: React.FC = () => {
       <section
         ref={searchBarRef}
         className={`no-print flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b border-line bg-panel px-5 py-3 sm:px-7 ${
-          searchKey ? 'sticky top-[3.15rem] z-20' : ''
+          searchKey ? 'sticky top-14 z-20' : ''
         }`}
       >
         <div className="min-w-0">
@@ -845,7 +843,7 @@ export const DashboardTreePage: React.FC = () => {
         {searchKey && !graphLoading && !graphError && (
           <div
             role="status"
-            className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[2px] border border-l-4 border-line border-l-action bg-action-soft px-4 py-2 text-sm text-strong"
+            className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-control border border-line bg-well px-4 py-2 text-sm text-strong"
           >
             {currentMatch ? (
               <>
@@ -921,20 +919,7 @@ export const DashboardTreePage: React.FC = () => {
         )}
       </section>
       <div className="flex flex-1 flex-col xl:flex-row min-h-0">
-        <section className="handscroll-canvas relative flex min-w-0 flex-1 flex-col justify-between overflow-hidden">
-          <img
-            src={isLight ? '/art/login-game-stage-light.jpg' : '/art/login-game-stage.jpg'}
-            alt=""
-            aria-hidden="true"
-            className="animate-mist-drift pointer-events-none absolute inset-0 z-0 h-full w-full select-none object-cover object-bottom opacity-[0.12]"
-          />
-          <AmbientInkCanvas
-            theme={isLight ? 'paper' : 'twilight'}
-            count={10}
-            className="pointer-events-none absolute inset-0 z-[1] h-full w-full opacity-75"
-          />
-          <BrassCorner position="tl" />
-          <BrassCorner position="tr" />
+        <section className="relative flex min-w-0 flex-1 flex-col justify-between overflow-hidden">
 
           <div className="no-print relative z-10 flex flex-wrap items-center justify-between gap-3 px-6 pb-2 pt-4">
             <h2 className="text-sm font-bold text-strong">Phả đồ huyết thống</h2>
@@ -1057,7 +1042,7 @@ export const DashboardTreePage: React.FC = () => {
                         );
                         const ctrlY = Math.min(seg.y1, seg.y2) - arcLift;
                         const knotY = 0.25 * seg.y1 + 0.5 * ctrlY + 0.25 * seg.y2;
-                        const stroke = bothInLineage ? 'var(--action)' : 'var(--gold)';
+                        const stroke = bothInLineage ? 'var(--action)' : 'var(--branch)';
                         return (
                           <g
                             key={seg.key}
@@ -1087,7 +1072,7 @@ export const DashboardTreePage: React.FC = () => {
           </div>
 
           {hoveredMember && activeLineageIds && (
-            <div className="animate-unfurl pointer-events-none absolute bottom-12 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-[2px] border border-action bg-panel px-4 py-1.5 text-sm text-strong">
+            <div className="animate-unfurl pointer-events-none absolute bottom-12 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full border border-line bg-panel px-4 py-1.5 text-sm text-strong">
               <strong>{hoveredMember.hoTen}</strong>, đời {hoveredMember.doi}:{' '}
               {activeLineageIds.size - 1} người cùng dòng cha mẹ và con đang được làm nổi
             </div>
@@ -1107,7 +1092,7 @@ export const DashboardTreePage: React.FC = () => {
                   title="Thành viên theo đời"
                   unit="người"
                   wholeNumbers
-                  series={[{ name: 'Thành viên', color: 1 }]}
+                  series={[{ name: 'Thành viên', color: 0 }]}
                   groups={effectiveStats.byGeneration.map((row) => ({
                     label: `Đời ${row.generation}`,
                     values: [row.count],
@@ -1143,10 +1128,10 @@ export const DashboardTreePage: React.FC = () => {
                                 {formatLunarShort(event.ngayAmLich, event.thangAmLich)}
                               </span>
                               <span
-                                className={`rounded-[2px] border px-1.5 py-0.5 text-xs font-medium ${
+                                className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${
                                   isUrgent
-                                    ? 'border-warning/40 bg-warning-soft text-warning'
-                                    : 'border-line text-muted'
+                                    ? 'border-transparent bg-warning-soft text-warning'
+                                    : 'border-transparent bg-raised text-normal'
                                 }`}
                               >
                                 {daysRemaining === 0 ? 'Hôm nay' : `Còn ${daysRemaining} ngày`}
@@ -1203,7 +1188,7 @@ export const DashboardTreePage: React.FC = () => {
                   return (
                     <div
                       key={ev.maSuKien}
-                      className="rounded-[2px] border border-line bg-warning-soft p-3.5"
+                      className="rounded-control border border-line bg-warning-soft p-3.5"
                     >
                       <div className="text-sm font-semibold text-warning">
                         {milestone
@@ -1228,15 +1213,14 @@ export const DashboardTreePage: React.FC = () => {
         {activeTree?.moTaLoiBat && (
           <div className="p-5">
             <h2 className="mb-2 text-sm font-bold text-strong">Lời bạt dòng họ</h2>
-            <CloudDivider className="mb-3" />
-            <div className="relative mb-3 overflow-hidden rounded-[2px] border border-line">
+            <div className="relative mb-3 overflow-hidden rounded-control border border-line">
               <img
                 src={isLight ? '/art/login-game-stage-light.jpg' : '/art/login-game-stage.jpg'}
                 alt="Từ đường dòng họ"
                 className="h-24 w-full object-cover object-[24%_58%]"
               />
             </div>
-            <blockquote className="border-l-2 border-action pl-3.5 text-sm leading-relaxed text-normal">
+            <blockquote className="border-l-2 border-line-strong pl-3.5 text-sm leading-relaxed text-normal">
               “{activeTree.moTaLoiBat}”
             </blockquote>
           </div>

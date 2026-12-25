@@ -152,7 +152,7 @@ export const ColumnChart: React.FC<{
                 {row(
                   <span className="flex items-center gap-1.5 leading-tight">
                     <span
-                      className="chart-mark h-2.5 w-2.5 shrink-0 rounded-[2px]"
+                      className="chart-mark h-2.5 w-2.5 shrink-0 rounded-control"
                       data-series={item.color}
                     />
                     {item.name}
@@ -190,7 +190,7 @@ export const BarChart: React.FC<{
               {row.value > 0 && (
                 <span
                   className="chart-mark h-4 min-w-0.5 rounded-r-[4px]"
-                  data-series={1}
+                  data-series={0}
                   style={{ width: `calc((100% - 3.5rem) * ${row.value / top})` }}
                 />
               )}

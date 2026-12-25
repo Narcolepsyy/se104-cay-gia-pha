@@ -3,6 +3,7 @@ import { useGenealogy } from '../../store/GenealogyContext';
 import { GENERAL_SHORTCUTS, SCREEN_KEYS } from '../../utils/shortcuts';
 import { CloseButton } from '../ui/actions';
 import { ModalDialog } from '../ui/Dialog';
+import { MENU_ITEMS } from './menu';
 
 export const Keys: React.FC<{ keys: string[]; className?: string }> = ({
   keys,
@@ -12,7 +13,7 @@ export const Keys: React.FC<{ keys: string[]; className?: string }> = ({
     {keys.map((key) => (
       <kbd
         key={key}
-        className="min-w-6 rounded-[2px] border border-line-strong bg-field px-1.5 py-0.5 text-center font-sans font-semibold"
+        className="min-w-6 rounded-control border border-line-strong bg-field px-1.5 py-0.5 text-center font-sans font-semibold"
       >
         {key}
       </kbd>
@@ -25,7 +26,7 @@ const ShortcutList: React.FC<{
   items: Array<{ keys: string[]; label: string }>;
 }> = ({ title, items }) => (
   <section>
-    <h4 className="mb-1 text-sm font-bold text-action">{title}</h4>
+    <h4 className="mb-1 text-sm font-bold text-strong">{title}</h4>
     <ul className="divide-y divide-line text-sm text-normal">
       {items.map((item) => (
         <li key={item.label} className="flex items-center justify-between gap-4 py-1.5">
@@ -44,7 +45,7 @@ export const ShortcutsDialog: React.FC<{ open: boolean; onClose: () => void }> =
   const { db, canAccess } = useGenealogy();
   const screens = db.chucNang
     .filter((item) => canAccess(item.maChucNang))
-    .map((item) => ({ keys: ['Alt', SCREEN_KEYS[item.maChucNang]], label: item.tenChucNang }));
+    .map((item) => ({ keys: ['Alt', SCREEN_KEYS[item.maChucNang]], label: MENU_ITEMS[item.maChucNang].label }));
   return (
     <ModalDialog
       open={open}

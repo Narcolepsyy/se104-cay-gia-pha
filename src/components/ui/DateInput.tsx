@@ -175,14 +175,14 @@ const CalendarPopup: React.FC<{
       ref={ref}
       role="group"
       aria-label="Lịch chọn ngày"
-      className="fixed z-[60] w-[18rem] max-w-[80vw] rounded-[2px] border p-3 text-sm shadow-xl border-line bg-field text-strong"
+      className="fixed z-[60] w-[18rem] max-w-[80vw] rounded-control border p-3 text-sm shadow-xl border-line bg-field text-strong"
     >
       <div className="mb-2 flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => move(-1)}
           aria-label="Tháng trước"
-          className={`rounded-[2px] p-1.5 ${hover}`}
+          className={`rounded-control p-1.5 ${hover}`}
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -209,7 +209,7 @@ const CalendarPopup: React.FC<{
           type="button"
           onClick={() => move(1)}
           aria-label="Tháng sau"
-          className={`rounded-[2px] p-1.5 ${hover}`}
+          className={`rounded-control p-1.5 ${hover}`}
         >
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -234,7 +234,7 @@ const CalendarPopup: React.FC<{
                 onClick={() => onPick(iso)}
                 aria-label={formatDateVN(iso)}
                 style={i === 0 ? { gridColumnStart: leading + 1 } : undefined}
-                className={`rounded-[2px] py-1.5 ${tone}`}
+                className={`rounded-control py-1.5 ${tone}`}
               >
                 {i + 1}
               </button>

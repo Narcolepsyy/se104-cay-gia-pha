@@ -460,10 +460,10 @@ export const RulesSettingsPage: React.FC = () => {
                 type="button"
                 aria-pressed={tab.key === activeKey}
                 onClick={() => handleSelectCatalog(tab.key)}
-                className={`rounded-[2px] border px-3 py-1.5 text-sm font-semibold ${
+                className={`rounded-control border px-3 py-1.5 text-sm font-semibold ${
                   tab.key === activeKey
                     ? 'border-action-fill bg-action-fill text-on-fill'
-                    : 'border-line-strong bg-field text-normal hover:border-action hover:text-action'
+                    : 'border-line-strong bg-field text-normal hover:border-line-strong hover:bg-raised hover:text-strong'
                 }`}
               >
                 {tab.label}
@@ -532,7 +532,7 @@ export const RulesSettingsPage: React.FC = () => {
             </HeritageForm>
           </div>
 
-          <div className="table-scroll rounded-[2px] border border-line">
+          <div className="table-scroll rounded-control border border-line">
             <table className="archival-table">
               <thead>
                 <tr>

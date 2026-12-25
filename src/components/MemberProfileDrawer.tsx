@@ -57,12 +57,12 @@ const HistoryItem: React.FC<{ entry: HistoryEntry; onOpenMember: (id: string) =>
   const [open, setOpen] = useState(false);
   return (
     <li className="relative border-l border-line pb-3 pl-4 last:pb-0">
-      <span className="absolute -left-[4.5px] top-[0.8rem] h-2 w-2 rotate-45 bg-action-fill" />
+      <span className="absolute -left-[4.5px] top-[0.8rem] h-2 w-2 rounded-full bg-action-fill" />
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="flex w-full items-start justify-between gap-2 rounded-[2px] px-2 py-1.5 text-left hover:bg-raised"
+        className="flex w-full items-start justify-between gap-2 rounded-control px-2 py-1.5 text-left hover:bg-raised"
       >
         <span className="min-w-0">
           <span className="block text-muted">
@@ -78,7 +78,7 @@ const HistoryItem: React.FC<{ entry: HistoryEntry; onOpenMember: (id: string) =>
         />
       </button>
       {open && (
-        <dl className="mx-2 mt-1 space-y-1 rounded-[2px] border border-line bg-well p-3">
+        <dl className="mx-2 mt-1 space-y-1 rounded-control border border-line bg-well p-3">
           {entry.details.map(([label, value]) => (
             <div key={label} className="flex justify-between gap-3">
               <dt className="shrink-0 text-muted">{label}</dt>
@@ -174,9 +174,9 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
         role="dialog"
         aria-modal="true"
         aria-label={`Hồ sơ thành viên ${member.hoTen}`}
-        className="lacquer-panel relative z-10 flex h-full w-full max-w-lg flex-col border-l border-line"
+        className="app-panel relative z-10 flex h-full w-full max-w-lg flex-col border-l border-line"
       >
-        <div className="flex items-start justify-between gap-3 border-b px-6 py-4 border-line bg-raised">
+        <div className="flex items-start justify-between gap-3 border-b px-6 py-4 border-line">
           <div className="flex min-w-0 items-start gap-3.5">
             <AncestralAvatar
               hoTen={member.hoTen}
@@ -205,7 +205,7 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
         </div>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
-          <dl className="grid grid-cols-2 gap-3 rounded-[2px] border border-line bg-well p-4">
+          <dl className="grid grid-cols-2 gap-3 rounded-control border border-line bg-well p-4">
             {facts.map(([label, value]) => (
               <div key={label}>
                 <dt className="text-muted">{label}</dt>
@@ -217,7 +217,7 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
           </dl>
 
           {death && (
-            <div className="rounded-[2px] border border-l-4 border-line border-l-line-strong bg-raised p-4">
+            <div className="rounded-control border border-line bg-raised p-4">
               <div className="mb-2 flex items-center gap-1.5 font-bold text-strong">
                 <Flower2 className="h-4 w-4 text-muted" /> Hồ sơ qua đời &amp; ngày giỗ
               </div>
@@ -234,7 +234,7 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
 
           <div>
             <h4 className={SECTION_TITLE}>Quan hệ huyết thống &amp; hôn nhân</h4>
-            <div className="divide-y divide-line rounded-[2px] border border-line bg-well">
+            <div className="divide-y divide-line rounded-control border border-line bg-well">
               <RelativeList
                 label="Cha / Mẹ"
                 people={parents}
@@ -262,7 +262,7 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
                 ['Tổng đã đóng quỹ', totalContributed],
                 ['Tổng đã nhận từ quỹ', totalReceived],
               ].map(([label, amount]) => (
-                <div key={label} className="rounded-[2px] border border-line bg-panel p-3">
+                <div key={label} className="rounded-control border border-line bg-panel p-3">
                   <div className="text-muted">{label}</div>
                   <div className="mt-0.5 text-base font-bold text-strong">
                     {formatVND(Number(amount))}
@@ -283,7 +283,7 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
           </div>
         </div>
 
-        <div className="space-y-2 border-t border-line bg-raised p-4">
+        <div className="space-y-2 border-t border-line p-4">
           <div className="grid grid-cols-2 gap-2 empty:hidden">
             {canAccess('xung-ho') && (
               <SecondaryButton

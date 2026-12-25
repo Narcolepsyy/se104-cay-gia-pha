@@ -25,7 +25,7 @@ import { solarIsoToLunar } from '../utils/lunar';
 import { playWoodClick } from '../utils/gameAudio';
 import { collectErrors, type FieldErrors } from '../utils/validate';
 import { HeritageForm, RequiredMark } from '../components/ui/Field';
-import { BrassCorner, HeritageSeal } from '../components/ui/HeritageArt';
+import { HeritageSeal } from '../components/ui/HeritageArt';
 import { FeedbackBanner } from '../components/ui/Primitives';
 import { PrimaryButton, SecondaryButton } from '../components/ui/actions';
 
@@ -161,8 +161,6 @@ export const LoginPage: React.FC = () => {
         className="fixed inset-0 z-[2] h-full w-full"
       />
 
-      <div className="silk-border-strip fixed left-0 right-0 top-0 z-30 h-[2px]" />
-
       <div className="relative z-10 flex min-h-screen flex-col justify-between">
         <header className="w-full border-b border-line bg-panel">
           <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-2 px-4 py-3 sm:px-8 lg:px-10">
@@ -179,7 +177,7 @@ export const LoginPage: React.FC = () => {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <div className="hidden items-center gap-2 rounded-[2px] border px-3 py-1 text-sm md:inline-flex border-line bg-field text-muted">
+              <div className="hidden items-center gap-2 rounded-control border px-3 py-1 text-sm md:inline-flex border-line bg-field text-muted">
                 <span>Hôm nay: {todayLunarLabel}</span>
               </div>
 
@@ -187,7 +185,7 @@ export const LoginPage: React.FC = () => {
                 type="button"
                 onClick={toggleTheme}
                 aria-label={isLight ? 'Chuyển sang nền tối' : 'Chuyển sang nền sáng'}
-                className="seal-press inline-flex items-center gap-1.5 rounded-[2px] border min-h-8 px-2.5 py-1 text-sm font-medium border-line bg-field text-normal hover:border-action hover:text-action"
+                className="seal-press inline-flex items-center gap-1.5 rounded-control border min-h-8 px-2.5 py-1 text-sm font-medium border-line bg-field text-normal hover:border-line-strong hover:bg-raised hover:text-strong"
               >
                 {isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
                 <span className="hidden sm:inline">{isLight ? 'Nền tối' : 'Nền sáng'}</span>
@@ -198,7 +196,7 @@ export const LoginPage: React.FC = () => {
                 onClick={() => setSoundEnabled(!soundEnabled)}
                 title={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
                 aria-label={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-                className="seal-press inline-flex items-center justify-center min-h-8 rounded-[2px] border p-1.5 border-line bg-field text-normal hover:border-action hover:text-action"
+                className="seal-press inline-flex items-center justify-center min-h-8 rounded-control border p-1.5 border-line bg-field text-normal hover:border-line-strong hover:bg-raised hover:text-strong"
               >
                 {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
               </button>
@@ -209,7 +207,7 @@ export const LoginPage: React.FC = () => {
         <main className="mx-auto grid w-full max-w-[1380px] flex-1 grid-cols-1 items-center gap-6 px-4 py-5 sm:px-8 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-8">
           <section className="hidden lg:col-span-7 lg:flex lg:h-full lg:flex-col lg:justify-between lg:py-4">
             {/* Chữ nằm trên nền đặc nên luôn đọc rõ dù ảnh phía sau sáng hay tối */}
-            <div className="animate-unfurl max-w-[520px] border-l-4 border-gold bg-panel px-7 py-6">
+            <div className="animate-unfurl max-w-[520px] rounded-panel bg-panel px-8 py-7 shadow-card">
               <h1 className="text-5xl font-bold leading-tight tracking-[0.02em] text-strong">
                 GIA PHẢ VIỆT
               </h1>
@@ -234,10 +232,10 @@ export const LoginPage: React.FC = () => {
                         setActiveChapter(idx as 0 | 1 | 2);
                       }}
                       aria-pressed={active}
-                      className={`seal-press inline-flex items-center gap-2 rounded-[2px] border px-3 py-1.5 text-sm font-medium ${
+                      className={`seal-press inline-flex items-center gap-2 rounded-control border px-3 py-1.5 text-sm font-medium ${
                         active
                           ? 'border-action-fill bg-action-fill text-on-fill'
-                          : 'border-line-strong bg-field text-normal hover:border-action hover:text-action'
+                          : 'border-line-strong bg-field text-normal hover:border-line-strong hover:bg-raised hover:text-strong'
                       }`}
                     >
                       <Icon className="h-4 w-4" />
@@ -247,13 +245,13 @@ export const LoginPage: React.FC = () => {
                 })}
               </div>
 
-              <div className="mt-2.5 rounded-[2px] border-l-4 border-action bg-panel px-4 py-2.5 text-strong">
+              <div className="mt-2.5 rounded-control bg-panel px-4 py-2.5 text-strong">
                 <p className="text-sm leading-relaxed">{currentChapter.detail}</p>
               </div>
             </div>
           </section>
 
-          <div className="border-l-4 border-gold bg-panel px-4 py-3 lg:hidden">
+          <div className="rounded-panel bg-panel px-5 py-3 lg:hidden">
             <h1 className="text-3xl font-bold text-strong">GIA PHẢ VIỆT</h1>
             <p className="text-sm text-normal">
               “Cây có cội mới trổ cành xanh ngọn, nước có nguồn mới bể rộng sông sâu”
@@ -264,12 +262,8 @@ export const LoginPage: React.FC = () => {
           <section className="mx-auto w-full max-w-[430px] lg:col-span-5 lg:ml-auto lg:mr-0">
             <div
               ref={formRef}
-              className="lacquer-panel animate-unfurl relative rounded-[3px] border border-line px-6 py-6 sm:px-8"
+              className="app-panel animate-unfurl relative rounded-panel border border-line px-6 py-6 sm:px-8"
             >
-              <BrassCorner position="tl" />
-              <BrassCorner position="tr" />
-              <BrassCorner position="bl" />
-              <BrassCorner position="br" />
 
               <div className="border-b pb-4 border-line">
                 <h2 className="text-2xl font-bold text-strong">Đăng nhập</h2>
@@ -394,14 +388,14 @@ export const LoginPage: React.FC = () => {
                           setError(null);
                           setFieldErrors({});
                         }}
-                        className={`seal-press group flex items-center gap-2.5 rounded-[2px] border px-2.5 py-2 text-left transition ${
+                        className={`seal-press group flex items-center gap-2.5 rounded-control border px-2.5 py-2 text-left transition ${
                           selected
                             ? 'border-action bg-action-soft text-strong'
-                            : 'border-line bg-field text-normal hover:border-action hover:bg-raised'
+                            : 'border-line bg-field text-normal hover:border-line-strong hover:bg-raised'
                         }`}
                       >
                         <div
-                          className={`hidden h-7 w-7 shrink-0 sm:flex items-center justify-center rounded-[2px] border ${
+                          className={`hidden h-7 w-7 shrink-0 sm:flex items-center justify-center rounded-control border ${
                             selected
                               ? 'border-action-fill bg-action-fill text-on-fill'
                               : 'border-line bg-raised text-muted'

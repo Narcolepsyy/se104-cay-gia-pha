@@ -39,8 +39,8 @@ export const AmbientInkCanvas: React.FC<{
     let tick = 0;
 
     const tokens = getComputedStyle(document.documentElement);
-    const gold = tokens.getPropertyValue('--gold');
-    const leaf = theme === 'twilight' ? gold : tokens.getPropertyValue('--action');
+    const gold = '#c9a45c';
+    const leaf = theme === 'twilight' ? gold : tokens.getPropertyValue('--success');
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();

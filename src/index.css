@@ -65,6 +65,9 @@
   --text-xs--line-height: 1.4;
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.5;
+  /* Khung lớn, rồi tới nút và ô nhập */
+  --radius-panel: 1rem;
+  --radius-control: 0.625rem;
 }
 
 /* Tên màu dùng trong giao diện. Giá trị sáng, tối đặt một lần ở hai khối bên dưới. */
@@ -79,8 +82,6 @@
 
   --color-action-fill: var(--action-fill);
   --color-action-hover: var(--action-hover);
-  --color-danger-fill: var(--danger-fill);
-  --color-danger-hover: var(--danger-hover);
   --color-on-fill: var(--on-fill);
 
   --color-page: var(--page);
@@ -95,71 +96,93 @@
 
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
-  --color-gold: var(--gold);
+  --color-branch: var(--branch);
+
+  --color-menu: var(--menu);
+  --color-menu-hover: var(--menu-hover);
+  --color-menu-line: var(--menu-line);
+  --color-menu-strong: var(--menu-strong);
+  --color-menu-text: var(--menu-text);
+  --color-menu-muted: var(--menu-muted);
+
+  --shadow-card: var(--shadow);
 }
 
 @layer base {
   :root {
     color-scheme: dark;
-    --strong: #f6f1e6;
-    --normal: #d3cabb;
-    --muted: #aa9f8d;
-    --action: #9fc0f2;
-    --success: #7bd4c2;
-    --warning: #ebc476;
-    --danger: #f59da1;
-    --action-fill: #2d5796;
-    --action-hover: #3768b0;
-    --danger-fill: #a3262c;
-    --danger-hover: #ba2f36;
+    --strong: #f4f1f0;
+    --normal: #cfc9c7;
+    --muted: #a59d9b;
+    --action: #f2958d;
+    --success: #7fd1a6;
+    --warning: #e8cb62;
+    --danger: #f5a462;
+    --action-fill: #b02a28;
+    --action-hover: #c43633;
     --on-fill: #ffffff;
-    --page: #0e1112;
-    --panel: #171715;
-    --raised: #22211e;
-    --well: #111211;
-    --field: #0c0d0d;
-    --action-soft: #18263d;
-    --success-soft: #142a26;
-    --warning-soft: #2a2112;
-    --danger-soft: #331517;
-    --line: #3b372f;
-    --line-strong: #7d7463;
-    --gold: #c9a45c;
-    --chart-1: #4a82d8;
+    --focus: #f4f1f0;
+    --page: #121111;
+    --panel: #1b1919;
+    --raised: #282525;
+    --well: #161515;
+    --field: #141313;
+    --action-soft: #371a19;
+    --success-soft: #12291e;
+    --warning-soft: #2b2510;
+    --danger-soft: #33200f;
+    --line: #353131;
+    --line-strong: #7f7674;
+    --branch: #6b6361;
+    --menu: #0c0b0b;
+    --menu-hover: #242020;
+    --menu-line: #2b2727;
+    --menu-strong: #f4f1f0;
+    --menu-text: #c9c2c0;
+    --menu-muted: #9b9290;
+    --chart-0: #d8605a;
+    --chart-1: #23ab85;
     --chart-2: #c29438;
-    --chart-3: #23ab85;
-    --shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+    --chart-3: #9a7fd0;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   }
 
   html[data-theme='light'] {
     color-scheme: light;
-    --strong: #1b1714;
-    --normal: #463c32;
-    --muted: #665a4c;
-    --action: #234b80;
-    --success: #1f5a50;
-    --warning: #7d4f0c;
-    --danger: #9b1f24;
-    --action-fill: #274f86;
-    --action-hover: #1b3b66;
-    --danger-fill: #9b1f24;
-    --danger-hover: #7d171c;
-    --page: #f2eee4;
-    --panel: #fbf9f4;
-    --raised: #ece7db;
-    --well: #f4f1e9;
-    --field: #fffefb;
-    --action-soft: #e6edf6;
-    --success-soft: #e4f0ed;
-    --warning-soft: #f8eed8;
-    --danger-soft: #fcefef;
-    --line: #d6cdba;
-    --line-strong: #95886f;
-    --gold: #a67c2e;
-    --chart-1: #2c5fa8;
+    --strong: #1d1918;
+    --normal: #474140;
+    --muted: #6a6260;
+    --action: #a61c1c;
+    --success: #1c6b45;
+    --warning: #6f5500;
+    --danger: #b0430a;
+    --action-fill: #a61c1c;
+    --action-hover: #861515;
+    --on-fill: #ffffff;
+    --focus: #1d1918;
+    --page: #f5f5f5;
+    --panel: #ffffff;
+    --raised: #efeeee;
+    --well: #f9f8f8;
+    --field: #ffffff;
+    --action-soft: #fbecea;
+    --success-soft: #e5f3eb;
+    --warning-soft: #fbf4d3;
+    --danger-soft: #fff1e6;
+    --line: #e5e2e1;
+    --line-strong: #8c8482;
+    --branch: #b3aba8;
+    --menu: #211c1c;
+    --menu-hover: #342d2d;
+    --menu-line: #3a3232;
+    --menu-strong: #ffffff;
+    --menu-text: #d6cfcd;
+    --menu-muted: #a89f9d;
+    --chart-0: #b83a35;
+    --chart-1: #0a9079;
     --chart-2: #b8791a;
-    --chart-3: #0a9079;
-    --shadow: 0 10px 28px rgba(42, 31, 18, 0.1);
+    --chart-3: #6f55a8;
+    --shadow: 0 1px 2px rgba(29, 25, 24, 0.06), 0 4px 16px rgba(29, 25, 24, 0.04);
   }
 
   html {
@@ -174,32 +197,13 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--action);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 }
 
-/* Nền giấy và khung */
-.xuan-paper {
-  background-color: var(--page);
-  background-image: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(39, 79, 134, 0.07) 0%, transparent 65%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
-}
-
-.handscroll-canvas {
-  background-color: var(--page);
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--gold) 7%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--gold) 7%, transparent) 1px, transparent 1px);
-  background-size: 40px 40px;
-}
-
-/* Đường viền vàng mảnh ở mép trên thanh đầu trang */
-.silk-border-strip {
-  background: linear-gradient(90deg, transparent, var(--gold) 30%, var(--gold) 70%, transparent);
-}
-
-.lacquer-panel {
+/* Khung nổi trên nền trang */
+.app-panel {
   background-color: var(--panel);
   box-shadow: var(--shadow);
 }
@@ -238,18 +242,6 @@
   }
 }
 
-@keyframes mist-drift {
-  0% {
-    transform: translateX(-1%) scale(1.01);
-  }
-  50% {
-    transform: translateX(1.2%) scale(1.03);
-  }
-  100% {
-    transform: translateX(-1%) scale(1.01);
-  }
-}
-
 .animate-unfurl {
   animation: scroll-unfurl 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
@@ -258,14 +250,9 @@
   animation: seal-stamp-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.animate-mist-drift {
-  animation: mist-drift 30s ease-in-out infinite alternate;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .animate-unfurl,
-  .animate-seal-in,
-  .animate-mist-drift {
+  .animate-seal-in {
     animation: none !important;
   }
 }
@@ -280,14 +267,14 @@
 }
 ::-webkit-scrollbar-thumb {
   background: var(--line-strong);
-  border-radius: 2px;
+  border-radius: 999px;
 }
 
 @layer components {
   .heritage-input {
     width: 100%;
-    min-height: 2.375rem;
-    border-radius: 2px;
+    min-height: 2.5rem;
+    border-radius: var(--radius-control);
     border: 1px solid var(--line-strong);
     background-color: var(--field);
     padding: 0.45rem 0.7rem;
@@ -300,8 +287,8 @@
   }
   .heritage-input:focus {
     outline: none;
-    border-color: var(--action);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--action) 35%, transparent);
+    border-color: var(--focus);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent);
   }
   .heritage-input:disabled,
   .heritage-input[readonly] {
@@ -321,6 +308,24 @@
     font-size: 0.875rem;
     font-weight: 600;
     color: var(--normal);
+  }
+
+  .field-group > legend {
+    float: left;
+    width: 100%;
+    margin-bottom: 0.75rem;
+  }
+  .field-group > legend + * {
+    clear: both;
+  }
+  .field-group + .field-group {
+    border-top: 1px solid var(--line);
+    padding-top: 1.25rem;
+  }
+
+  /* Trên nền menu tối, viền con trỏ phải sáng */
+  .menu :focus-visible {
+    outline-color: var(--menu-strong);
   }
 
   .required-mark,
@@ -347,7 +352,7 @@
     z-index: 25;
   }
   main {
-    --feedback-top: 3.15rem;
+    --feedback-top: 3.5rem;
   }
   [role='dialog'] {
     --feedback-top: 0px;
@@ -369,12 +374,13 @@
   }
   @media (min-width: 1366px) {
     .table-scroll {
-      --table-head-top: 3.15rem;
+      --table-head-top: 3.5rem;
       max-height: none;
-      overflow: visible;
+      overflow: clip;
+      border-radius: 0 0 var(--radius-panel) var(--radius-panel);
     }
     :has(> .feedback-banner) .table-scroll {
-      --table-head-top: calc(3.15rem + var(--feedback-height));
+      --table-head-top: calc(3.5rem + var(--feedback-height));
     }
   }
   /* Nút trong bảng nhận con trỏ bằng phím Tab thì không nấp dưới tên cột */
@@ -410,7 +416,7 @@
     border-top: 1px solid var(--line);
   }
   .archival-table tbody tr:hover {
-    background-color: color-mix(in srgb, var(--action) 5%, transparent);
+    background-color: var(--well);
   }
   .archival-table .cell-empty {
     padding-block: 2.5rem;
@@ -433,6 +439,10 @@
 }
 
 /* Cột, thanh của biểu đồ. Khi in, mỗi dãy có thêm kiểu nét riêng để phân biệt được trên giấy trắng đen. */
+/* 0 là biểu đồ chỉ có một dãy; 1 đến 3 giữ cố định cho từng loại số liệu */
+.chart-mark[data-series='0'] {
+  background: var(--chart-0);
+}
 .chart-mark[data-series='1'] {
   background: var(--chart-1);
 }
@@ -448,14 +458,14 @@
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
-  .chart-mark[data-series='1'] {
-    background: #274f86;
+  .chart-mark:is([data-series='0'], [data-series='1']) {
+    background: #3d3635;
   }
   .chart-mark[data-series='2'] {
-    background: repeating-linear-gradient(45deg, #b8791a 0 2px, #fff 2px 5px);
+    background: repeating-linear-gradient(45deg, #6a6260 0 2px, #fff 2px 5px);
   }
   .chart-mark[data-series='3'] {
-    background: #d5ebe6;
+    background: #e5e2e1;
   }
 }
 

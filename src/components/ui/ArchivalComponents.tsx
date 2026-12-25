@@ -25,17 +25,16 @@ export const AncestralAvatar: React.FC<{
   const toneClass = deceased
     ? 'border-line-strong bg-raised text-normal'
     : doi === 1 && !isSpouse
-      ? 'border-gold bg-warning-soft text-warning'
+      ? 'border-action bg-action-soft text-action'
       : isSpouse || gioiTinh === 'Nữ'
         ? 'border-line-strong bg-field text-normal'
-        : 'border-action bg-action-soft text-action';
+        : 'border-line-strong bg-raised text-strong';
 
   return (
     <div
       className={`relative inline-flex shrink-0 items-center justify-center rounded-full border font-bold select-none ${dims} ${toneClass}`}
       aria-hidden="true"
     >
-      <span className="pointer-events-none absolute inset-[2px] rounded-full border border-current/25" />
       <span>{initial}</span>
       {deceased && (
         <span
@@ -50,10 +49,10 @@ export const AncestralAvatar: React.FC<{
 };
 
 export const PedigreeLegendBar: React.FC = () => (
-  <div className="relative z-10 flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5 border-t border-line bg-raised px-5 py-2 text-xs text-normal sm:px-6">
+  <div className="relative z-10 flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5 border-t border-line bg-panel px-5 py-2 text-xs text-normal sm:px-6">
     <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
       <span className="inline-flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-full border border-action bg-action-soft" />
+        <span className="h-2.5 w-2.5 rounded-full bg-success" />
         Còn sống
       </span>
       <span className="inline-flex items-center gap-1.5 [&>svg]:text-muted">
@@ -65,7 +64,7 @@ export const PedigreeLegendBar: React.FC = () => (
         Vợ chồng
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="inline-block h-0.5 w-4 bg-gold" />
+        <span className="inline-block h-0.5 w-4 bg-branch" />
         Cha mẹ và con
       </span>
     </div>

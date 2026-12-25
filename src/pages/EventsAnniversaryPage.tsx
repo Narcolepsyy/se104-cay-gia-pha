@@ -405,7 +405,7 @@ export const EventsAnniversaryPage: React.FC = () => {
               {upcoming.map(({ ev, solarIso, days }) => (
                 <li
                   key={ev.maSuKien}
-                  className="flex items-center justify-between gap-2 rounded-[2px] border border-warning/40 bg-warning-soft px-3 py-2"
+                  className="flex items-center justify-between gap-2 rounded-control border border-warning/40 bg-warning-soft px-3 py-2"
                 >
                   <div className="min-w-0">
                     <div className="font-semibold [overflow-wrap:anywhere] text-strong">
@@ -439,7 +439,7 @@ export const EventsAnniversaryPage: React.FC = () => {
               {longevityCandidates.map((c) => (
                 <li
                   key={`${c.member.maThanhVien}-${c.milestone.maMocTuoi}`}
-                  className="flex items-center justify-between gap-2 rounded-[2px] border border-line bg-field px-3 py-2"
+                  className="flex items-center justify-between gap-2 rounded-control border border-line bg-field px-3 py-2"
                 >
                   <div className="min-w-0">
                     <div className="font-semibold [overflow-wrap:anywhere] text-strong">
@@ -514,7 +514,7 @@ export const EventsAnniversaryPage: React.FC = () => {
             </select>
           </Field>
 
-          <label className="flex cursor-pointer items-center gap-2 rounded-[2px] border border-line-strong bg-field px-3 py-2 text-sm font-medium text-strong">
+          <label className="flex cursor-pointer items-center gap-2 rounded-control border border-line-strong bg-field px-3 py-2 text-sm font-medium text-strong">
             <input
               type="checkbox"
               checked={onlyUpcoming}

@@ -9,7 +9,6 @@ import { createTreeApi, deleteTreeApi, exportTreeApi, updateTreeApi } from '../s
 import { AncestralHallIcon } from '../components/ui/ArchivalIcons';
 import { DeleteButton, ModalDialog } from '../components/ui/Dialog';
 import { Field, HeritageForm } from '../components/ui/Field';
-import { BrassCorner } from '../components/ui/HeritageArt';
 import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
 import {
   AddButton,
@@ -129,10 +128,9 @@ export const MultiTreePage: React.FC = () => {
       )}
 
       {/* Ancestral Hall Banner */}
-      <div className="lacquer-panel relative mb-6 flex flex-col items-center justify-between gap-4 overflow-hidden rounded-[3px] border border-line px-6 py-4 sm:flex-row">
-        <BrassCorner position="tl" />
+      <div className="app-panel relative mb-6 flex flex-col items-center justify-between gap-4 overflow-hidden rounded-panel border border-line px-6 py-4 sm:flex-row">
         <div className="max-w-xl relative z-10">
-          <div className="flex items-center gap-2 text-sm font-semibold text-action">
+          <div className="flex items-center gap-2 text-sm font-semibold text-strong">
             <AncestralHallIcon size={16} />
             <span>Đang lưu {db.cayGiaPha.length} cây gia phả</span>
           </div>
@@ -141,7 +139,7 @@ export const MultiTreePage: React.FC = () => {
             có thể chuyển đổi tức thời ngay trên thanh tiêu đề hoặc danh mục bên dưới.”
           </p>
         </div>
-        <div className="relative h-24 w-48 shrink-0 overflow-hidden rounded-[2px] border border-line">
+        <div className="relative h-24 w-48 shrink-0 overflow-hidden rounded-control border border-line">
           <img
             src={isLight ? '/art/login-game-stage-light.jpg' : '/art/login-game-stage.jpg'}
             alt="Minh họa Từ đường dòng họ"
@@ -163,10 +161,10 @@ export const MultiTreePage: React.FC = () => {
             <div
               key={tree.maCayGiaPha}
               data-row
-              className={`lacquer-panel relative flex flex-col justify-between rounded-[3px] border p-5 transition ${
+              className={`app-panel relative flex flex-col justify-between rounded-panel border p-5 transition ${
                 isActive
-                  ? 'border-line-strong border-l-4 border-l-action'
-                  : 'border-line hover:border-action'
+                  ? 'border-action ring-1 ring-action'
+                  : 'border-line hover:border-line-strong'
               }`}
             >
               <div>

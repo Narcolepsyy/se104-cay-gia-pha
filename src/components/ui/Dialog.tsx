@@ -41,9 +41,9 @@ const DialogPanel: React.FC<Omit<React.ComponentProps<typeof ModalDialog>, 'open
     >
       <div className="fixed inset-0 bg-black/60" onClick={close} />
       <div
-        className={`lacquer-panel animate-unfurl relative z-10 flex max-h-[94vh] w-full flex-col rounded-[3px] border border-line ${maxWidthClass}`}
+        className={`app-panel animate-unfurl relative z-10 flex max-h-[94vh] w-full flex-col rounded-panel border border-line ${maxWidthClass}`}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-line bg-raised px-6 py-3">
+        <div className="flex items-start justify-between gap-3 border-b border-line px-6 py-4">
           <div className="min-w-0">
             <h3 id={titleId} className="text-lg font-bold text-strong">
               {title}

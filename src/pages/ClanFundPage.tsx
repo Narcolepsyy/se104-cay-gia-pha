@@ -43,7 +43,6 @@ import { AncientCoinIcon } from '../components/ui/ArchivalIcons';
 import { ColumnChart } from '../components/ui/Charts';
 import { DeleteButton } from '../components/ui/Dialog';
 import { Field, HeritageForm, MoneyField } from '../components/ui/Field';
-import { BrassCorner } from '../components/ui/HeritageArt';
 import {
   FeedbackBanner,
   HeritageCard,
@@ -483,7 +482,7 @@ export const ClanFundPage: React.FC = () => {
       <ColumnChart
         title="Tồn quỹ cuối mỗi mốc thời gian"
         unit={unit}
-        series={[{ name: 'Tồn quỹ', color: 3 }]}
+        series={[{ name: 'Tồn quỹ', color: 0 }]}
         groups={flow.map(({ label, balance }) => ({ label, values: [balance / divisor] }))}
       />
     </>
@@ -642,9 +641,7 @@ export const ClanFundPage: React.FC = () => {
         }
       />
 
-      <div className="lacquer-panel relative mb-6 grid grid-cols-1 rounded-[3px] border border-line divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0">
-        <BrassCorner position="tl" />
-        <BrassCorner position="br" />
+      <div className="app-panel relative mb-6 grid grid-cols-1 rounded-panel border border-line divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0">
 
         <div className="px-5 py-3.5">
           <div className="flex items-center justify-between text-sm font-semibold text-muted">
@@ -673,7 +670,7 @@ export const ClanFundPage: React.FC = () => {
             <span>Số dư quỹ hiện tại</span>
             <AncientCoinIcon size={18} />
           </div>
-          <div className="mt-1 text-2xl font-bold tabular-nums text-action">
+          <div className="mt-1 text-2xl font-bold tabular-nums text-strong">
             {formatVND(fundSummary.balance)}
           </div>
           <div className="mt-1 text-sm text-muted">Không cho lập phiếu chi vượt số dư</div>

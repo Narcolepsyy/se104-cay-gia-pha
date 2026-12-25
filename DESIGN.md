@@ -1,6 +1,6 @@
 # Design System: Gia Phả Việt
 
-Visual system of **Hệ Thống Quản Lý Cây Gia Phả** (Nhóm 16, SE104.R11, UIT). The look is a quiet paper archive: neutral paper surfaces, one cool indigo for everything the user can act on, thin gold ornament, and a red seal as the logo.
+Visual system of **Hệ Thống Quản Lý Cây Gia Phả** (Nhóm 16, SE104.R11, UIT). The look is plain and modern: white rounded cards on a light grey page, a dark menu, and the red of the seal logo for everything the user can act on. No ornament.
 
 Values live in [`src/index.css`](./src/index.css). Pages use token classes (`text-strong`, `bg-panel`, `border-line`…); no page contains a hex colour.
 
@@ -12,25 +12,27 @@ Light is the default. `Alt+T` or the header button switches to dark. Both themes
 
 | Token | Role | Light | Dark |
 | :--- | :--- | :--- | :--- |
-| `strong` | Headings, names, amounts | `#1b1714` | `#f6f1e6` |
-| `normal` | Body and table text | `#463c32` | `#d3cabb` |
-| `muted` | Hints, units, secondary data | `#665a4c` | `#aa9f8d` |
-| `action` | Links, active menu and tabs, focus ring | `#234b80` | `#9fc0f2` |
-| `success`, `warning`, `danger` | State text, always with words | `#1f5a50`, `#7d4f0c`, `#9b1f24` | `#7bd4c2`, `#ebc476`, `#f59da1` |
-| `action-fill`, `danger-fill` | Filled buttons, with `on-fill` text | `#274f86`, `#9b1f24` | `#2d5796`, `#a3262c` |
-| `page`, `panel`, `raised`, `well`, `field` | Background, card, card header, inset, input | neutral paper | neutral black |
-| `line`, `line-strong` | Dividers, control borders (at least 3:1) | `#d6cdba`, `#95886f` | `#3b372f`, `#7d7463` |
-| `gold` | Ornament and pedigree lines only | `#a67c2e` | `#c9a45c` |
+| `strong` | Headings, names, amounts | `#1d1918` | `#f4f1f0` |
+| `normal` | Body and table text | `#474140` | `#cfc9c7` |
+| `muted` | Hints, units, secondary data | `#6a6260` | `#a59d9b` |
+| `action` | Links, active tabs | `#a61c1c` | `#f2958d` |
+| `action-fill` | Main buttons and the active menu item, with `on-fill` text | `#a61c1c` | `#b02a28` |
+| `success`, `warning`, `danger` | State text, always with words | `#1c6b45`, `#6f5500`, `#b0430a` | `#7fd1a6`, `#e8cb62`, `#f5a462` |
+| `page`, `panel`, `raised`, `well`, `field` | Background, card, table head, inset, input | neutral grey and white | neutral black |
+| `line`, `line-strong` | Dividers, control borders (at least 3:1) | `#e5e2e1`, `#8c8482` | `#353131`, `#7f7674` |
+| `branch` | Pedigree lines | `#b3aba8` | `#6b6361` |
+| `menu*` | Side menu, dark in both themes | `#211c1c` | `#0c0b0b` |
 
-- Indigo is the only action and selection colour. Green is only for a good state (saved, living, paid), always with words.
-- Red is for the seal logo, deleting (or restoring over data) and errors. Never for headings, dates or numbers.
+- Logo red is the only action and selection colour. It fills small areas (buttons, the active menu item), never a page or card background, and is never used for body text or amounts.
+- Because the main colour is red, deleting and errors use burnt orange (`danger`) instead. A delete button is always an outline with a bin icon and is never filled, so it cannot be mistaken for the main button.
+- Green is only for a good state (saved, living, paid), always with words. The focus ring is near-black or near-white so it also shows on red.
 - All text is at least 4.5:1 on its background. Text over a picture sits on an opaque panel.
 
 ## 3. Typography
 
 - One family, **Be Vietnam Pro**, on screen and on paper. Eight subset files (400–700, Latin and Vietnamese) are bundled in `src/assets/fonts`, so no internet is needed. `them-so-deu-cot.py` in the same folder is the script that added equal-width digits (`tnum`) to them; tables and amounts use it.
 - Table, form and button text is 14 px or more; nothing is below 12 px at the default zoom of the pedigree. "Chữ lớn" scales the root from 16 px to 18 px and everything follows.
-- Headings use sentence case. No all-caps labels except menu groups and printed titles.
+- Headings use sentence case. No all-caps labels except printed titles.
 
 ## 4. Shared components (`src/components/ui`)
 
@@ -67,7 +69,7 @@ Do not write a page-level button for an action that already has a component: tex
 
 Plain HTML and CSS bars, no chart library. Each chart has a title and the unit. A single series has its value on top of each bar; two or more series have a legend with the values in rows under the axis.
 
-- Series colours are fixed per meaning: 1 for births, income and single-series charts; 2 for marriages and expenses; 3 for deaths and balance (`--chart-1..3`). They pass the colour-blind and contrast checks on both panels.
+- Series colours are fixed per meaning: red for single-series charts (`--chart-0`); teal for births and income, gold for marriages and expenses, violet for deaths and balance (`--chart-1..3`). They pass the colour-blind and contrast checks on both panels.
 - Long ranges are grouped (5, 10, 20 years; months, quarters, years for the fund). The report states the grouping under the chart.
 - The gap between groups is at least three times the gap between bars of one group. Narrow screens scroll the chart sideways instead of squeezing it.
 - Fund charts pick nghìn, triệu or tỷ đồng from the largest amount, and only cover the chosen dates: a balance bar is the balance at the end of its part of the range.
@@ -79,10 +81,11 @@ Plain HTML and CSS bars, no chart library. Each chart has a title and the unit. 
 
 ## 7. Motion and sound
 
-Panels fade in (`animate-unfurl`), and leaves or embers drift behind the login page and the pedigree (`AmbientInkCanvas`). Both stop under `prefers-reduced-motion`. Sound cues (`gameAudio.ts`) can be muted in the header.
+Panels fade in (`animate-unfurl`), and leaves or embers drift behind the login page (`AmbientInkCanvas`). Both stop under `prefers-reduced-motion`. Sound cues (`gameAudio.ts`) can be muted in the header.
 
 ## 8. Layout
 
-- **Desktop (1280 px and wider)**: menu rail, top bar, content up to about 1360 px. Tables fit 1366 px without sideways scrolling.
+- **Desktop (1280 px and wider)**: dark menu with an icon and a short label per screen (`components/layout/menu.ts`; the shortcut is in the tooltip and the `F1` dialog), top bar, content up to about 1360 px. Tables fit 1366 px without sideways scrolling.
+- **Shape**: cards use `rounded-panel` (16 px), buttons and inputs `rounded-control` (10 px), badges are pills.
 - **Pedigree**: detailed plaques at a readable zoom; "Xem toàn cây" switches to name-only plaques and hides the right column so the whole tree fits. Searching scrolls to the first match and marks it; Enter or the Người trước, Người kế tiếp buttons step through the rest. Longevity feasts and the family note sit below the tree.
 - **Mobile (390 px)**: menu drawer, bottom bar, stacked forms; wide tables scroll inside their card.

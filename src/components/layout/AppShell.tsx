@@ -2,13 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarHeart,
   ChevronDown,
-  GitBranch,
   GitCompareArrows,
   Keyboard,
   KeyRound,
   LogOut,
   Menu,
   Moon,
+  Network,
   Sun,
   Type,
   UserPlus,
@@ -27,23 +27,12 @@ import { isTyping, SCREEN_KEYS, screenOfKey } from '../../utils/shortcuts';
 import { CloseButton } from '../ui/actions';
 import { HeritageSeal } from '../ui/HeritageArt';
 import { FeedbackBanner } from '../ui/Primitives';
+import { MENU_GROUPS, MENU_ITEMS } from './menu';
 import { PasswordDialog } from './PasswordDialog';
-import { Keys, ShortcutsDialog } from './ShortcutsDialog';
-
-const MENU_GROUPS: Array<{
-  key: 'tong-quan' | 'ho-so' | 'van-hoa-quy' | 'tra-cuu' | 'quan-tri';
-  numeral: string;
-  label: string;
-}> = [
-  { key: 'tong-quan', numeral: 'I', label: 'PHẢ HỆ & TỔNG QUAN' },
-  { key: 'ho-so', numeral: 'II', label: 'HỒ SƠ NHÂN ĐINH' },
-  { key: 'van-hoa-quy', numeral: 'III', label: 'VĂN HÓA & QUỸ HỌ' },
-  { key: 'tra-cuu', numeral: 'IV', label: 'TRA CỨU & BÁO CÁO' },
-  { key: 'quan-tri', numeral: 'V', label: 'QUẢN TRỊ HỆ THỐNG' },
-];
+import { ShortcutsDialog } from './ShortcutsDialog';
 
 const MOBILE_TABS: Array<{ id: ScreenId; label: string; icon: React.ReactNode }> = [
-  { id: 'dashboard', label: 'Phả đồ', icon: <GitBranch className="h-4 w-4" /> },
+  { id: 'dashboard', label: 'Phả đồ', icon: <Network className="h-4 w-4" /> },
   { id: 'tiep-nhan', label: 'Tiếp nhận', icon: <UserPlus className="h-4 w-4" /> },
   { id: 'su-kien', label: 'Lịch giỗ', icon: <CalendarHeart className="h-4 w-4" /> },
   { id: 'quy-dong-ho', label: 'Quỹ họ', icon: <Wallet className="h-4 w-4" /> },
@@ -57,10 +46,10 @@ const HeaderButton: React.FC<
   <button
     {...props}
     type="button"
-    className={`seal-press inline-flex min-h-8 items-center gap-1.5 rounded-[2px] border px-2 py-1 text-sm font-medium hover:border-action hover:text-action ${
+    className={`seal-press inline-flex min-h-8 items-center gap-1.5 rounded-control border px-2 py-1 text-sm font-medium hover:border-line-strong hover:bg-raised hover:text-strong ${
       props['aria-pressed']
         ? 'border-action bg-action-soft text-action'
-        : 'border-line bg-field text-normal'
+        : 'border-transparent bg-transparent text-normal'
     } ${className}`}
   >
     {icon}
@@ -84,7 +73,7 @@ const MobileMenu: React.FC<{ onClose: () => void; children: React.ReactNode }> =
       className="no-print fixed inset-0 z-50 flex lg:hidden"
     >
       <div className="fixed inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative z-10 flex h-full w-[18.5rem] max-w-[88vw] flex-col border-r border-line bg-panel">
+      <div className="relative z-10 flex h-full w-[18.5rem] max-w-[88vw] menu flex-col bg-menu">
         <div className="flex justify-end px-3 pt-3">
           <CloseButton onClick={onClose} />
         </div>
@@ -192,17 +181,17 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   }, []);
 
   const renderSidebarContent = () => (
-    <div className="flex h-full flex-col justify-between bg-panel text-strong">
-      <div className="flex-1 overflow-y-auto px-3 py-2.5">
-        <div className="flex items-center gap-3 border-b border-line pb-2.5">
+    <div className="flex h-full flex-col justify-between bg-menu text-menu-strong">
+      <div className="flex-1 overflow-y-auto px-3 py-3.5">
+        <div className="flex items-center gap-3 px-2">
           <HeritageSeal size="sm" />
           <div className="min-w-0">
             <div className="text-base font-bold leading-tight">Thư Tàng Gia Phả</div>
-            <div className="text-xs text-muted">Quản lý cây gia phả dòng họ</div>
+            <div className="text-xs text-menu-muted">Quản lý cây gia phả</div>
           </div>
         </div>
 
-        <nav aria-label="Mục lục" className="mt-2 space-y-1.5">
+        <nav aria-label="Mục lục" className="mt-4 space-y-2">
           {MENU_GROUPS.map((group) => {
             const items = db.chucNang.filter(
               (cn) => cn.nhomMenu === group.key && canAccess(cn.maChucNang)
@@ -211,33 +200,31 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
             return (
               <div key={group.key}>
-                <div className="flex items-center gap-1.5 px-2 text-xs font-semibold tracking-[0.06em] text-muted">
-                  <span>{group.numeral}.</span>
-                  <span>{group.label}</span>
-                </div>
+                <div className="px-3 pb-1 text-xs font-semibold text-menu-muted">{group.label}</div>
                 <ul>
                   {items.map((item) => {
                     const isActive = activeScreen === item.maChucNang;
+                    const { icon: Icon, label } = MENU_ITEMS[item.maChucNang];
+                    const key = SCREEN_KEYS[item.maChucNang];
                     return (
                       <li key={item.maChucNang}>
                         <button
                           type="button"
                           aria-current={isActive ? 'page' : undefined}
+                          aria-keyshortcuts={`Alt+${key}`}
+                          title={`${item.tenChucNang} (Alt+${key})`}
                           onClick={() => {
                             navigate(item.maChucNang);
                             setMobileOpen(false);
                           }}
-                          className={`flex w-full items-center gap-2 rounded-[2px] border-l-[3px] py-1 pl-2 pr-1 text-left text-sm ${
+                          className={`flex w-full items-center gap-3 rounded-control px-3 py-1.5 text-left text-sm ${
                             isActive
-                              ? 'border-action bg-action-soft font-bold text-action'
-                              : 'border-transparent text-normal hover:bg-raised hover:text-strong'
+                              ? 'bg-action-fill font-semibold text-on-fill'
+                              : 'font-medium text-menu-text hover:bg-menu-hover hover:text-menu-strong'
                           }`}
                         >
-                          <span className="flex-1 leading-snug">{item.tenChucNang}</span>
-                          <Keys
-                            keys={['Alt', SCREEN_KEYS[item.maChucNang]]}
-                            className="hidden !gap-0.5 lg:inline-flex [&>kbd]:min-w-5 [&>kbd]:border-line [&>kbd]:px-1 [&>kbd]:py-0 [&>kbd]:font-normal"
-                          />
+                          <Icon className="h-[1.125rem] w-[1.125rem] shrink-0" />
+                          <span className="leading-snug">{label}</span>
                         </button>
                       </li>
                     );
@@ -249,12 +236,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </nav>
       </div>
 
-      <div className="border-t border-line bg-raised px-4 py-2 text-sm">
-        <div className="font-semibold leading-snug [overflow-wrap:anywhere]">
+      <div className="border-t border-menu-line px-5 py-3 text-sm">
+        <div className="truncate font-semibold leading-snug" title={currentUser?.hoTenHienThi}>
           {currentUser?.hoTenHienThi || currentUser?.tenDangNhap}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <span className="text-xs text-muted">{roleObj?.tenNhomQuyen ?? 'Người dùng'}</span>
+          <span className="text-xs text-menu-muted">{roleObj?.tenNhomQuyen ?? 'Người dùng'}</span>
           {currentUser && currentUser.maNhomQuyen !== 'NQ_GUEST' && (
             <button
               type="button"
@@ -262,7 +249,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 setMobileOpen(false);
                 setPasswordOpen(true);
               }}
-              className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-action underline-offset-4 hover:underline"
+              className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-menu-text underline-offset-4 hover:text-menu-strong hover:underline"
             >
               <KeyRound className="h-3.5 w-3.5" />
               Đổi mật khẩu
@@ -275,7 +262,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   return (
     <div className="flex min-h-screen bg-page text-strong">
-      <aside className="no-print sticky top-0 hidden h-screen w-[17.5rem] shrink-0 border-r border-line lg:block">
+      <aside className="no-print sticky top-0 hidden h-screen menu w-64 shrink-0 lg:block">
         {renderSidebarContent()}
       </aside>
 
@@ -284,14 +271,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print sticky top-0 z-30 border-b border-line bg-panel">
-          <div className="silk-border-strip h-[2px] w-full" />
-          <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-6">
+        <header className="no-print sticky top-0 z-30 bg-panel shadow-[0_1px_0_var(--line)]">
+          <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-6">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="shrink-0 rounded-[2px] border border-line-strong bg-field p-1.5 lg:hidden"
+                className="shrink-0 rounded-control border border-line-strong bg-field p-1.5 lg:hidden"
                 aria-label="Mở mục lục"
               >
                 <Menu className="h-4 w-4" />
@@ -328,7 +314,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 title="Đổi nền sáng, nền tối (Alt+T)"
                 aria-label={isLight ? 'Chuyển sang nền tối' : 'Chuyển sang nền sáng'}
                 icon={isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-                labelClass="hidden xl:inline"
+                labelClass="hidden"
               >
                 {isLight ? 'Nền tối' : 'Nền sáng'}
               </HeaderButton>
@@ -357,7 +343,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 aria-label="Phím tắt"
                 className="hidden sm:inline-flex"
                 icon={<Keyboard className="h-4 w-4" />}
-                labelClass="hidden lg:inline"
+                labelClass="hidden"
               >
                 Phím tắt
               </HeaderButton>
@@ -391,7 +377,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           className={
             isTreeScreen
               ? 'animate-unfurl flex min-w-0 flex-1 flex-col pb-16 lg:pb-0'
-              : 'animate-unfurl xuan-paper flex-1 px-4 py-5 pb-20 sm:px-8 lg:pb-8'
+              : 'animate-unfurl flex-1 px-4 py-6 pb-20 sm:px-8 lg:pb-8'
           }
         >
           {isTreeScreen ? children : <div className="mx-auto max-w-[1280px]">{children}</div>}
