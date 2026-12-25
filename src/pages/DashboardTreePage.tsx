@@ -313,7 +313,10 @@ export const DashboardTreePage: React.FC = () => {
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
-  /** Tỉ lệ để cây vừa chiều ngang khung (`whole`: cả chiều cao), không nhỏ hơn `minZoom`. */
+  /**
+   * Tỉ lệ để cây vừa chiều ngang khung (`whole`: cả chiều cao), không nhỏ hơn `minZoom`.
+   * Cây nhỏ được phóng to quá 100% khi vẫn còn lọt trọn trong khung.
+   */
   const fittingZoom = (minZoom: number, whole = false) => {
     const frame = scrollContainerRef.current;
     const tree = treeContentRef.current;
@@ -324,11 +327,11 @@ export const DashboardTreePage: React.FC = () => {
     const box = tree.getBoundingClientRect();
     const freeHeight =
       frame.clientHeight - parseFloat(frameStyle.paddingTop) - parseFloat(frameStyle.paddingBottom);
-    const ratio = Math.min(
-      free / (box.width / zoom),
-      whole ? freeHeight / (box.height / zoom) : Infinity
-    );
-    return Math.min(1, Math.max(minZoom, Math.floor(ratio * 100) / 100));
+    const byWidth = free / (box.width / zoom);
+    const byBoth = Math.min(byWidth, freeHeight / (box.height / zoom));
+    const largest = Math.min(MAX_ZOOM, Math.max(1, byBoth));
+    const ratio = Math.floor((whole ? byBoth : byWidth) * 100) / 100;
+    return Math.min(largest, Math.max(minZoom, ratio));
   };
 
   const toggleOverview = () => {
@@ -934,6 +937,7 @@ export const DashboardTreePage: React.FC = () => {
         )}
       </section>
       <section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div aria-hidden="true" className="tree-scenery no-print" />
         <div className="no-print relative z-10 flex flex-wrap items-center justify-end gap-3 px-6 pb-2 pt-4">
           <h2 className="sr-only">Phả đồ huyết thống</h2>
           <div className="flex flex-wrap items-center gap-2 text-sm">

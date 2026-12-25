@@ -278,6 +278,19 @@
   }
 }
 
+/* Tranh núi và nhà thờ họ chìm dưới phả đồ. Ảnh chỉ là khuôn, màu mực lấy theo nền sáng, tối. */
+.tree-scenery {
+  position: absolute;
+  inset: 0 0 2.25rem;
+  pointer-events: none;
+  background-color: var(--carved);
+  opacity: 0.34;
+  mask: url('/art/shanshui-ink.webp') center bottom / max(100%, 60rem) auto no-repeat;
+}
+html[data-theme='dark'] .tree-scenery {
+  opacity: 0.3;
+}
+
 /* Thanh cuộn */
 ::-webkit-scrollbar {
   width: 8px;
