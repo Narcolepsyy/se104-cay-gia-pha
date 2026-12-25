@@ -278,17 +278,12 @@
   }
 }
 
-/* Trang đăng nhập như mặt con dấu: tranh in chìm trên nền đỏ son, tên ứng dụng để trắng không khung */
+/* Trang đăng nhập như mặt con dấu: nền đỏ son trơn, chữ trắng */
 .login-scene {
   background-color: #a61c1c;
 }
 html[data-theme='dark'] .login-scene {
   background-color: #5c1414;
-}
-.login-scene img {
-  filter: grayscale(1) contrast(1.25) brightness(1.08);
-  mix-blend-mode: multiply;
-  opacity: 0.62;
 }
 
 /* Tranh núi và nhà thờ họ chìm dưới phả đồ. Ảnh chỉ là khuôn, màu mực lấy theo nền sáng, tối. */

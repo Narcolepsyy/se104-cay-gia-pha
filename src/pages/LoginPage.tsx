@@ -15,7 +15,6 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
-import { AmbientInkCanvas } from '../components/ui/AmbientInkCanvas';
 import { todayIso } from '../utils/format';
 import { focusFirstField } from '../utils/revealForm';
 import { solarIsoToLunar } from '../utils/lunar';
@@ -64,19 +63,12 @@ export const LoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
-  const [parallax, setParallax] = useState({ x: 0, y: 0 });
 
   const todayLunarLabel = useMemo(() => {
     const l = solarIsoToLunar(todayIso());
     if (!l) return '';
     return `${String(l.day).padStart(2, '0')}/${String(l.month).padStart(2, '0')} âm lịch, năm ${l.year}`;
   }, []);
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const nx = (e.clientX / window.innerWidth - 0.5) * 2;
-    const ny = (e.clientY / window.innerHeight - 0.5) * 2;
-    setParallax({ x: -nx * 10, y: -ny * 6 });
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,27 +105,7 @@ export const LoginPage: React.FC = () => {
   useEffect(() => focusFirstField(formRef.current), []);
 
   return (
-    <div
-      onMouseMove={handleMouseMove}
-      className="relative min-h-screen w-full overflow-x-hidden transition-colors duration-300 bg-page text-strong"
-    >
-      <div className="login-scene pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <img
-          src="/art/login-game-stage-light.jpg"
-          alt=""
-          className="h-[106%] w-[106%] max-w-none -left-[3%] -top-[3%] relative object-cover object-[28%_center] lg:object-center transition-transform duration-300 ease-out select-none"
-          style={{
-            transform: `translate3d(${parallax.x}px, ${parallax.y}px, 0) scale(1.02)`,
-          }}
-        />
-      </div>
-
-      <AmbientInkCanvas
-        theme="twilight"
-        count={18}
-        className="fixed inset-0 z-[2] h-full w-full"
-      />
-
+    <div className="login-scene relative min-h-screen w-full overflow-x-hidden transition-colors duration-300 text-strong">
       <div className="relative z-10 flex min-h-screen flex-col justify-between">
         <header className="w-full border-b border-line bg-panel">
           <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-2 px-4 py-3 sm:px-8 lg:px-10">
@@ -178,27 +150,16 @@ export const LoginPage: React.FC = () => {
         </header>
 
         <main className="mx-auto grid w-full max-w-[1380px] flex-1 grid-cols-1 items-center gap-6 px-4 py-5 sm:px-8 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-8">
-          <section className="hidden lg:col-span-7 lg:flex lg:h-full lg:flex-col lg:justify-between lg:py-4">
-            <div className="animate-unfurl text-white max-w-[560px] px-2 py-7">
-              <h1>
-                <SealTitle className="w-full max-w-[500px]" />
-              </h1>
-              <p className="mt-5 text-lg font-medium leading-relaxed">
-                “Cây có cội mới trổ cành xanh ngọn
-                <br />
-                Nước có nguồn mới bể rộng sông sâu”
-              </p>
-            </div>
-          </section>
-
-          <div className="px-2 text-white py-2 lg:hidden">
+          <section className="animate-unfurl flex flex-col items-center text-center text-white lg:col-span-7">
             <h1>
-              <SealTitle className="w-56" />
+              <SealTitle className="w-36 lg:w-[380px]" />
             </h1>
-            <p className="mt-3 text-sm font-medium">
-              “Cây có cội mới trổ cành xanh ngọn, nước có nguồn mới bể rộng sông sâu”
+            <p className="mt-4 text-sm font-medium leading-relaxed lg:mt-7 lg:text-lg">
+              “Cây có cội mới trổ cành xanh ngọn
+              <br />
+              Nước có nguồn mới bể rộng sông sâu”
             </p>
-          </div>
+          </section>
 
           {/* Khung đăng nhập */}
           <section className="mx-auto w-full max-w-[430px] lg:col-span-5 lg:ml-auto lg:mr-0">
