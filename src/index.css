@@ -278,6 +278,14 @@
   }
 }
 
+/* Chữ khắc màu son; nền tối dùng đỏ sáng hơn cho dễ đọc */
+.seal-title {
+  color: var(--action);
+}
+html[data-theme='dark'] .seal-title {
+  color: var(--chart-0);
+}
+
 /* Tranh núi và nhà thờ họ chìm dưới phả đồ. Ảnh chỉ là khuôn, màu mực lấy theo nền sáng, tối. */
 .tree-scenery {
   position: absolute;

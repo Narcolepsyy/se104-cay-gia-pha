@@ -80,6 +80,34 @@ export const carvePath = (
     .join('L')}Z`;
 };
 
+/**
+ * Khắc một hình nhiều góc bất kỳ, như nét chữ trên con dấu: mỗi cạnh chia thành nhát ngắn lệch ra vào
+ * tối đa `rough`, mỗi góc bị vát một đoạn `corner`.
+ */
+export function carveOutline(
+  corners: ReadonlyArray<readonly [number, number]>,
+  seed: number,
+  { corner, rough, step }: { corner: number; rough: number; step: number }
+): string {
+  const random = sequence(seed);
+  const points: string[] = [];
+  corners.forEach(([x1, y1], i) => {
+    const [x2, y2] = corners[(i + 1) % corners.length];
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    const [dx, dy] = [(x2 - x1) / length, (y2 - y1) / length];
+    const cuts = Math.max(1, Math.round((length - corner * 2) / step));
+    for (let cut = 0; cut <= cuts; cut++) {
+      const wander = cut > 0 && cut < cuts ? (random() - 0.5) * 0.6 : 0;
+      const along = corner + ((length - corner * 2) * (cut + wander)) / cuts;
+      const out = (random() - 0.5) * 2 * rough;
+      points.push(
+        `${(x1 + dx * along + dy * out).toFixed(1)} ${(y1 + dy * along - dx * out).toFixed(1)}`
+      );
+    }
+  });
+  return `M${points.join('L')}Z`;
+}
+
 const VARIANTS = 6;
 const variants = (options: CarveOptions, offset = 0) =>
   Array.from({ length: VARIANTS }, (_, i) => carve(offset + i * 7, options));

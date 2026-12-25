@@ -23,6 +23,7 @@ import { playWoodClick } from '../utils/gameAudio';
 import { collectErrors, type FieldErrors } from '../utils/validate';
 import { HeritageForm, RequiredMark } from '../components/ui/Field';
 import { HeritageSeal } from '../components/ui/HeritageArt';
+import { SealTitle } from '../components/ui/SealTitle';
 import { FeedbackBanner } from '../components/ui/Primitives';
 import { PrimaryButton, SecondaryButton } from '../components/ui/actions';
 
@@ -182,10 +183,10 @@ export const LoginPage: React.FC = () => {
           <section className="hidden lg:col-span-7 lg:flex lg:h-full lg:flex-col lg:justify-between lg:py-4">
             {/* Chữ nằm trên nền đặc nên luôn đọc rõ dù ảnh phía sau sáng hay tối */}
             <div className="animate-unfurl app-panel max-w-[520px] rounded-panel border border-line px-8 py-7">
-              <h1 className="text-5xl font-bold leading-tight tracking-[0.02em] text-strong">
-                GIA PHẢ VIỆT
+              <h1 className="seal-title">
+                <SealTitle className="w-full max-w-[420px]" />
               </h1>
-              <p className="mt-2 text-base leading-relaxed text-normal">
+              <p className="mt-4 text-base leading-relaxed text-normal">
                 “Cây có cội mới trổ cành xanh ngọn
                 <br />
                 Nước có nguồn mới bể rộng sông sâu”
@@ -194,8 +195,10 @@ export const LoginPage: React.FC = () => {
           </section>
 
           <div className="app-panel rounded-panel border border-line px-5 py-3 lg:hidden">
-            <h1 className="text-3xl font-bold text-strong">GIA PHẢ VIỆT</h1>
-            <p className="text-sm text-normal">
+            <h1 className="seal-title">
+              <SealTitle className="w-56" />
+            </h1>
+            <p className="mt-2 text-sm text-normal">
               “Cây có cội mới trổ cành xanh ngọn, nước có nguồn mới bể rộng sông sâu”
             </p>
           </div>
@@ -206,7 +209,6 @@ export const LoginPage: React.FC = () => {
               ref={formRef}
               className="app-panel animate-unfurl relative rounded-panel border border-line px-6 py-6 sm:px-8"
             >
-
               <div className="border-b pb-4 border-line">
                 <h2 className="text-2xl font-bold text-strong">Đăng nhập</h2>
               </div>
