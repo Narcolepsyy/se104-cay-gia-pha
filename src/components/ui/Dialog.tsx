@@ -4,7 +4,7 @@ import { Trash2 } from 'lucide-react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { guardUnsaved, registerUnsavedPrompt } from '../../utils/unsaved';
 import { FEEDBACK_STYLES } from './Primitives';
-import { Button, CancelButton, CloseButton, DangerButton } from './actions';
+import { Button, CloseButton, DangerButton } from './actions';
 
 /**
  * Hộp thoại dùng chung. X ở góc trên phải; nội dung tự đặt nút Hủy hoặc Đóng ở góc dưới phải.
@@ -146,7 +146,7 @@ const FeedbackPanel: React.FC<React.ComponentProps<typeof FeedbackDialog>> = ({
   );
 };
 
-/** Hỏi lại trước một việc khó lấy lại. Con trỏ đặt ở nút an toàn, `confirm` là nút làm thật. */
+/** Hỏi lại trước một việc khó lấy lại. Con trỏ đặt ở nút an toàn (không biểu tượng, vì ✕ đã là nút Đóng); `confirm` là nút làm thật. */
 export const ConfirmDialog: React.FC<{
   open: boolean;
   title: string;
@@ -154,14 +154,14 @@ export const ConfirmDialog: React.FC<{
   cancelLabel?: string;
   confirm: React.ReactNode;
   onClose: () => void;
-}> = ({ open, title, message, cancelLabel, confirm, onClose }) => (
+}> = ({ open, title, message, cancelLabel = 'Hủy', confirm, onClose }) => (
   <ModalDialog open={open} onClose={onClose} title={title} maxWidthClass="max-w-md">
     <div className="space-y-5">
       <div className="space-y-3 text-sm leading-relaxed text-normal">{message}</div>
       <div className="flex justify-end gap-2 border-t border-line pt-4">
-        <CancelButton data-autofocus="" onClick={onClose}>
+        <Button tone="secondary" data-autofocus="" onClick={onClose}>
           {cancelLabel}
-        </CancelButton>
+        </Button>
         {confirm}
       </div>
     </div>
