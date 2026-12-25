@@ -12,15 +12,15 @@ Light is the default. `Alt+T` or the header button switches to dark. Both themes
 
 | Token | Role | Light | Dark |
 | :--- | :--- | :--- | :--- |
-| `strong` | Headings, names, amounts | `#1d1918` | `#f4f1f0` |
-| `normal` | Body and table text | `#474140` | `#cfc9c7` |
-| `muted` | Hints, units, secondary data | `#6a6260` | `#a59d9b` |
+| `strong` | Headings, names, amounts | `#2a1a14` | `#f4f1f0` |
+| `normal` | Body and table text | `#4a3d31` | `#cfc9c7` |
+| `muted` | Hints, units, secondary data | `#675a48` | `#a59d9b` |
 | `action` | Links, active tabs | `#a61c1c` | `#f2958d` |
 | `action-fill` | Main buttons and the active menu item, with `on-fill` text | `#a61c1c` | `#b02a28` |
 | `success`, `warning`, `danger` | State text, always with words | `#1c6b45`, `#6f5500`, `#b0430a` | `#7fd1a6`, `#e8cb62`, `#f5a462` |
-| `page`, `panel`, `raised`, `well`, `field` | Background, card, table head, inset, input | neutral grey and white | neutral black |
-| `line`, `line-strong` | Dividers, control borders (at least 3:1) | `#e5e2e1`, `#8c8482` | `#353131`, `#7f7674` |
-| `carved`, `branch` | Pedigree plaque frames, pedigree lines | `#564b49`, `#857a77` | `#a39895`, `#8a7f7c` |
+| `page`, `panel`, `raised`, `well`, `field` | Background, card, table head, inset, input | aged paper: ivory page `#fcf7ec`, cards and menu `#f4e9d3`, inputs `#fdf9f0` | warm brown-black |
+| `line`, `line-strong` | Dividers, control borders (at least 3:1) | `#d9c8a6`, `#8a7657` | `#4a332e`, `#7f7674` |
+| `carved`, `branch` | Pedigree plaque frames, pedigree lines | `#5a4636`, `#85705a` | `#a39895`, `#8a7f7c` |
 
 - Logo red is the only action and selection colour. It fills small areas (buttons, the active menu item), never a page or card background, and is never used for body text or amounts.
 - Because the main colour is red, deleting and errors use burnt orange (`danger`) instead. A delete button is always an outline with a bin icon and is never filled, so it cannot be mistaken for the main button.
@@ -96,7 +96,7 @@ Panels fade in (`animate-unfurl`). Both stop under `prefers-reduced-motion`. Sou
   - `frame` is the button border. Pick the colour with `frame-line`, `frame-line-strong`, `frame-action`, `frame-danger`… It is a `border-image` made by `utils/carvedFrames.ts` from the current colours whenever the theme changes, so it takes no space and never cuts off the focus ring.
   - `CarvedMark` is the solid red mark under the selected item of the menu, the phone bar and segmented controls. Chart bars use the same rough edge.
   - Pedigree plaques, lines and initials are `clip-path` shapes. Initials are small seals: red for men, pale red for women and spouses, dark for the deceased.
-  - The sign-in page is lacquer red and old paper: plain dark lacquer red (`login-scene`, no picture) with `SealTitle`, the square GIA / PHẢ lettering taken from the logo, in ivory (`login-ivory`) and without a box; the sign-in card and the top and bottom bars are aged paper instead of white, set by overriding the colour tokens inside `login-scene`. This is the only red background; work screens stay neutral. Use `SealTitle` there only; every other text stays in the one interface font.
+  - The sign-in page is lacquer red and old paper: plain dark lacquer red (`login-scene`, no picture) with `SealTitle`, the square GIA / PHẢ lettering taken from the logo, in ivory (`login-ivory`) and without a box; the ivory is the same aged paper as every card. This is the only red background; work screens stay on paper tones. Use `SealTitle` there only; every other text stays in the one interface font.
   - Printed pages have no carved strokes.
 - **Pedigree**: the tree gets the whole width and, from 1024 px, exactly the height left under the top bar; it scrolls and drags inside its own frame. The key figures are one line above it. Charts, death anniversaries, longevity feasts and the family note are in a panel that slides in from the right ("Thống kê, lịch giỗ"); the button shows a count when an anniversary is near. "Xem toàn cây" switches to name-only plaques sized to fit the frame. Searching scrolls to the first match and marks it; Enter or the Người trước, Người kế tiếp buttons step through the rest.
 - **Mobile (390 px)**: menu drawer, bottom bar, stacked forms; wide tables scroll inside their card.
