@@ -189,8 +189,8 @@ export const LoginPage: React.FC = () => {
                 aria-label={isLight ? 'Chuyển sang nền tối' : 'Chuyển sang nền sáng'}
                 className="seal-press inline-flex items-center gap-1.5 rounded-[2px] border min-h-8 px-2.5 py-1 text-sm font-medium border-line bg-field text-normal hover:border-action hover:text-action"
               >
-                {isLight ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                <span className="hidden sm:inline">{isLight ? 'Nền sáng' : 'Nền tối'}</span>
+                {isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+                <span className="hidden sm:inline">{isLight ? 'Nền tối' : 'Nền sáng'}</span>
               </button>
 
               <button
