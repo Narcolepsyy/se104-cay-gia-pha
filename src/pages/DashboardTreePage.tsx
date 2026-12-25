@@ -220,7 +220,6 @@ export const DashboardTreePage: React.FC = () => {
   const [retryKey, setRetryKey] = useState<number>(0);
 
   const [searchText, setSearchText] = useState('');
-  const [maxGenFilter, setMaxGenFilter] = useState<number | null>(null);
   const [zoom, setZoom] = useState(1);
   /** Xem toàn cây: thẻ thu gọn để cả cây vừa một màn hình. */
   const [overview, setOverview] = useState(false);
@@ -245,7 +244,6 @@ export const DashboardTreePage: React.FC = () => {
     const requestId = ++requestIdRef.current;
     setSelectedMemberId(null);
     setHoveredMemberId(null);
-    setMaxGenFilter(null);
     setTreeMembers([]);
     setGraphLinks([]);
     setGraphStats(null);
@@ -287,13 +285,6 @@ export const DashboardTreePage: React.FC = () => {
     () => graphStats ?? deriveGraphStats(treeMembers),
     [graphStats, treeMembers]
   );
-
-  const maxAvailableGen = useMemo(() => {
-    if (effectiveStats.byGeneration.length > 0) {
-      return effectiveStats.byGeneration[effectiveStats.byGeneration.length - 1].generation;
-    }
-    return treeMembers.reduce((mx, m) => Math.max(mx, m.doi), 1);
-  }, [effectiveStats.byGeneration, treeMembers]);
 
   const stepZoom = (direction: 1 | -1) => {
     playWoodClick();
@@ -486,11 +477,9 @@ export const DashboardTreePage: React.FC = () => {
 
   const hoveredMember = hoveredMemberId ? (memberById.get(hoveredMemberId) ?? null) : null;
 
-  const effectiveMaxGen =
-    maxGenFilter === null ? maxAvailableGen : Math.min(maxGenFilter, maxAvailableGen);
   const treeUnits = useMemo(
-    () => buildTreeHierarchy(treeMembers, effectiveMaxGen, graphLinks, adjacency),
-    [treeMembers, effectiveMaxGen, graphLinks, adjacency]
+    () => buildTreeHierarchy(treeMembers, graphLinks, adjacency),
+    [treeMembers, graphLinks, adjacency]
   );
 
   const crossBranchSpouseLinks = useMemo(
@@ -582,12 +571,6 @@ export const DashboardTreePage: React.FC = () => {
   const currentMatch = matches[matchPosition] ?? null;
   const stepMatch = (direction: 1 | -1) => setMatchIndex((index) => index + direction);
 
-  // Người vừa tìm thấy thuộc đời đang ẩn thì mở lại đủ đời; người dùng tự chọn đời sau đó thì giữ nguyên
-  useEffect(() => {
-    if (!currentMatch) return;
-    setMaxGenFilter((max) => (max !== null && currentMatch.doi > max ? null : max));
-  }, [currentMatch, matchIndex, searchKey]);
-
   // Đưa người vừa tìm thấy vào giữa màn hình; mỗi phím gõ thêm lại đợi ngừng gõ rồi mới cuộn
   useEffect(() => {
     if (!currentMatch) return;
@@ -605,7 +588,7 @@ export const DashboardTreePage: React.FC = () => {
       });
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [currentMatch, matchIndex, searchText, effectiveMaxGen, overview]);
+  }, [currentMatch, matchIndex, searchText, overview]);
 
   const upcomingGio = useMemo(() => {
     return treeEvents
@@ -878,8 +861,6 @@ export const DashboardTreePage: React.FC = () => {
                   {searchText.trim()}
                   ”. Đang xem <strong>{currentMatch.hoTen}</strong>, đời {currentMatch.doi}
                   {matches.length > 1 && ` (người thứ ${matchPosition + 1}/${matches.length})`}.
-                  {currentMatch.doi > effectiveMaxGen &&
-                    ` Người này đang ẩn vì phả đồ chỉ hiện đến đời ${effectiveMaxGen}.`}
                 </span>
                 {matches.length > 1 && (
                   <div className="flex gap-1.5">
@@ -957,21 +938,6 @@ export const DashboardTreePage: React.FC = () => {
                 />
               </>
             )}
-            <select
-              aria-label="Phạm vi đời hiển thị"
-              value={maxGenFilter === null ? 'all' : String(maxGenFilter)}
-              onChange={(e) =>
-                setMaxGenFilter(e.target.value === 'all' ? null : Number(e.target.value))
-              }
-              className="heritage-input !min-h-8 !w-auto !py-1"
-            >
-              <option value="all">Hiện cả {maxAvailableGen} đời</option>
-              {Array.from({ length: maxAvailableGen }, (_, i) => i + 1).map((g) => (
-                <option key={g} value={String(g)}>
-                  Đời 1 đến đời {g}
-                </option>
-              ))}
-            </select>
             <IconButton icon={ZoomOut} label="Thu nhỏ (phím [)" onClick={() => stepZoom(-1)} />
             <span className="w-11 text-center tabular-nums text-normal">
               {Math.round(zoom * 100)}%

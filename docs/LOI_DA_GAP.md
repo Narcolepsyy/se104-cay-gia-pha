@@ -158,7 +158,7 @@ Một kỳ vọng test cũ đã đổi: rà soát mừng thọ của năm 2026 t
 | X01 | Gõ tên trên phả đồ với tốc độ bình thường thì trang cuộn đi rồi bị kéo ngược về ô nhập, không thấy người tìm được | Trình duyệt cuộn về ô đang gõ ở mỗi phím, còn phả đồ chỉ cuộn khi kết quả đổi | Khung tìm kiếm dính dưới thanh trên cùng khi đang tìm; mỗi phím gõ thêm đều hẹn cuộn lại, có chừa chỗ cho khung này |
 | X02 | Bật chữ lớn, lọc sổ quỹ theo tháng thì mất số tháng và năm bị cắt | Các ô bị ép co lại trên một hàng | Chữ lớn hoặc màn hình dưới 1366 px thì bộ lọc được xuống hàng |
 | X03 | Màn hình 1280 px: nút Sửa, Xóa của bảng thành viên nằm ngoài khung, dòng sổ quỹ cao | Độ rộng cột tối thiểu dành cho điện thoại áp dụng cả cho máy tính | Chỉ áp dụng dưới 1024 px |
-| X04 | Đang tìm mà chọn số đời thì ô chọn tự nhảy về đủ đời | Mở lại đủ đời mỗi khi người tìm được bị ẩn | Chỉ mở lại khi tìm mới hoặc chuyển người; người dùng tự chọn thì giữ nguyên và ghi rõ người đó đang ẩn |
+| X04 | Đang tìm mà chọn số đời thì ô chọn tự nhảy về đủ đời | Mở lại đủ đời mỗi khi người tìm được bị ẩn | Chỉ mở lại khi tìm mới hoặc chuyển người; người dùng tự chọn thì giữ nguyên và ghi rõ người đó đang ẩn. Sau đó đã bỏ ô chọn số đời, phả đồ luôn hiện đủ |
 | X05 | Thông báo dài ba dòng che tên cột | Vị trí tên cột tính theo thông báo một dòng | Tên cột bám theo chiều cao thật của thông báo |
 | X06 | Tạo cây mới xong nhưng vẫn làm việc trên cây cũ, trái bước 5 của yêu cầu 10 trong báo cáo | Lưu xong chỉ tải lại danh sách | Chuyển sang cây vừa tạo và ghi rõ trong thông báo |
 

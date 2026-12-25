@@ -45,10 +45,7 @@ export function deriveGraphStats(members: ThanhVien[]): GraphStats {
   };
 }
 
-export function buildGraphAdjacency(
-  members: ThanhVien[],
-  links: GraphLink[]
-): GraphAdjacency {
+export function buildGraphAdjacency(members: ThanhVien[], links: GraphLink[]): GraphAdjacency {
   const validIds = new Set(members.map((m) => m.maThanhVien));
   const parentsById = new Map<string, string[]>();
   const childrenById = new Map<string, string[]>();
@@ -134,7 +131,6 @@ export function computeLineageIds(
  */
 export function buildTreeHierarchy(
   members: ThanhVien[],
-  maxGen: number,
   links: GraphLink[],
   precomputedAdjacency?: GraphAdjacency
 ): TreeNodeUnit[] {
@@ -201,7 +197,6 @@ export function buildTreeHierarchy(
       seen.add(anchorId);
       anchorId = resolvedSpouseAnchor.get(anchorId)!;
     }
-    if (sp.doi > maxGen) continue;
     const list = spouseMap.get(anchorId);
     if (list) list.push(sp);
     else spouseMap.set(anchorId, [sp]);
@@ -213,7 +208,6 @@ export function buildTreeHierarchy(
 
   const childrenMap = new Map<string, ThanhVien[]>();
   for (const m of bloodMembers) {
-    if (m.doi > maxGen) continue;
     const rawParents = adjacency.parentsById.get(m.maThanhVien);
     if (!rawParents || rawParents.length === 0) continue;
 
@@ -238,7 +232,7 @@ export function buildTreeHierarchy(
     });
 
     const parentAnchor = candidates[0]?.anchor;
-    if (parentAnchor && byId.get(parentAnchor)!.doi <= maxGen) {
+    if (parentAnchor) {
       const list = childrenMap.get(parentAnchor);
       if (list) list.push(m);
       else childrenMap.set(parentAnchor, [m]);
@@ -260,7 +254,7 @@ export function buildTreeHierarchy(
       (s) => !visited.has(s.maThanhVien)
     );
     const directChildren = (childrenMap.get(member.maThanhVien) ?? []).filter(
-      (c) => !visited.has(c.maThanhVien) && c.doi <= maxGen
+      (c) => !visited.has(c.maThanhVien)
     );
     return {
       primary: member,
@@ -271,7 +265,7 @@ export function buildTreeHierarchy(
 
   const forest: TreeNodeUnit[] = [];
   for (const r of [...roots, ...bloodMembers]) {
-    if (r.doi <= maxGen && !visited.has(r.maThanhVien)) {
+    if (!visited.has(r.maThanhVien)) {
       forest.push(buildUnit(r));
     }
   }
@@ -283,10 +277,7 @@ export function buildTreeHierarchy(
  * but are NOT already drawn side-by-side in `unit.spouses` (e.g. when both spouses
  * have recorded parents in separate branches).
  */
-export function findUnrenderedSpouseLinks(
-  forest: TreeNodeUnit[],
-  links: GraphLink[]
-): GraphLink[] {
+export function findUnrenderedSpouseLinks(forest: TreeNodeUnit[], links: GraphLink[]): GraphLink[] {
   if (forest.length === 0 || links.length === 0) return [];
 
   const renderedIds = new Set<string>();
