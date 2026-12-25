@@ -96,8 +96,14 @@ export const MultiTreePage: React.FC = () => {
         return;
       }
       setModalOpen(false);
-      setFeedback({ type: 'success', message: res.message });
+      const created = editId ? null : res.data;
+      setFeedback({
+        type: 'success',
+        message: created ? `${res.message} Bạn đang làm việc trên cây này.` : res.message,
+      });
       await refreshDatabase();
+      // Cây vừa tạo thành cây đang làm việc (YC10, bước 5)
+      if (created) setActiveTreeId(created.maCayGiaPha);
     } finally {
       setSubmitting(false);
     }
