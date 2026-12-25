@@ -278,15 +278,30 @@
   }
 }
 
-/* Trang đăng nhập theo lối sơn son thếp vàng: nền đỏ sơn mài trơn, chữ vàng cũ */
+/* Trang đăng nhập: nền đỏ sơn mài trơn, chữ ngà. Khung và thanh trên dưới màu giấy cũ thay cho trắng */
 .login-scene {
-  background-color: #5a1210;
+  background-color: #6e1616;
+}
+html[data-theme='light'] .login-scene {
+  --strong: #2a1a14;
+  --normal: #4a3d31;
+  --muted: #675a48;
+  --panel: #f4e9d3;
+  --field: #fcf6e9;
+  --raised: #eadcc0;
+  --action-soft: #f3d9c6;
+  --line: #d9c8a6;
+  --line-strong: #8a7657;
 }
 html[data-theme='dark'] .login-scene {
   background-color: #3a0f0f;
+  --panel: #211412;
+  --field: #180e0d;
+  --raised: #33211e;
+  --line: #4a332e;
 }
-.login-gilt {
-  color: #e3c388;
+.login-ivory {
+  color: #f4e9d3;
 }
 
 /* Tranh núi và nhà thờ họ chìm dưới phả đồ. Ảnh chỉ là khuôn, màu mực lấy theo nền sáng, tối. */

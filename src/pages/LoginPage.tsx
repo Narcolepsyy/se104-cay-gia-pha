@@ -150,7 +150,7 @@ export const LoginPage: React.FC = () => {
         </header>
 
         <main className="mx-auto grid w-full max-w-[1380px] flex-1 grid-cols-1 items-center gap-6 px-4 py-5 sm:px-8 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-8">
-          <section className="animate-unfurl flex flex-col items-center text-center login-gilt lg:col-span-7">
+          <section className="animate-unfurl flex flex-col items-center text-center login-ivory lg:col-span-7">
             <h1>
               <SealTitle className="w-36 lg:w-[380px]" />
             </h1>
