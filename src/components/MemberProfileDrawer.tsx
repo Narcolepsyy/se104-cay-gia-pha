@@ -57,7 +57,7 @@ const HistoryItem: React.FC<{
   const [open, setOpen] = useState(false);
   return (
     <li className="relative border-l border-line pb-3 pl-4 last:pb-0">
-      <span className="absolute -left-[4.5px] top-[0.8rem] h-2 w-2 rounded-[2px] bg-action-fill" />
+      <span className="absolute -left-[4.5px] top-[0.8rem] h-2 w-2 rounded-full bg-action-fill" />
       <button
         type="button"
         aria-expanded={open}
@@ -78,7 +78,7 @@ const HistoryItem: React.FC<{
         />
       </button>
       {open && (
-        <dl className="mx-2 mt-1 space-y-1 frame frame-line bg-well p-3">
+        <dl className="mx-2 mt-1 space-y-1 rounded-control border border-line bg-well p-3">
           {entry.details.map(([label, value]) => (
             <div key={label} className="flex justify-between gap-3">
               <dt className="shrink-0 text-muted">{label}</dt>
@@ -195,7 +195,7 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
         }
       >
         <div className="space-y-5 px-6 py-5 text-sm">
-          <dl className="grid grid-cols-2 gap-3 frame frame-line bg-well p-4">
+          <dl className="grid grid-cols-2 gap-3 rounded-control border border-line bg-well p-4">
             {facts.map(([label, value]) => (
               <div key={label}>
                 <dt className="text-muted">{label}</dt>
@@ -207,7 +207,7 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
           </dl>
 
           {death && (
-            <div className="frame frame-line bg-raised p-4">
+            <div className="rounded-control border border-line bg-raised p-4">
               <div className="mb-2 flex items-center gap-1.5 font-bold text-strong">
                 <Flower2 className="h-4 w-4 text-muted" /> Hồ sơ qua đời &amp; ngày giỗ
               </div>
@@ -224,7 +224,7 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
 
           <div>
             <h4 className={SECTION_TITLE}>Quan hệ huyết thống &amp; hôn nhân</h4>
-            <div className="divide-y divide-line frame frame-line bg-well">
+            <div className="divide-y divide-line rounded-control border border-line bg-well">
               <RelativeList
                 label="Cha / Mẹ"
                 people={parents}
@@ -252,7 +252,7 @@ const ProfilePanel: React.FC<ProfileProps> = ({ memberId, onClose, onOpenMember 
                 ['Tổng đã đóng quỹ', totalContributed],
                 ['Tổng đã nhận từ quỹ', totalReceived],
               ].map(([label, amount]) => (
-                <div key={label} className="frame frame-line bg-panel p-3">
+                <div key={label} className="rounded-control border border-line bg-panel p-3">
                   <div className="text-muted">{label}</div>
                   <div className="mt-0.5 text-base font-bold text-strong">
                     {formatVND(Number(amount))}

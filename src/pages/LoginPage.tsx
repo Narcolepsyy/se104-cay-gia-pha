@@ -177,7 +177,7 @@ export const LoginPage: React.FC = () => {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <div className="hidden items-center gap-2 frame px-3 py-1 text-sm md:inline-flex frame-line bg-field text-muted">
+              <div className="hidden items-center gap-2 rounded-control border border-line px-3 py-1 text-sm md:inline-flex bg-field text-muted">
                 <span>Hôm nay: {todayLunarLabel}</span>
               </div>
 
@@ -207,7 +207,7 @@ export const LoginPage: React.FC = () => {
         <main className="mx-auto grid w-full max-w-[1380px] flex-1 grid-cols-1 items-center gap-6 px-4 py-5 sm:px-8 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-8">
           <section className="hidden lg:col-span-7 lg:flex lg:h-full lg:flex-col lg:justify-between lg:py-4">
             {/* Chữ nằm trên nền đặc nên luôn đọc rõ dù ảnh phía sau sáng hay tối */}
-            <div className="animate-unfurl max-w-[520px] app-panel frame-panel px-8 py-7">
+            <div className="animate-unfurl app-panel max-w-[520px] rounded-panel border border-line px-8 py-7">
               <h1 className="text-5xl font-bold leading-tight tracking-[0.02em] text-strong">
                 GIA PHẢ VIỆT
               </h1>
@@ -245,13 +245,13 @@ export const LoginPage: React.FC = () => {
                 })}
               </div>
 
-              <div className="mt-2.5 frame frame-line-strong bg-panel px-4 py-2.5 text-strong">
+              <div className="mt-2.5 rounded-control border border-line bg-panel px-4 py-2.5 text-strong">
                 <p className="text-sm leading-relaxed">{currentChapter.detail}</p>
               </div>
             </div>
           </section>
 
-          <div className="app-panel frame-panel px-5 py-3 lg:hidden">
+          <div className="app-panel rounded-panel border border-line px-5 py-3 lg:hidden">
             <h1 className="text-3xl font-bold text-strong">GIA PHẢ VIỆT</h1>
             <p className="text-sm text-normal">
               “Cây có cội mới trổ cành xanh ngọn, nước có nguồn mới bể rộng sông sâu”
@@ -262,7 +262,7 @@ export const LoginPage: React.FC = () => {
           <section className="mx-auto w-full max-w-[430px] lg:col-span-5 lg:ml-auto lg:mr-0">
             <div
               ref={formRef}
-              className="app-panel animate-unfurl relative frame-panel px-6 py-6 sm:px-8"
+              className="app-panel animate-unfurl relative rounded-panel border border-line px-6 py-6 sm:px-8"
             >
 
               <div className="border-b pb-4 border-line">

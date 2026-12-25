@@ -532,7 +532,7 @@ export const RulesSettingsPage: React.FC = () => {
             </HeritageForm>
           </div>
 
-          <div className="table-scroll frame frame-line">
+          <div className="table-scroll rounded-control border border-line">
             <table className="archival-table">
               <thead>
                 <tr>

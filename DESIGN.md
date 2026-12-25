@@ -86,11 +86,10 @@ Panels fade in (`animate-unfurl`), and leaves or embers drift behind the login p
 ## 8. Layout
 
 - **Desktop (1280 px and wider)**: white menu with an icon and a short label per screen (`components/layout/menu.ts`; the shortcut is in the tooltip and the `F1` dialog), top bar, content up to about 1360 px. Tables fit 1366 px without sideways scrolling.
-- **Carved strokes**: `utils/carved.ts` makes the shapes; nothing is a bitmap, and the same item always gets the same cut.
-  - `frame-panel` (cards, dialogs) has the heaviest stroke, in `carved`. `frame` and `heritage-input` (buttons, inputs, inner boxes) are lighter. Pick the colour with `frame-line`, `frame-line-strong`, `frame-action`, `frame-danger`… These are `border-image` drawings made by `utils/carvedFrames.ts` from the current colours whenever the theme changes, so they take no space and never cut off the focus ring.
-  - `CarvedMark` is the solid red mark under the selected item of the menu, the phone bar and segmented controls. `seal-tag` is the small status label. Chart bars use the same rough edge.
+- **Carved strokes** (from the logo seal) are only for things you press, the current selection and data marks: buttons, the red mark under a selected item, chart bars and the pedigree. Cards, inputs, tables, dialogs, messages, labels and icons are plain: thin border, rounded corners. `utils/carved.ts` makes the shapes; the same item always gets the same cut.
+  - `frame` is the button border. Pick the colour with `frame-line`, `frame-line-strong`, `frame-action`, `frame-danger`… It is a `border-image` made by `utils/carvedFrames.ts` from the current colours whenever the theme changes, so it takes no space and never cuts off the focus ring.
+  - `CarvedMark` is the solid red mark under the selected item of the menu, the phone bar and segmented controls. Chart bars use the same rough edge.
   - Pedigree plaques, lines and initials are `clip-path` shapes. Initials are small seals: red for men, pale red for women and spouses, dark for the deceased.
-  - Lucide icons get thick, square-ended strokes from `.lucide` in `index.css`.
-  - Text, table rows and dividers stay straight and thin, so data is as easy to read as before. Printed pages have no carved strokes.
+  - Printed pages have no carved strokes.
 - **Pedigree**: the tree gets the whole width and, from 1024 px, exactly the height left under the top bar; it scrolls and drags inside its own frame. The key figures are one line above it. Charts, death anniversaries, longevity feasts and the family note are in a panel that slides in from the right ("Thống kê, lịch giỗ"); the button shows a count when an anniversary is near. "Xem toàn cây" switches to name-only plaques sized to fit the frame. Searching scrolls to the first match and marks it; Enter or the Người trước, Người kế tiếp buttons step through the rest.
 - **Mobile (390 px)**: menu drawer, bottom bar, stacked forms; wide tables scroll inside their card.

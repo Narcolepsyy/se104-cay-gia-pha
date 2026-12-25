@@ -43,7 +43,7 @@ export const PedigreeLegendBar: React.FC = () => (
   <div className="relative z-10 flex flex-wrap items-center justify-between gap-x-5 gap-y-1.5 border-t border-line bg-panel px-5 py-2 text-xs text-normal sm:px-6">
     <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
       <span className="inline-flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-[2px] bg-success" />
+        <span className="h-2.5 w-2.5 rounded-full bg-success" />
         Còn sống
       </span>
       <span className="inline-flex items-center gap-1.5 [&>svg]:text-muted">

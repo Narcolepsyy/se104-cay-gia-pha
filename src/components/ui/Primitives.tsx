@@ -37,14 +37,14 @@ export const HeritageCard: React.FC<{
   className?: string;
   bodyClassName?: string;
 }> = ({ title, subtitle, badge, headerRight, children, className = '', bodyClassName = 'p-5' }) => (
-  <section className={`app-panel relative frame-panel ${className}`}>
+  <section className={`app-panel relative rounded-panel border border-line ${className}`}>
     {(title || headerRight) && (
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             {title && <h2 className="text-base font-bold text-strong">{title}</h2>}
             {badge && (
-              <span className="seal-tag bg-raised px-2.5 py-0.5 text-xs font-semibold text-normal">
+              <span className="rounded-full bg-raised px-2.5 py-0.5 text-xs font-semibold text-normal">
                 {badge}
               </span>
             )}
@@ -73,10 +73,10 @@ export const FieldGroup: React.FC<{
 const FEEDBACK_STYLES = {
   success: {
     icon: CheckCircle2,
-    tone: 'frame-success bg-success-soft text-success',
+    tone: 'border-success/40 bg-success-soft text-success',
   },
-  error: { icon: AlertCircle, tone: 'frame-danger bg-danger-soft text-danger' },
-  info: { icon: Info, tone: 'frame-warning bg-warning-soft text-warning' },
+  error: { icon: AlertCircle, tone: 'border-danger/40 bg-danger-soft text-danger' },
+  info: { icon: Info, tone: 'border-warning/40 bg-warning-soft text-warning' },
 };
 
 export const FeedbackBanner: React.FC<{
@@ -105,7 +105,7 @@ export const FeedbackBanner: React.FC<{
     <div
       ref={bannerRef}
       role={type === 'error' ? 'alert' : 'status'}
-      className={`feedback-banner no-print animate-seal-in mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 frame px-4 py-2 text-sm font-medium ${tone}`}
+      className={`feedback-banner no-print animate-seal-in mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control border px-4 py-2 text-sm font-medium ${tone}`}
     >
       <Icon className="h-4 w-4 shrink-0" />
       <span className="min-w-0 flex-1 basis-52 leading-relaxed [overflow-wrap:anywhere]">
@@ -132,7 +132,7 @@ export const StatusBadge: React.FC<{
   children: React.ReactNode;
 }> = ({ variant, children }) => (
   <span
-    className={`inline-flex items-center gap-1 whitespace-nowrap seal-tag px-2.5 py-0.5 text-sm font-medium ${BADGE_TONES[variant]}`}
+    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-medium ${BADGE_TONES[variant]}`}
   >
     {children}
   </span>

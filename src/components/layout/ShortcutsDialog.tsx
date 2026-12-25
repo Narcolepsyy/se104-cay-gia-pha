@@ -13,7 +13,7 @@ export const Keys: React.FC<{ keys: string[]; className?: string }> = ({
     {keys.map((key) => (
       <kbd
         key={key}
-        className="min-w-6 frame frame-line-strong bg-field px-1.5 py-0.5 text-center font-sans font-semibold"
+        className="min-w-6 rounded-control border border-line-strong bg-field px-1.5 py-0.5 text-center font-sans font-semibold"
       >
         {key}
       </kbd>

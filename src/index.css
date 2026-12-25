@@ -65,9 +65,9 @@
   --text-xs--line-height: 1.4;
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.5;
-  /* Góc của nền nằm dưới viền khắc: khung lớn, rồi tới nút và ô nhập */
-  --radius-panel: 0.5rem;
-  --radius-control: 0.375rem;
+  /* Khung lớn, rồi tới ô nhập và ô nhỏ. Nút có góc riêng, xem .frame */
+  --radius-panel: 1rem;
+  --radius-control: 0.625rem;
 }
 
 /* Tên màu dùng trong giao diện. Giá trị sáng, tối đặt một lần ở hai khối bên dưới. */
@@ -99,6 +99,7 @@
   --color-branch: var(--branch);
   --color-carved: var(--carved);
 
+  --shadow-card: var(--shadow);
 }
 
 @layer base {
@@ -132,6 +133,7 @@
     --chart-1: #23ab85;
     --chart-2: #c29438;
     --chart-3: #9a7fd0;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   }
 
   html[data-theme='light'] {
@@ -164,6 +166,7 @@
     --chart-1: #0a9079;
     --chart-2: #b8791a;
     --chart-3: #6f55a8;
+    --shadow: 0 1px 2px rgba(29, 25, 24, 0.06), 0 4px 16px rgba(29, 25, 24, 0.04);
   }
 
   html {
@@ -183,38 +186,27 @@
   }
 }
 
-/* Màu của viền khắc, xem .frame. Ảnh viền do utils/carvedFrames.ts vẽ theo bộ màu đang dùng. */
+/* Khung nổi trên nền trang */
+.app-panel {
+  background-color: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+/* Màu viền khắc của nút, xem .frame. Ảnh viền do utils/carvedFrames.ts vẽ theo bộ màu đang dùng. */
 @utility frame-line {
   --frame: var(--frame-line);
-  --frame-large: var(--frame-panel-line);
 }
 @utility frame-line-strong {
   --frame: var(--frame-line-strong);
-  --frame-large: var(--frame-panel-line-strong);
 }
 @utility frame-carved {
   --frame: var(--frame-carved);
-  --frame-large: var(--frame-panel-carved);
-}
-@utility frame-strong {
-  --frame: var(--frame-strong);
-  --frame-large: var(--frame-panel-strong);
 }
 @utility frame-action {
   --frame: var(--frame-action);
-  --frame-large: var(--frame-panel-action);
-}
-@utility frame-success {
-  --frame: var(--frame-success);
-  --frame-large: var(--frame-panel-success);
-}
-@utility frame-warning {
-  --frame: var(--frame-warning);
-  --frame-large: var(--frame-panel-warning);
 }
 @utility frame-danger {
   --frame: var(--frame-danger);
-  --frame-large: var(--frame-panel-danger);
 }
 @utility frame-fill {
   --frame: var(--frame-action-fill);
@@ -286,13 +278,6 @@
   }
 }
 
-/* Biểu tượng cùng nét với chữ trên logo: dày, đầu vuông, góc vát */
-.lucide {
-  stroke-width: 2.25;
-  stroke-linecap: square;
-  stroke-linejoin: bevel;
-}
-
 /* Thanh cuộn */
 ::-webkit-scrollbar {
   width: 8px;
@@ -303,42 +288,28 @@
 }
 ::-webkit-scrollbar-thumb {
   background: var(--line-strong);
-  border-radius: 2px;
+  border-radius: 999px;
 }
 
 @layer components {
-  /* Viền nét khắc như logo. Màu chọn bằng frame-line, frame-action... */
-  .frame,
-  .heritage-input {
+  /* Nút viền nét khắc như logo. Màu chọn bằng frame-line, frame-action... */
+  .frame {
     --frame: var(--frame-line);
     border: 1px solid transparent;
-    border-radius: var(--radius-control);
+    border-radius: 0.375rem;
     border-image: var(--frame) 13 / 13px / 4px stretch;
-  }
-  .frame-panel {
-    --frame-large: var(--frame-panel-carved);
-    border: 2px solid transparent;
-    border-radius: var(--radius-panel);
-    border-image: var(--frame-large) 15 / 15px / 3px stretch;
-  }
-  .app-panel {
-    background-color: var(--panel);
-    background-clip: padding-box;
-  }
-  /* Nhãn trạng thái: con dấu nhỏ không viền */
-  .seal-tag {
-    clip-path: var(--seal-tag);
   }
 
   .heritage-input {
-    --frame: var(--frame-line-strong);
     width: 100%;
     min-height: 2.5rem;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--line-strong);
     background-color: var(--field);
     padding: 0.45rem 0.7rem;
     font-size: 0.875rem;
     color: var(--strong);
-    transition: box-shadow 150ms ease;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
   }
   select.heritage-input {
     text-overflow: ellipsis;
@@ -348,18 +319,18 @@
   }
   .heritage-input:focus {
     outline: none;
-    --frame: var(--frame-strong);
+    border-color: var(--focus);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 16%, transparent);
   }
   .heritage-input:disabled,
   .heritage-input[readonly] {
     background-color: var(--raised);
-    --frame: var(--frame-line);
     color: var(--normal);
+    border-color: var(--line);
     cursor: not-allowed;
   }
   .heritage-input[aria-invalid='true'] {
-    --frame: var(--frame-danger);
+    border-color: var(--danger);
     background-color: var(--danger-soft);
   }
 
@@ -470,7 +441,6 @@
     background-color: var(--raised);
     font-weight: 600;
     color: var(--strong);
-    box-shadow: inset 0 -2px var(--carved);
   }
   .archival-table tbody tr {
     border-top: 1px solid var(--line);

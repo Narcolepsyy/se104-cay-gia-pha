@@ -157,7 +157,7 @@ export const KinshipLookupPage: React.FC = () => {
           </Field>
 
           <div className="flex justify-center md:col-span-1 md:pt-5">
-            <div className="flex h-10 w-10 items-center justify-center frame frame-line bg-raised text-muted">
+            <div className="flex h-10 w-10 items-center justify-center rounded-control border border-line bg-raised text-muted">
               <GitCompareArrows className="h-5 w-5" />
             </div>
           </div>
@@ -227,7 +227,7 @@ export const KinshipLookupPage: React.FC = () => {
         <div className={`space-y-6 transition-opacity ${loading ? 'opacity-65' : 'opacity-100'}`}>
           <div
             key={`${result.memberA.maThanhVien}-${result.memberB.maThanhVien}`}
-            className="app-panel animate-unfurl relative grid grid-cols-1 overflow-hidden frame-panel divide-y divide-line md:grid-cols-2 md:divide-x md:divide-y-0"
+            className="app-panel animate-unfurl relative grid grid-cols-1 overflow-hidden rounded-panel border border-line divide-y divide-line md:grid-cols-2 md:divide-x md:divide-y-0"
           >
             <div className="relative z-10 px-7 py-5 sm:px-9">
               <div className="flex items-start justify-between gap-3">
@@ -277,7 +277,7 @@ export const KinshipLookupPage: React.FC = () => {
           </div>
           <HeritageCard title="Quan hệ và tổ tiên chung">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="frame frame-line bg-well p-4">
+              <div className="rounded-control border border-line bg-well p-4">
                 <div className="text-sm text-muted">Tổ tiên chung gần nhất</div>
                 <div className="mt-1.5 text-base font-bold text-strong flex items-center gap-1.5">
                   {result.lca && <AncestralHallIcon size={17} className="text-muted shrink-0" />}
@@ -287,14 +287,14 @@ export const KinshipLookupPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="frame frame-line bg-well p-4">
+              <div className="rounded-control border border-line bg-well p-4">
                 <div className="text-sm text-muted">Đời của tổ tiên chung</div>
                 <div className="mt-1.5 text-base font-bold text-strong">
                   {result.lcaGeneration ? `Đời ${result.lcaGeneration}` : '—'}
                 </div>
               </div>
 
-              <div className="frame frame-line bg-well p-4">
+              <div className="rounded-control border border-line bg-well p-4">
                 <div className="text-sm text-muted">Khoảng cách đời</div>
                 <div className="mt-1.5 text-base font-bold text-strong">
                   {result.generationGap === 0
@@ -303,7 +303,7 @@ export const KinshipLookupPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="frame frame-line bg-well p-4">
+              <div className="rounded-control border border-line bg-well p-4">
                 <div className="text-sm text-muted">Nhánh quan hệ</div>
                 <div className="mt-1.5">
                   <StatusBadge variant="neutral">{result.relationBranch}</StatusBadge>
@@ -311,7 +311,7 @@ export const KinshipLookupPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="mt-4 frame frame-line bg-well p-4">
+            <div className="mt-4 rounded-control border border-line bg-well p-4">
               <div className="text-sm font-semibold text-muted">Kết luận quan hệ họ hàng</div>
               <p className="mt-1 text-sm font-medium text-strong">{result.relationSummary}</p>
               {result.lca && (
@@ -325,19 +325,19 @@ export const KinshipLookupPage: React.FC = () => {
                     </span>
                   </div>
 
-                  <div className="frame frame-line bg-panel px-4 py-5">
+                  <div className="rounded-control border border-line bg-panel px-4 py-5">
                     <div className="flex flex-wrap items-center gap-2">
                       {result.pathAtoLCA.map((node, i) => {
                         const isLca = node.maThanhVien === result.lca?.maThanhVien;
                         return (
                           <React.Fragment key={`a-${node.maThanhVien}-${i}`}>
                             <span
-                              className={`inline-flex items-center gap-1.5 frame px-2.5 py-1.5 text-sm font-semibold ${
+                              className={`inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-sm font-semibold ${
                                 isLca
-                                  ? 'frame-line-strong bg-raised text-strong'
+                                  ? 'border-line-strong bg-raised text-strong'
                                   : i === 0
-                                    ? 'frame-fill bg-action-fill text-on-fill'
-                                    : 'frame-line bg-field text-strong'
+                                    ? 'border-action-fill bg-action-fill text-on-fill'
+                                    : 'border-line bg-field text-strong'
                               }`}
                             >
                               {isLca && <Crown className="h-4 w-4 text-muted" />}
@@ -354,10 +354,10 @@ export const KinshipLookupPage: React.FC = () => {
                         return (
                           <React.Fragment key={`b-${node.maThanhVien}-${i}`}>
                             <span
-                              className={`inline-flex items-center gap-1.5 frame px-2.5 py-1.5 text-sm font-semibold ${
+                              className={`inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-sm font-semibold ${
                                 isEnd
-                                  ? 'frame-fill bg-action-fill text-on-fill'
-                                  : 'frame-line bg-field text-strong'
+                                  ? 'border-action-fill bg-action-fill text-on-fill'
+                                  : 'border-line bg-field text-strong'
                               }`}
                             >
                               {node.hoTen} (Đời {node.doi})
