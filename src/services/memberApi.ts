@@ -105,7 +105,7 @@ export async function requestJson<T>(
   path: string,
   init?: RequestInit
 ): Promise<ApiActionResult<T>> {
-  const res = await apiClient.request<T>(path, { ...init, silent: true });
+  const res = await apiClient.request<T>(path, init);
 
   if (res.aborted) {
     return {
@@ -172,9 +172,7 @@ export function updateMemberApi(
   });
 }
 
-export function deleteMemberApi(
-  memberId: string
-): Promise<ApiActionResult<DeletedMemberSummary>> {
+export function deleteMemberApi(memberId: string): Promise<ApiActionResult<DeletedMemberSummary>> {
   return requestJson<DeletedMemberSummary>(`/members/${encodeURIComponent(memberId)}`, {
     method: 'DELETE',
   });

@@ -26,9 +26,14 @@ import {
   type UpcomingEventsPayload,
 } from '../services/eventsApi';
 import { LongevityMedallionIcon, MemorialLotusIcon } from '../components/ui/ArchivalIcons';
-import { DeleteButton, FeedbackDialog, ModalDialog } from '../components/ui/Dialog';
+import {
+  DeleteButton,
+  FeedbackDialog,
+  LoadErrorNotice,
+  ModalDialog,
+} from '../components/ui/Dialog';
 import { Field, HeritageForm } from '../components/ui/Field';
-import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
+import { HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
 import {
   AddButton,
   EditButton,
@@ -378,14 +383,7 @@ export const EventsAnniversaryPage: React.FC = () => {
         />
       )}
 
-      {loadError && (
-        <FeedbackBanner
-          type="error"
-          message={loadError}
-          onRetry={() => void fetchEventsData()}
-          onClose={() => setLoadError(null)}
-        />
-      )}
+      {loadError && <LoadErrorNotice message={loadError} onRetry={() => void fetchEventsData()} />}
 
       {/* Live Upcoming Reminder & Longevity Summary */}
       <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -394,9 +392,7 @@ export const EventsAnniversaryPage: React.FC = () => {
           badge={`${upcomingCount} sự kiện`}
         >
           {upcomingCount === 0 ? (
-            <p className="text-sm text-muted">
-              Không có sự kiện nào.
-            </p>
+            <p className="text-sm text-muted">Không có sự kiện nào.</p>
           ) : (
             <ul className="space-y-2 text-sm">
               {upcoming.map(({ ev, solarIso, days }) => (
@@ -427,9 +423,7 @@ export const EventsAnniversaryPage: React.FC = () => {
           badge={`${longevityCandidates.length} cụ`}
         >
           {longevityCandidates.length === 0 ? (
-            <p className="text-sm text-muted">
-              Không có cụ nào.
-            </p>
+            <p className="text-sm text-muted">Không có cụ nào.</p>
           ) : (
             <ul className="space-y-2 text-sm">
               {longevityCandidates.map((c) => (
@@ -656,13 +650,11 @@ export const EventsAnniversaryPage: React.FC = () => {
         open={editable && formOpen}
         onClose={closeForm}
         title={editingEvent ? 'Sửa sự kiện' : 'Thêm sự kiện'}
-        subtitle={
-          fromDeathRecord ? 'Muốn đổi ngày, hãy sửa hồ sơ kết thúc.' : undefined
-        }
+        subtitle={fromDeathRecord ? 'Muốn đổi ngày, hãy sửa hồ sơ kết thúc.' : undefined}
         maxWidthClass="max-w-2xl"
       >
         {formError && (
-          <FeedbackBanner type="error" message={formError} onClose={() => setFormError(null)} />
+          <FeedbackDialog type="error" message={formError} onClose={() => setFormError(null)} />
         )}
         <HeritageForm
           errors={errors}

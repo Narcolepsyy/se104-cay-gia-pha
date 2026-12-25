@@ -21,16 +21,15 @@ export interface RestoreResult {
 }
 
 /** Thẻ Sao lưu tự hiện lỗi, nên không hiện thêm thông báo ở góc màn hình. */
-const silent = { silent: true };
 
 const file = (fileName: string) => `/backups/${encodeURIComponent(fileName)}`;
 
-export const exportBackupApi = () => apiClient.get<BackupSnapshotPayload>('/backup/export', silent);
-export const listServerBackupsApi = () => apiClient.get<ServerBackup[]>('/backups', silent);
-export const createServerBackupApi = () => apiClient.post<ServerBackup>('/backups', undefined, silent);
+export const exportBackupApi = () => apiClient.get<BackupSnapshotPayload>('/backup/export');
+export const listServerBackupsApi = () => apiClient.get<ServerBackup[]>('/backups');
+export const createServerBackupApi = () => apiClient.post<ServerBackup>('/backups');
 export const downloadServerBackupApi = (fileName: string) =>
-  apiClient.get<BackupSnapshotPayload>(file(fileName), silent);
+  apiClient.get<BackupSnapshotPayload>(file(fileName));
 export const restoreFromServerApi = (fileName: string) =>
-  apiClient.post<RestoreResult>(`${file(fileName)}/restore`, undefined, silent);
+  apiClient.post<RestoreResult>(`${file(fileName)}/restore`);
 export const restoreFromFileApi = (content: unknown) =>
-  apiClient.post<RestoreResult>('/backup/restore', content, silent);
+  apiClient.post<RestoreResult>('/backup/restore', content);

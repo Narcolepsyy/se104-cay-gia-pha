@@ -13,8 +13,9 @@ import {
   type DemographicsRow,
 } from '../services/reportApi';
 import { BarChart, ColumnChart } from '../components/ui/Charts';
+import { LoadErrorNotice } from '../components/ui/Dialog';
 import { Field, HeritageForm, RequiredNote } from '../components/ui/Field';
-import { FeedbackBanner, HeritageCard, PageHeader } from '../components/ui/Primitives';
+import { HeritageCard, PageHeader } from '../components/ui/Primitives';
 import {
   ExportCsvButton,
   PrimaryButton,
@@ -216,11 +217,9 @@ export const AnnualReportPage: React.FC = () => {
       />
 
       {error && (
-        <FeedbackBanner
-          type="error"
+        <LoadErrorNotice
           message={error}
-          onRetry={() => setAppliedRange({ ...appliedRange })}
-          onClose={() => setError(null)}
+          onRetry={() => showReport(appliedRange.from, appliedRange.to)}
         />
       )}
 

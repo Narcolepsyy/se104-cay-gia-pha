@@ -19,7 +19,7 @@ import { checkDate, collectErrors, requireText, type FieldErrors } from '../util
 import { guardUnsaved } from '../utils/unsaved';
 import { focusFirstField, revealForm } from '../utils/revealForm';
 import { useUnsaved } from '../hooks/useUnsaved';
-import { emitApiToast } from '../services/apiClient';
+import { showSuccess } from '../utils/feedback';
 import { DateInput } from '../components/ui/DateInput';
 import { DeleteButton, FeedbackDialog } from '../components/ui/Dialog';
 import { Field, HeritageForm } from '../components/ui/Field';
@@ -443,7 +443,7 @@ export const AdmitMemberPage: React.FC = () => {
 
     unsaved.settle();
     if (returnAfterEditRef.current) {
-      emitApiToast({ type: 'success', message: res.message });
+      showSuccess(res.message);
       window.history.back();
       return;
     }

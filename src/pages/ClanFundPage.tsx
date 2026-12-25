@@ -41,10 +41,9 @@ import {
 } from '../services/fundApi';
 import { AncientCoinIcon } from '../components/ui/ArchivalIcons';
 import { ColumnChart } from '../components/ui/Charts';
-import { DeleteButton, FeedbackDialog } from '../components/ui/Dialog';
+import { DeleteButton, FeedbackDialog, LoadErrorNotice } from '../components/ui/Dialog';
 import { Field, HeritageForm, MoneyField } from '../components/ui/Field';
 import {
-  FeedbackBanner,
   HeritageCard,
   PageHeader,
   SegmentedControl,
@@ -135,6 +134,7 @@ export const ClanFundPage: React.FC = () => {
   );
 
   const refreshFund = async (treeId: string, signal?: AbortSignal) => {
+    setLoadFailed(null);
     const [receipts, expenses, summary] = await Promise.all([
       fetchFundReceipts(treeId, signal),
       fetchFundDisbursements(treeId, signal),
@@ -146,7 +146,6 @@ export const ClanFundPage: React.FC = () => {
       setLoadFailed(failed?.message ?? 'Không thể tải sổ quỹ.');
       return;
     }
-    setLoadFailed(null);
     replaceTreeFundLocal(treeId, receipts.data, expenses.data);
   };
   useEffect(() => {
@@ -640,7 +639,6 @@ export const ClanFundPage: React.FC = () => {
       />
 
       <div className="app-panel relative mb-6 grid grid-cols-1 rounded-panel border border-line divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0">
-
         <div className="px-5 py-3.5">
           <div className="flex items-center justify-between text-sm font-semibold text-muted">
             <span>Tổng thu lũy kế</span>
@@ -683,11 +681,9 @@ export const ClanFundPage: React.FC = () => {
       )}
 
       {loadFailed && (
-        <FeedbackBanner
-          type="error"
+        <LoadErrorNotice
           message={loadFailed}
           onRetry={() => activeTree && void refreshFund(activeTree.maCayGiaPha)}
-          onClose={() => setLoadFailed(null)}
         />
       )}
 
@@ -795,7 +791,9 @@ export const ClanFundPage: React.FC = () => {
                     required
                     error={errors.achievementId}
                     hint={
-                      maThanhVienGD && memberAchievements.length === 0 && 'Người nhận chưa có thành tích nào được ghi nhận.'
+                      maThanhVienGD &&
+                      memberAchievements.length === 0 &&
+                      'Người nhận chưa có thành tích nào được ghi nhận.'
                     }
                   >
                     <select

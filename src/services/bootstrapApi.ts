@@ -6,5 +6,5 @@ export interface BootstrapPayload {
 }
 
 export function fetchBootstrapApi(signal?: AbortSignal) {
-  return apiClient.get<BootstrapPayload>('/bootstrap', { signal, silent: true });
+  return apiClient.get<BootstrapPayload>('/bootstrap', { signal });
 }

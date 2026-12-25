@@ -62,7 +62,7 @@ export async function searchMembers(
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
   const res = await apiClient.get<MemberSearchData>(
     `/trees/${encodeURIComponent(treeId)}/members${suffix}`,
-    { signal, silent: true }
+    { signal }
   );
 
   if (res.aborted) {

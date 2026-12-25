@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { firstField, isVisible } from '../utils/revealForm';
+import { firstField, focusFirstField, isVisible } from '../utils/revealForm';
 
 export const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
@@ -60,6 +60,9 @@ export function useFocusTrap(
       if (document.activeElement !== document.body) return;
       const target = opener.current;
       if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+      // Nút vừa bấm đang khóa thì con trỏ về ô đầu của hộp thoại còn mở bên dưới
+      const below = topLayer();
+      if (below && document.activeElement === document.body) focusFirstField(below);
       document.dispatchEvent(new Event(LAYER_CLOSED));
     };
   }, [container]);

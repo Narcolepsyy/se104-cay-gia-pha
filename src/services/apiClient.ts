@@ -3,38 +3,8 @@ import type { ActionResult } from '../types/models';
 const TOKEN_STORAGE_KEY = 'qlcgp_auth_token';
 
 const API_BASE_URL = (
-  ((import.meta as unknown as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL) ?? '/api'
+  (import.meta as unknown as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL ?? '/api'
 ).replace(/\/+$/, '');
-
-export interface ApiToastEvent {
-  id: string;
-  type: 'error' | 'warning' | 'success' | 'info';
-  title?: string;
-  message: string;
-  status?: number;
-}
-
-type ToastListener = (toast: ApiToastEvent) => void;
-const toastListeners = new Set<ToastListener>();
-
-export function subscribeApiToasts(listener: ToastListener): () => void {
-  toastListeners.add(listener);
-  return () => {
-    toastListeners.delete(listener);
-  };
-}
-
-let toastSeq = 0;
-
-export function emitApiToast(toast: Omit<ApiToastEvent, 'id'>): void {
-  const event: ApiToastEvent = {
-    ...toast,
-    id: `toast-${Date.now()}-${++toastSeq}`,
-  };
-  for (const listener of toastListeners) {
-    listener(event);
-  }
-}
 
 type UnauthorizedHandler = () => void;
 let unauthorizedHandler: UnauthorizedHandler | null = null;
@@ -45,10 +15,7 @@ export function registerUnauthorizedHandler(handler: UnauthorizedHandler | null)
 
 export function getAuthToken(): string | null {
   try {
-    return (
-      localStorage.getItem(TOKEN_STORAGE_KEY) ??
-      sessionStorage.getItem(TOKEN_STORAGE_KEY)
-    );
+    return localStorage.getItem(TOKEN_STORAGE_KEY) ?? sessionStorage.getItem(TOKEN_STORAGE_KEY);
   } catch {
     return null;
   }
@@ -88,23 +55,12 @@ export function clearAuthToken(): void {
 }
 
 export interface ApiRequestOptions extends RequestInit {
-  silent?: boolean;
   skipAuthRefresh?: boolean;
 }
 
 export interface ApiRequestResult<T> extends ActionResult<T> {
   status: number;
   aborted?: boolean;
-}
-
-function getErrorTitle(status: number): string {
-  if (status === 0) return 'Mất kết nối máy chủ';
-  if (status === 401) return 'Phiên đăng nhập đã hết hạn';
-  if (status === 403) return 'Không đủ quyền truy cập';
-  if (status === 404) return 'Không tìm thấy dữ liệu';
-  if (status === 409) return 'Xung đột dữ liệu';
-  if (status >= 500) return 'Máy chủ gặp lỗi';
-  return 'Thao tác không thành công';
 }
 
 let pendingRefresh: Promise<boolean> | null = null;
@@ -118,7 +74,6 @@ async function refreshSession(): Promise<boolean> {
     const remembered = isTokenRemembered();
     const res = await apiRequest<{ token: string }>('/auth/refresh', {
       method: 'POST',
-      silent: true,
       skipAuthRefresh: true,
     });
     if (res.ok && res.data?.token) {
@@ -137,7 +92,7 @@ export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {}
 ): Promise<ApiRequestResult<T>> {
-  const { silent = false, skipAuthRefresh = false, ...fetchOptions } = options;
+  const { skipAuthRefresh = false, ...fetchOptions } = options;
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const url = `${API_BASE_URL}${normalizedPath}`;
   const token = getAuthToken();
@@ -184,39 +139,27 @@ export async function apiRequest<T>(
       };
     }
 
-    const result: ApiRequestResult<T> =
-      json && typeof json.ok === 'boolean'
+    return json && typeof json.ok === 'boolean'
+      ? {
+          ok: json.ok,
+          message:
+            json.message ??
+            (json.ok ? 'Thành công.' : 'Thao tác không thành công. Vui lòng thử lại.'),
+          data: json.data,
+          status: res.status,
+        }
+      : !res.ok
         ? {
-            ok: json.ok,
-            message:
-              json.message ??
-              (json.ok ? 'Thành công.' : 'Thao tác không thành công. Vui lòng thử lại.'),
-            data: json.data,
+            ok: false,
+            message: 'Máy chủ đang gặp lỗi. Vui lòng thử lại sau ít phút.',
             status: res.status,
           }
-        : !res.ok
-          ? {
-              ok: false,
-              message: 'Máy chủ đang gặp lỗi. Vui lòng thử lại sau ít phút.',
-              status: res.status,
-            }
-          : {
-              ok: true,
-              message: 'Thành công.',
-              data: (json as T) ?? undefined,
-              status: res.status,
-            };
-
-    if (!result.ok && !silent) {
-      emitApiToast({
-        type: 'error',
-        status: result.status,
-        title: getErrorTitle(result.status),
-        message: result.message,
-      });
-    }
-
-    return result;
+        : {
+            ok: true,
+            message: 'Thành công.',
+            data: (json as T) ?? undefined,
+            status: res.status,
+          };
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       return {
@@ -226,19 +169,9 @@ export async function apiRequest<T>(
         aborted: true,
       };
     }
-    const networkMsg =
-      'Không kết nối được với máy chủ. Vui lòng kiểm tra đường truyền rồi thử lại.';
-    if (!silent) {
-      emitApiToast({
-        type: 'error',
-        status: 0,
-        title: getErrorTitle(0),
-        message: networkMsg,
-      });
-    }
     return {
       ok: false,
-      message: networkMsg,
+      message: 'Không kết nối được với máy chủ. Vui lòng kiểm tra đường truyền rồi thử lại.',
       status: 0,
     };
   }

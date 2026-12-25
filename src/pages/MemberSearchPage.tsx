@@ -23,8 +23,9 @@ import {
 } from '../api/members';
 import { useEntryState } from '../hooks/useEntryState';
 import { useDebouncedValue, useMemberSearch } from '../hooks/useMemberSearch';
+import { FeedbackDialog, LoadErrorNotice } from '../components/ui/Dialog';
 import { Field } from '../components/ui/Field';
-import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
+import { HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
 import {
   EditButton,
   ExportCsvButton,
@@ -72,7 +73,6 @@ export const MemberSearchPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [openMemberId, setOpenMemberId] = useEntryState<string | null>('ho-so', null);
   /** Lỗi tải danh sách mà người dùng đã bấm Đóng */
-  const [hiddenError, setHiddenError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   // Debounce các ô gõ tay để không gọi API sau mỗi phím.
@@ -253,7 +253,6 @@ export const MemberSearchPage: React.FC = () => {
   };
 
   const printList = printRows ?? items;
-  const bannerError = actionError ?? (error === hiddenError ? null : error);
 
   return (
     <div>
@@ -269,11 +268,7 @@ export const MemberSearchPage: React.FC = () => {
 
       <HeritageCard className="no-print mb-6" title="Bộ lọc tra cứu">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.3fr_1fr_1fr_1fr]">
-          <Field
-            className="sm:col-span-2"
-            label="Họ tên hoặc mã thành viên"
-            error={keywordError}
-          >
+          <Field className="sm:col-span-2" label="Họ tên hoặc mã thành viên" error={keywordError}>
             <input
               type="search"
               value={keyword}
@@ -437,14 +432,10 @@ export const MemberSearchPage: React.FC = () => {
         </div>
       </HeritageCard>
 
-      {bannerError && (
-        <FeedbackBanner
-          type="error"
-          message={bannerError}
-          onRetry={actionError ? undefined : reload}
-          onClose={() => (actionError ? setActionError(null) : setHiddenError(error))}
-        />
+      {actionError && (
+        <FeedbackDialog type="error" message={actionError} onClose={() => setActionError(null)} />
       )}
+      {error && <LoadErrorNotice message={error} onRetry={reload} />}
 
       <HeritageCard
         title={`Danh sách thành viên: ${activeTree?.tenCayGiaPha ?? ''}`}

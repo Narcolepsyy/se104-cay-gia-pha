@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import { Trash2 } from 'lucide-react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { guardUnsaved, registerUnsavedPrompt } from '../../utils/unsaved';
-import { FEEDBACK_STYLES } from './Primitives';
-import { Button, CancelButton, CloseButton, DangerButton } from './actions';
+import { FEEDBACK_STYLES, FeedbackBanner } from './Primitives';
+import { Button, CancelButton, CloseButton, DangerButton, RetryButton } from './actions';
 
 /**
  * Hộp thoại dùng chung. X ở góc trên phải; nội dung tự đặt nút Hủy hoặc Đóng ở góc dưới phải.
@@ -96,12 +96,14 @@ export const FeedbackDialog: React.FC<{
   type: keyof typeof FEEDBACK_STYLES;
   message: string;
   onClose: () => void;
+  onRetry?: () => void;
 }> = (props) => createPortal(<FeedbackPanel {...props} />, document.body);
 
 const FeedbackPanel: React.FC<React.ComponentProps<typeof FeedbackDialog>> = ({
   type,
   message,
   onClose,
+  onRetry,
 }) => {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -138,11 +140,37 @@ const FeedbackPanel: React.FC<React.ComponentProps<typeof FeedbackDialog>> = ({
             </p>
           </div>
         </div>
-        <div className="mt-5 flex justify-end border-t border-line pt-4">
+        <div className="mt-5 flex justify-end gap-2 border-t border-line pt-4">
           <CloseButton data-autofocus="" onClick={onClose} />
+          {onRetry && (
+            <RetryButton
+              onClick={() => {
+                onClose();
+                onRetry();
+              }}
+            />
+          )}
         </div>
       </div>
     </div>
+  );
+};
+
+/** Lỗi tải dữ liệu: báo bằng hộp, đóng hộp rồi thì còn một dải trên trang để thử lại. */
+export const LoadErrorNotice: React.FC<{ message: string; onRetry: () => void }> = ({
+  message,
+  onRetry,
+}) => {
+  const [closed, setClosed] = useState(false);
+  return closed ? (
+    <FeedbackBanner type="error" message={message} onRetry={onRetry} />
+  ) : (
+    <FeedbackDialog
+      type="error"
+      message={message}
+      onRetry={onRetry}
+      onClose={() => setClosed(true)}
+    />
   );
 };
 

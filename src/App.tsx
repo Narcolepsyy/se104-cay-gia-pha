@@ -18,7 +18,7 @@ import { HeritageCard, PageHeader } from './components/ui/Primitives';
 import { CloseButton, RetryButton, SecondaryButton } from './components/ui/actions';
 import { UnsavedDialog } from './components/ui/Dialog';
 import { HeritageSeal } from './components/ui/HeritageArt';
-import { ToastContainer } from './components/ui/ToastContainer';
+import { SuccessNotice } from './components/ui/SuccessNotice';
 import type { ScreenId } from './types/models';
 
 /** Nhập hồ sơ và sổ quỹ chỉ dành cho người quản lý cây. */
@@ -141,7 +141,7 @@ export const App: React.FC = () => (
   <GenealogyProvider>
     <AppWorkspace />
     <UnsavedDialog />
-    <ToastContainer />
+    <SuccessNotice />
   </GenealogyProvider>
 );
 

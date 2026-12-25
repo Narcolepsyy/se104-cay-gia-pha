@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { useUnsaved } from '../../hooks/useUnsaved';
 import { useGenealogy } from '../../store/GenealogyContext';
-import { emitApiToast } from '../../services/apiClient';
+import { showSuccess } from '../../utils/feedback';
 import { checkNewPassword, collectErrors, type FieldErrors } from '../../utils/validate';
 import { FormActions } from '../ui/actions';
 import { ModalDialog } from '../ui/Dialog';
 import { Field, HeritageForm } from '../ui/Field';
-import { FeedbackBanner } from '../ui/Primitives';
+import { FeedbackDialog } from '../ui/Dialog';
 
 export const PasswordDialog: React.FC<{ open: boolean; onClose: () => void }> = ({
   open,
@@ -51,7 +51,7 @@ const PasswordForm: React.FC<{ onDone: () => void }> = ({ onDone }) => {
     try {
       const res = await changePassword(currentPassword, newPassword);
       if (res.ok) {
-        emitApiToast({ type: 'success', message: res.message });
+        showSuccess(res.message);
         onDone();
         return;
       }
@@ -76,7 +76,7 @@ const PasswordForm: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   return (
     <HeritageForm errors={errors} unsaved={unsaved} onSubmit={handleSubmit} className="space-y-4">
       {failure && (
-        <FeedbackBanner type="error" message={failure} onClose={() => setFailure(null)} />
+        <FeedbackDialog type="error" message={failure} onClose={() => setFailure(null)} />
       )}
       <Field label="Mật khẩu hiện tại" required error={errors.matKhauCu}>
         {passwordInput(currentPassword, setCurrentPassword, 'current-password')}

@@ -29,7 +29,7 @@ export function updateTreeApi(treeId: string, payload: TreePayload) {
 }
 
 export function deleteTreeApi(treeId: string) {
-  return apiClient.delete(`/trees/${encodeURIComponent(treeId)}`, { silent: true });
+  return apiClient.delete(`/trees/${encodeURIComponent(treeId)}`);
 }
 
 export function exportTreeApi(treeId: string) {

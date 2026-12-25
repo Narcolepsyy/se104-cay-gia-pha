@@ -50,24 +50,22 @@ export function loginApi(tenDangNhap: string, matKhau: string) {
   return apiClient.post<AuthSessionPayload>(
     '/auth/login',
     { tenDangNhap, matKhau },
-    { silent: true, skipAuthRefresh: true }
+    { skipAuthRefresh: true }
   );
 }
 
 export function loginGuestApi() {
   return apiClient.post<AuthSessionPayload>('/auth/guest', undefined, {
-    silent: true,
     skipAuthRefresh: true,
   });
 }
 
 export function getMeApi() {
-  return apiClient.get<MePayload>('/auth/me', { silent: true });
+  return apiClient.get<MePayload>('/auth/me');
 }
 
 export function refreshTokenApi() {
   return apiClient.post<AuthSessionPayload>('/auth/refresh', undefined, {
-    silent: true,
     skipAuthRefresh: true,
   });
 }
