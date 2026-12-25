@@ -5,7 +5,9 @@ import {
   Download,
   GitBranch,
   LogOut,
+  Pencil,
   Search,
+  Trash2,
   UserPlus,
   Users,
   X,
@@ -23,13 +25,13 @@ import {
   type PublicTree,
 } from '../services/shareApi';
 import { ShareTreeDialog } from '../components/ShareTreeDialog';
-import { ConfirmDialog, DeleteButton, FeedbackDialog, ModalDialog } from '../components/ui/Dialog';
+import { ConfirmDialog, FeedbackDialog, ModalDialog } from '../components/ui/Dialog';
+import { MoreMenu } from '../components/ui/MoreMenu';
 import { Field, HeritageForm } from '../components/ui/Field';
 import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
 import {
   AddButton,
   DangerButton,
-  EditButton,
   FormActions,
   PrimaryButton,
   SecondaryButton,
@@ -161,6 +163,7 @@ export const MultiTreePage: React.FC = () => {
     useGenealogy();
 
   const [sharingId, setSharingId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<CayGiaPha | null>(null);
   const [answering, setAnswering] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editId, setEditId] = useState<string | undefined>(undefined);
@@ -306,16 +309,37 @@ export const MultiTreePage: React.FC = () => {
               }`}
             >
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-bold text-muted">{tree.maCayGiaPha}</span>
-                  <StatusBadge variant="neutral">{tree.loaiCay}</StatusBadge>
-                  <StatusBadge variant="neutral">
-                    {tree.congKhai ? 'Công khai' : 'Riêng tư'}
-                  </StatusBadge>
-                  {isActive && (
-                    <StatusBadge variant="success">
-                      <CheckCircle2 className="h-3 w-3" /> Đang làm việc
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-muted">{tree.maCayGiaPha}</span>
+                    <StatusBadge variant="neutral">{tree.loaiCay}</StatusBadge>
+                    <StatusBadge variant="neutral">
+                      {tree.congKhai ? 'Công khai' : 'Riêng tư'}
                     </StatusBadge>
+                    {isActive && (
+                      <StatusBadge variant="success">
+                        <CheckCircle2 className="h-3 w-3" /> Đang mở
+                      </StatusBadge>
+                    )}
+                  </div>
+                  {tree.laChuSoHuu && (
+                    <MoreMenu
+                      label={`Việc khác với cây ${tree.tenCayGiaPha}`}
+                      items={[
+                        { label: 'Sửa thông tin', icon: Pencil, onSelect: () => openEditModal(tree) },
+                        {
+                          label: 'Tải sao lưu',
+                          icon: Download,
+                          onSelect: () => void handleExport(tree),
+                        },
+                        {
+                          label: 'Xóa cây',
+                          icon: Trash2,
+                          danger: true,
+                          onSelect: () => setDeleting(tree),
+                        },
+                      ]}
+                    />
                   )}
                 </div>
 
@@ -347,33 +371,13 @@ export const MultiTreePage: React.FC = () => {
                     <LeaveButton tree={tree} onConfirm={() => void handleLeave(tree)} />
                   )}
                   {tree.laChuSoHuu && (
-                    <>
-                      <SecondaryButton
-                        compact
-                        icon={<UserPlus className="h-4 w-4" />}
-                        onClick={() => setSharingId(tree.maCayGiaPha)}
-                      >
-                        Chia sẻ
-                      </SecondaryButton>
-                      <SecondaryButton
-                        compact
-                        icon={<Download className="h-4 w-4" />}
-                        onClick={() => handleExport(tree)}
-                      >
-                        Tải sao lưu
-                      </SecondaryButton>
-                      <EditButton
-                        compact
-                        what={`cây ${tree.tenCayGiaPha}`}
-                        onClick={() => openEditModal(tree)}
-                      />
-                      <DeleteButton
-                        iconOnly
-                        what={`cây ${tree.tenCayGiaPha}`}
-                        consequence="Cây bị xóa hẳn, không lấy lại được. Chỉ xóa được cây không còn thành viên, sự kiện và phiếu thu chi."
-                        onConfirm={() => void handleDelete(tree)}
-                      />
-                    </>
+                    <SecondaryButton
+                      compact
+                      icon={<UserPlus className="h-4 w-4" />}
+                      onClick={() => setSharingId(tree.maCayGiaPha)}
+                    >
+                      Chia sẻ
+                    </SecondaryButton>
                   )}
                   <PrimaryButton
                     compact
@@ -513,6 +517,24 @@ export const MultiTreePage: React.FC = () => {
           </div>
         </HeritageCard>
       )}
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title={`Xóa cây ${deleting?.tenCayGiaPha ?? ''}?`}
+        message="Cây bị xóa hẳn, không lấy lại được. Chỉ xóa được cây không còn thành viên, sự kiện và phiếu thu chi."
+        confirm={
+          <DangerButton
+            icon={<Trash2 className="h-4 w-4" />}
+            onClick={() => {
+              setDeleting(null);
+              if (deleting) void handleDelete(deleting);
+            }}
+          >
+            Xóa
+          </DangerButton>
+        }
+        onClose={() => setDeleting(null)}
+      />
 
       {sharingTree && <ShareTreeDialog tree={sharingTree} onClose={() => setSharingId(null)} />}
 
