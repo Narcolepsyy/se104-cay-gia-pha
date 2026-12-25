@@ -25,23 +25,10 @@ const A_HOOK: Outline[] = [
   [[46, 130], [214, 130], [250, 360], [180, 358], [172, 276], [80, 276], [68, 360], [0, 358]],
   [[102, 186], [152, 186], [160, 230], [92, 230]],
 ];
-const V: Outline[] = [
-  [[0, 0], [78, 2], [140, 244], [162, 244], [220, 0], [298, 2], [196, 360], [104, 358]],
-];
-const E_CIRCUMFLEX_DOT: Outline[] = [
-  [[76, 0], [146, 0], [212, 66], [150, 68], [111, 40], [72, 68], [10, 66]],
-  [[0, 94], [220, 92], [220, 148], [74, 150], [74, 200], [196, 200], [196, 252], [74, 252], [74, 304], [222, 302], [220, 360], [2, 360]],
-  [[78, 384], [144, 386], [142, 438], [76, 436]],
-];
-const T: Outline[] = [
-  [[0, 2], [262, 0], [262, 70], [168, 70], [166, 360], [92, 358], [94, 70], [0, 72]],
-];
-
 const LETTER_GAP = 30;
 const WORDS: Array<Array<[outlines: Outline[], width: number]>> = [
   [[G, 274], [I, 74], [A, 350]],
   [[P, 230], [H, 214], [A_HOOK, 250]],
-  [[V, 298], [I, 74], [E_CIRCUMFLEX_DOT, 222], [T, 262]],
 ];
 const WORD_GAP = 96;
 const CUT = { corner: 5, rough: 2.4, step: 27 };
@@ -62,12 +49,12 @@ const { path, width } = (() => {
   return { path: parts.join(''), width: x - LETTER_GAP };
 })();
 
-/** Tên "GIA PHẢ VIỆT" bằng chữ khắc của con dấu. Màu theo màu chữ của phần tử chứa nó. */
+/** Chữ "GIA PHẢ" bằng chữ khắc của con dấu. Màu theo màu chữ của phần tử chứa nó. */
 export const SealTitle: React.FC<{ className?: string }> = ({ className = '' }) => (
   <svg
     role="img"
-    aria-label="Gia Phả Việt"
-    viewBox={`-6 -6 ${width + 12} 452`}
+    aria-label="Gia Phả"
+    viewBox={`-6 -6 ${width + 12} 372`}
     className={`block h-auto ${className}`}
   >
     <path d={path} fill="currentColor" fillRule="evenodd" />

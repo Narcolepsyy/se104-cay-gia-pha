@@ -117,21 +117,19 @@ export const LoginPage: React.FC = () => {
       onMouseMove={handleMouseMove}
       className="relative min-h-screen w-full overflow-x-hidden transition-colors duration-300 bg-page text-strong"
     >
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+      <div className="login-scene pointer-events-none fixed inset-0 z-0 overflow-hidden">
         <img
-          key={theme}
-          src={isLight ? '/art/login-game-stage-light.jpg' : '/art/login-game-stage.jpg'}
+          src="/art/login-game-stage-light.jpg"
           alt=""
           className="h-[106%] w-[106%] max-w-none -left-[3%] -top-[3%] relative object-cover object-[28%_center] lg:object-center transition-transform duration-300 ease-out select-none"
           style={{
             transform: `translate3d(${parallax.x}px, ${parallax.y}px, 0) scale(1.02)`,
           }}
         />
-        <div className="absolute inset-0 bg-page/45 lg:bg-page/15" />
       </div>
 
       <AmbientInkCanvas
-        theme={isLight ? 'paper' : 'twilight'}
+        theme="twilight"
         count={18}
         className="fixed inset-0 z-[2] h-full w-full"
       />
@@ -181,12 +179,11 @@ export const LoginPage: React.FC = () => {
 
         <main className="mx-auto grid w-full max-w-[1380px] flex-1 grid-cols-1 items-center gap-6 px-4 py-5 sm:px-8 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-8">
           <section className="hidden lg:col-span-7 lg:flex lg:h-full lg:flex-col lg:justify-between lg:py-4">
-            {/* Chữ nằm trên nền đặc nên luôn đọc rõ dù ảnh phía sau sáng hay tối */}
-            <div className="animate-unfurl app-panel max-w-[520px] rounded-panel border border-line px-8 py-7">
-              <h1 className="seal-title">
-                <SealTitle className="w-full max-w-[420px]" />
+            <div className="animate-unfurl text-white max-w-[560px] px-2 py-7">
+              <h1>
+                <SealTitle className="w-full max-w-[500px]" />
               </h1>
-              <p className="mt-4 text-base leading-relaxed text-normal">
+              <p className="mt-5 text-lg font-medium leading-relaxed">
                 “Cây có cội mới trổ cành xanh ngọn
                 <br />
                 Nước có nguồn mới bể rộng sông sâu”
@@ -194,11 +191,11 @@ export const LoginPage: React.FC = () => {
             </div>
           </section>
 
-          <div className="app-panel rounded-panel border border-line px-5 py-3 lg:hidden">
-            <h1 className="seal-title">
+          <div className="px-2 text-white py-2 lg:hidden">
+            <h1>
               <SealTitle className="w-56" />
             </h1>
-            <p className="mt-2 text-sm text-normal">
+            <p className="mt-3 text-sm font-medium">
               “Cây có cội mới trổ cành xanh ngọn, nước có nguồn mới bể rộng sông sâu”
             </p>
           </div>
