@@ -641,7 +641,7 @@ export const ClanFundPage: React.FC = () => {
         }
       />
 
-      <div className="app-panel relative mb-6 grid grid-cols-1 rounded-panel border border-line divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0">
+      <div className="app-panel relative mb-6 grid grid-cols-1 frame-panel divide-y divide-line md:grid-cols-3 md:divide-x md:divide-y-0">
 
         <div className="px-5 py-3.5">
           <div className="flex items-center justify-between text-sm font-semibold text-muted">

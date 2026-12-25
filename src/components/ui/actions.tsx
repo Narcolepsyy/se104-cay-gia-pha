@@ -20,15 +20,16 @@ import { RequiredNote } from './Field';
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement>;
 
 const BASE =
-  'seal-press inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border text-sm disabled:cursor-not-allowed disabled:opacity-50';
+  'seal-press inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap frame text-sm disabled:cursor-not-allowed disabled:opacity-50';
 
 const TONES = {
-  primary: 'border-action-fill bg-action-fill font-semibold text-on-fill hover:bg-action-hover',
+  primary:
+    'frame-fill bg-action-fill font-semibold text-on-fill hover:frame-fill-hover hover:bg-action-hover',
   secondary:
-    'border-line-strong/60 bg-field font-medium text-strong hover:border-line-strong hover:bg-raised aria-pressed:border-action aria-pressed:bg-action-soft aria-pressed:text-action',
+    'frame-line-strong bg-field font-medium text-strong hover:frame-carved hover:bg-raised aria-pressed:frame-action aria-pressed:bg-action-soft aria-pressed:text-action',
   /* Màu chính cũng là đỏ nên việc xóa không bao giờ là nút tô kín: chỉ có viền, chữ cam và thùng rác */
-  danger: 'border-2 border-danger bg-field font-semibold text-danger hover:bg-danger-soft',
-  dangerQuiet: 'border-line-strong/60 bg-field font-medium text-danger hover:border-danger hover:bg-danger-soft',
+  danger: 'frame-danger bg-field font-semibold text-danger hover:bg-danger-soft',
+  dangerQuiet: 'frame-line-strong bg-field font-medium text-danger hover:frame-danger hover:bg-danger-soft',
 };
 
 export const Button: React.FC<

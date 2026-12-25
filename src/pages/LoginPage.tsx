@@ -177,7 +177,7 @@ export const LoginPage: React.FC = () => {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <div className="hidden items-center gap-2 rounded-control border px-3 py-1 text-sm md:inline-flex border-line bg-field text-muted">
+              <div className="hidden items-center gap-2 frame px-3 py-1 text-sm md:inline-flex frame-line bg-field text-muted">
                 <span>Hôm nay: {todayLunarLabel}</span>
               </div>
 
@@ -185,7 +185,7 @@ export const LoginPage: React.FC = () => {
                 type="button"
                 onClick={toggleTheme}
                 aria-label={isLight ? 'Chuyển sang nền tối' : 'Chuyển sang nền sáng'}
-                className="seal-press inline-flex items-center gap-1.5 rounded-control border min-h-8 px-2.5 py-1 text-sm font-medium border-line bg-field text-normal hover:border-line-strong hover:bg-raised hover:text-strong"
+                className="seal-press inline-flex items-center gap-1.5 frame min-h-8 px-2.5 py-1 text-sm font-medium frame-line bg-field text-normal hover:frame-line-strong hover:bg-raised hover:text-strong"
               >
                 {isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
                 <span className="hidden sm:inline">{isLight ? 'Nền tối' : 'Nền sáng'}</span>
@@ -196,7 +196,7 @@ export const LoginPage: React.FC = () => {
                 onClick={() => setSoundEnabled(!soundEnabled)}
                 title={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
                 aria-label={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-                className="seal-press inline-flex items-center justify-center min-h-8 rounded-control border p-1.5 border-line bg-field text-normal hover:border-line-strong hover:bg-raised hover:text-strong"
+                className="seal-press inline-flex items-center justify-center min-h-8 frame p-1.5 frame-line bg-field text-normal hover:frame-line-strong hover:bg-raised hover:text-strong"
               >
                 {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
               </button>
@@ -207,7 +207,7 @@ export const LoginPage: React.FC = () => {
         <main className="mx-auto grid w-full max-w-[1380px] flex-1 grid-cols-1 items-center gap-6 px-4 py-5 sm:px-8 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-8">
           <section className="hidden lg:col-span-7 lg:flex lg:h-full lg:flex-col lg:justify-between lg:py-4">
             {/* Chữ nằm trên nền đặc nên luôn đọc rõ dù ảnh phía sau sáng hay tối */}
-            <div className="animate-unfurl max-w-[520px] rounded-panel bg-panel px-8 py-7 shadow-card">
+            <div className="animate-unfurl max-w-[520px] app-panel frame-panel px-8 py-7">
               <h1 className="text-5xl font-bold leading-tight tracking-[0.02em] text-strong">
                 GIA PHẢ VIỆT
               </h1>
@@ -232,10 +232,10 @@ export const LoginPage: React.FC = () => {
                         setActiveChapter(idx as 0 | 1 | 2);
                       }}
                       aria-pressed={active}
-                      className={`seal-press inline-flex items-center gap-2 rounded-control border px-3 py-1.5 text-sm font-medium ${
+                      className={`seal-press inline-flex items-center gap-2 frame px-3 py-1.5 text-sm font-medium ${
                         active
-                          ? 'border-action-fill bg-action-fill text-on-fill'
-                          : 'border-line-strong bg-field text-normal hover:border-line-strong hover:bg-raised hover:text-strong'
+                          ? 'frame-fill bg-action-fill text-on-fill'
+                          : 'frame-line-strong bg-field text-normal hover:frame-line-strong hover:bg-raised hover:text-strong'
                       }`}
                     >
                       <Icon className="h-4 w-4" />
@@ -245,13 +245,13 @@ export const LoginPage: React.FC = () => {
                 })}
               </div>
 
-              <div className="mt-2.5 rounded-control bg-panel px-4 py-2.5 text-strong">
+              <div className="mt-2.5 frame frame-line-strong bg-panel px-4 py-2.5 text-strong">
                 <p className="text-sm leading-relaxed">{currentChapter.detail}</p>
               </div>
             </div>
           </section>
 
-          <div className="rounded-panel bg-panel px-5 py-3 lg:hidden">
+          <div className="app-panel frame-panel px-5 py-3 lg:hidden">
             <h1 className="text-3xl font-bold text-strong">GIA PHẢ VIỆT</h1>
             <p className="text-sm text-normal">
               “Cây có cội mới trổ cành xanh ngọn, nước có nguồn mới bể rộng sông sâu”
@@ -262,7 +262,7 @@ export const LoginPage: React.FC = () => {
           <section className="mx-auto w-full max-w-[430px] lg:col-span-5 lg:ml-auto lg:mr-0">
             <div
               ref={formRef}
-              className="app-panel animate-unfurl relative rounded-panel border border-line px-6 py-6 sm:px-8"
+              className="app-panel animate-unfurl relative frame-panel px-6 py-6 sm:px-8"
             >
 
               <div className="border-b pb-4 border-line">
@@ -388,17 +388,17 @@ export const LoginPage: React.FC = () => {
                           setError(null);
                           setFieldErrors({});
                         }}
-                        className={`seal-press group flex items-center gap-2.5 rounded-control border px-2.5 py-2 text-left transition ${
+                        className={`seal-press group flex items-center gap-2.5 frame px-2.5 py-2 text-left transition ${
                           selected
-                            ? 'border-action bg-action-soft text-strong'
-                            : 'border-line bg-field text-normal hover:border-line-strong hover:bg-raised'
+                            ? 'frame-action bg-action-soft text-strong'
+                            : 'frame-line bg-field text-normal hover:frame-line-strong hover:bg-raised'
                         }`}
                       >
                         <div
-                          className={`hidden h-7 w-7 shrink-0 sm:flex items-center justify-center rounded-control border ${
+                          className={`hidden h-7 w-7 shrink-0 sm:flex items-center justify-center frame ${
                             selected
-                              ? 'border-action-fill bg-action-fill text-on-fill'
-                              : 'border-line bg-raised text-muted'
+                              ? 'frame-fill bg-action-fill text-on-fill'
+                              : 'frame-line bg-raised text-muted'
                           }`}
                         >
                           <RoleIcon className="h-4 w-4" />

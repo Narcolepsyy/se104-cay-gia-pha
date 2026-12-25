@@ -164,7 +164,7 @@ const ArchivalPlaque: React.FC<{
                   Mất
                 </span>
               ) : (
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-success" title="Còn sống" />
+                <span className="h-2 w-2 shrink-0 rounded-[2px] bg-success" title="Còn sống" />
               )}
             </span>
           </>
@@ -869,7 +869,7 @@ export const DashboardTreePage: React.FC = () => {
         {searchKey && !graphLoading && !graphError && (
           <div
             role="status"
-            className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 rounded-control border border-line bg-well px-4 py-2 text-sm text-strong"
+            className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 frame frame-line bg-well px-4 py-2 text-sm text-strong"
           >
             {currentMatch ? (
               <>
@@ -989,7 +989,7 @@ export const DashboardTreePage: React.FC = () => {
               {canAccess('su-kien') && urgentGioCount > 0 && (
                 <span
                   title={`${urgentGioCount} ngày giỗ trong ${soNgayNhacGio} ngày tới`}
-                  className="rounded-full bg-warning-soft px-1.5 text-xs font-bold tabular-nums text-warning"
+                  className="seal-tag bg-warning-soft px-1.5 text-xs font-bold tabular-nums text-warning"
                 >
                   {urgentGioCount}
                 </span>
@@ -1088,7 +1088,7 @@ export const DashboardTreePage: React.FC = () => {
         </div>
 
         {hoveredMember && activeLineageIds && (
-          <div className="animate-unfurl pointer-events-none absolute bottom-12 left-1/2 z-20 -translate-x-1/2 rounded-full max-sm:w-[92%] max-sm:text-center sm:whitespace-nowrap border border-line bg-panel px-4 py-1.5 text-sm text-strong">
+          <div className="animate-unfurl pointer-events-none absolute bottom-12 left-1/2 z-20 -translate-x-1/2 frame frame-carved max-sm:w-[92%] max-sm:text-center sm:whitespace-nowrap bg-panel px-4 py-1.5 text-sm text-strong">
             <strong>{hoveredMember.hoTen}</strong>, đời {hoveredMember.doi}:{' '}
             {activeLineageIds.size - 1} người cùng dòng cha mẹ và con đang được làm nổi
           </div>
@@ -1151,10 +1151,10 @@ export const DashboardTreePage: React.FC = () => {
                                 {formatLunarShort(event.ngayAmLich, event.thangAmLich)}
                               </span>
                               <span
-                                className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                                className={`seal-tag px-2.5 py-0.5 text-xs font-medium ${
                                   isUrgent
-                                    ? 'border-transparent bg-warning-soft text-warning'
-                                    : 'border-transparent bg-raised text-normal'
+                                    ? 'bg-warning-soft text-warning'
+                                    : 'bg-raised text-normal'
                                 }`}
                               >
                                 {daysRemaining === 0 ? 'Hôm nay' : `Còn ${daysRemaining} ngày`}
@@ -1204,7 +1204,7 @@ export const DashboardTreePage: React.FC = () => {
                       return (
                         <div
                           key={ev.maSuKien}
-                          className="rounded-control border border-line bg-warning-soft p-3.5"
+                          className="frame frame-line bg-warning-soft p-3.5"
                         >
                           <div className="text-sm font-semibold text-warning">
                             {milestone
@@ -1229,7 +1229,7 @@ export const DashboardTreePage: React.FC = () => {
             {activeTree?.moTaLoiBat && (
               <div className="px-6 py-5">
                 <h2 className="mb-2 text-sm font-bold text-strong">Lời bạt dòng họ</h2>
-                <div className="relative mb-3 overflow-hidden rounded-control border border-line">
+                <div className="relative mb-3 overflow-hidden frame frame-line">
                   <img
                     src={isLight ? '/art/login-game-stage-light.jpg' : '/art/login-game-stage.jpg'}
                     alt="Từ đường dòng họ"

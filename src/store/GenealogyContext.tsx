@@ -1,5 +1,6 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { paintCarvedFrames } from '../utils/carvedFrames';
 import type {
   ActionResult,
   CayGiaPha,
@@ -303,8 +304,10 @@ export const GenealogyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, [largeText]);
 
-  useEffect(() => {
+  // Trước khi trình duyệt vẽ, để không thấy khung chưa có viền
+  useLayoutEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+    paintCarvedFrames();
     try {
       localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {

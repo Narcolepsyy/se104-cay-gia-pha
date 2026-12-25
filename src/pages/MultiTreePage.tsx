@@ -128,7 +128,7 @@ export const MultiTreePage: React.FC = () => {
       )}
 
       {/* Ancestral Hall Banner */}
-      <div className="app-panel relative mb-6 flex flex-col items-center justify-between gap-4 overflow-hidden rounded-panel border border-line px-6 py-4 sm:flex-row">
+      <div className="app-panel relative mb-6 flex flex-col items-center justify-between gap-4 overflow-hidden frame-panel px-6 py-4 sm:flex-row">
         <div className="max-w-xl relative z-10">
           <div className="flex items-center gap-2 text-sm font-semibold text-strong">
             <AncestralHallIcon size={16} />
@@ -139,7 +139,7 @@ export const MultiTreePage: React.FC = () => {
             có thể chuyển đổi tức thời ngay trên thanh tiêu đề hoặc danh mục bên dưới.”
           </p>
         </div>
-        <div className="relative h-24 w-48 shrink-0 overflow-hidden rounded-control border border-line">
+        <div className="relative h-24 w-48 shrink-0 overflow-hidden frame frame-line">
           <img
             src={isLight ? '/art/login-game-stage-light.jpg' : '/art/login-game-stage.jpg'}
             alt="Minh họa Từ đường dòng họ"
@@ -161,10 +161,10 @@ export const MultiTreePage: React.FC = () => {
             <div
               key={tree.maCayGiaPha}
               data-row
-              className={`app-panel relative flex flex-col justify-between rounded-panel border p-5 transition ${
+              className={`app-panel relative flex flex-col justify-between frame-panel p-5 transition ${
                 isActive
-                  ? 'border-action ring-1 ring-action'
-                  : 'border-line hover:border-line-strong'
+                  ? 'frame-action'
+                  : 'hover:frame-strong'
               }`}
             >
               <div>

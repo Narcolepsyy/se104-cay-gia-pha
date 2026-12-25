@@ -41,7 +41,7 @@ const DialogPanel: React.FC<Omit<React.ComponentProps<typeof ModalDialog>, 'open
     >
       <div className="fixed inset-0 bg-black/60" onClick={close} />
       <div
-        className={`app-panel animate-unfurl relative z-10 flex max-h-[94vh] w-full flex-col rounded-panel border border-line ${maxWidthClass}`}
+        className={`app-panel animate-unfurl relative z-10 flex max-h-[94vh] w-full flex-col frame-panel ${maxWidthClass}`}
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-6 py-4">
           <div className="min-w-0">
@@ -76,7 +76,7 @@ export const SideDrawer: React.FC<{
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="app-panel animate-slide-in relative z-10 flex h-full w-full max-w-lg flex-col border-l border-line"
+        className="animate-slide-in relative z-10 flex h-full w-full max-w-lg flex-col border-l-2 border-carved bg-panel"
       >
         <div className="flex items-start justify-between gap-3 border-b border-line px-6 py-4">
           {header}

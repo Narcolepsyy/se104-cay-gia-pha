@@ -175,7 +175,7 @@ const CalendarPopup: React.FC<{
       ref={ref}
       role="group"
       aria-label="Lịch chọn ngày"
-      className="fixed z-[60] w-[18rem] max-w-[80vw] rounded-control border p-3 text-sm shadow-xl border-line bg-field text-strong"
+      className="fixed z-[60] w-[18rem] max-w-[80vw] frame p-3 text-sm shadow-xl frame-line bg-field text-strong"
     >
       <div className="mb-2 flex items-center gap-1.5">
         <button

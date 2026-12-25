@@ -46,10 +46,10 @@ const HeaderButton: React.FC<
   <button
     {...props}
     type="button"
-    className={`seal-press inline-flex min-h-8 items-center gap-1.5 rounded-control border px-2 py-1 text-sm font-medium hover:border-line-strong hover:bg-raised hover:text-strong ${
+    className={`seal-press inline-flex min-h-8 items-center gap-1.5 frame px-2 py-1 text-sm font-medium hover:frame-line-strong hover:bg-raised hover:text-strong ${
       props['aria-pressed']
-        ? 'border-action bg-action-soft text-action'
-        : 'border-transparent bg-transparent text-normal'
+        ? 'frame-action bg-action-soft text-action'
+        : 'frame-none bg-transparent text-normal'
     } ${className}`}
   >
     {icon}
@@ -283,7 +283,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="shrink-0 rounded-control border border-line-strong bg-field p-1.5 lg:hidden"
+                className="shrink-0 frame frame-line-strong bg-field p-1.5 lg:hidden"
                 aria-label="Mở mục lục"
               >
                 <Menu className="h-4 w-4" />
@@ -408,12 +408,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   onClick={() => navigate(tab.id)}
                   className={`relative isolate flex flex-col items-center justify-center gap-0.5 py-2.5 text-xs font-medium ${
                     active
-                      ? 'font-bold text-on-fill'
+                      ? 'font-semibold tracking-tight text-on-fill'
                       : 'text-normal'
                   }`}
                 >
                   {active && (
-                    <CarvedMark seed={tab.id} className="inset-x-0.5 inset-y-1 bg-action-fill" />
+                    <CarvedMark seed={tab.id} className="inset-x-0 inset-y-1 bg-action-fill" />
                   )}
                   {tab.icon}
                   <span className="max-w-full text-center leading-tight">{tab.label}</span>

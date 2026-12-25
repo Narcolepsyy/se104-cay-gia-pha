@@ -1,6 +1,6 @@
 # Design System: Gia Phả Việt
 
-Visual system of **Hệ Thống Quản Lý Cây Gia Phả** (Nhóm 16, SE104.R11, UIT). The look is plain and modern: white rounded cards on a light grey page, a white menu, and the red of the seal logo for everything the user can act on. No ornament.
+Visual system of **Hệ Thống Quản Lý Cây Gia Phả** (Nhóm 16, SE104.R11, UIT). The look is plain and modern: white cards on a light grey page, a white menu, and the red of the seal logo for everything the user can act on. Every frame, button and icon is drawn with the stroke of that logo: thick, square, slightly uneven, with small cut corners. There is no other ornament.
 
 Values live in [`src/index.css`](./src/index.css). Pages use token classes (`text-strong`, `bg-panel`, `border-line`…); no page contains a hex colour.
 
@@ -24,6 +24,7 @@ Light is the default. `Alt+T` or the header button switches to dark. Both themes
 
 - Logo red is the only action and selection colour. It fills small areas (buttons, the active menu item), never a page or card background, and is never used for body text or amounts.
 - Because the main colour is red, deleting and errors use burnt orange (`danger`) instead. A delete button is always an outline with a bin icon and is never filled, so it cannot be mistaken for the main button.
+- The `*` of a required field is red.
 - Green is only for a good state (saved, living, paid), always with words. The focus ring is near-black or near-white so it also shows on red.
 - All text is at least 4.5:1 on its background. Text over a picture sits on an opaque panel.
 
@@ -85,7 +86,11 @@ Panels fade in (`animate-unfurl`), and leaves or embers drift behind the login p
 ## 8. Layout
 
 - **Desktop (1280 px and wider)**: white menu with an icon and a short label per screen (`components/layout/menu.ts`; the shortcut is in the tooltip and the `F1` dialog), top bar, content up to about 1360 px. Tables fit 1366 px without sideways scrolling.
-- **Shape**: cards use `rounded-panel` (16 px), buttons and inputs `rounded-control` (10 px), badges are pills.
+- **Carved strokes**: `utils/carved.ts` makes the shapes; nothing is a bitmap, and the same item always gets the same cut.
+  - `frame-panel` (cards, dialogs) has the heaviest stroke, in `carved`. `frame` and `heritage-input` (buttons, inputs, inner boxes) are lighter. Pick the colour with `frame-line`, `frame-line-strong`, `frame-action`, `frame-danger`… These are `border-image` drawings made by `utils/carvedFrames.ts` from the current colours whenever the theme changes, so they take no space and never cut off the focus ring.
+  - `CarvedMark` is the solid red mark under the selected item of the menu, the phone bar and segmented controls. `seal-tag` is the small status label. Chart bars use the same rough edge.
+  - Pedigree plaques, lines and initials are `clip-path` shapes. Initials are small seals: red for men, pale red for women and spouses, dark for the deceased.
+  - Lucide icons get thick, square-ended strokes from `.lucide` in `index.css`.
+  - Text, table rows and dividers stay straight and thin, so data is as easy to read as before. Printed pages have no carved strokes.
 - **Pedigree**: the tree gets the whole width and, from 1024 px, exactly the height left under the top bar; it scrolls and drags inside its own frame. The key figures are one line above it. Charts, death anniversaries, longevity feasts and the family note are in a panel that slides in from the right ("Thống kê, lịch giỗ"); the button shows a count when an anniversary is near. "Xem toàn cây" switches to name-only plaques sized to fit the frame. Searching scrolls to the first match and marks it; Enter or the Người trước, Người kế tiếp buttons step through the rest.
-- **Carved strokes**: the pedigree is drawn like the lettering of the seal logo: thick lines, square turns, slightly uneven edges and small cut corners. `utils/carved.ts` makes these shapes as `clip-path` polygons, so they take token colours and keep their stroke at any size; the same member always gets the same cut. Initials are small seals: red for men, pale red for women and spouses, dark for the deceased. The selected item in the menu, the phone bar and segmented controls is a carved red mark (`CarvedMark`). Forms, tables and buttons stay plain.
 - **Mobile (390 px)**: menu drawer, bottom bar, stacked forms; wide tables scroll inside their card.

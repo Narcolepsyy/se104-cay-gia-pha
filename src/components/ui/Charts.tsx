@@ -1,4 +1,5 @@
 import React from 'react';
+import { CARVED_COLUMN, CARVED_MARK } from '../../utils/carved';
 import { axisTicks, chartNumber } from '../../utils/chartScale';
 
 /** Biểu đồ vẽ bằng khối HTML nên theo màu nền sáng, tối, cỡ chữ lớn và in ra được như phần còn lại. */
@@ -112,9 +113,10 @@ export const ColumnChart: React.FC<{
                     value === 0 ? null : (
                       <div key={series[i].name} className="relative h-full min-w-0 max-w-6 flex-1">
                         <div
-                          className={`chart-mark absolute inset-x-0 min-h-0.5 ${value > 0 ? 'rounded-t-[4px]' : 'rounded-b-[4px]'}`}
+                          className="chart-mark absolute inset-x-0 min-h-0.5"
                           data-series={series[i].color}
                           style={{
+                            clipPath: CARVED_COLUMN[i],
                             bottom: `${Math.min(zero, percent(value))}%`,
                             height: `${Math.abs(percent(value) - zero)}%`,
                           }}
@@ -152,7 +154,7 @@ export const ColumnChart: React.FC<{
                 {row(
                   <span className="flex items-center gap-1.5 leading-tight">
                     <span
-                      className="chart-mark h-2.5 w-2.5 shrink-0 rounded-control"
+                      className="chart-mark h-2.5 w-2.5 shrink-0 rounded-[2px]"
                       data-series={item.color}
                     />
                     {item.name}
@@ -189,9 +191,9 @@ export const BarChart: React.FC<{
             <dd className="mt-0.5 flex items-center gap-2 border-l border-line-strong">
               {row.value > 0 && (
                 <span
-                  className="chart-mark h-4 min-w-0.5 rounded-r-[4px]"
+                  className="chart-mark h-4 min-w-0.5"
                   data-series={0}
-                  style={{ width: `calc((100% - 3.5rem) * ${row.value / top})` }}
+                  style={{ clipPath: CARVED_MARK[0], width: `calc((100% - 3.5rem) * ${row.value / top})` }}
                 />
               )}
               <span className="font-semibold tabular-nums text-strong">

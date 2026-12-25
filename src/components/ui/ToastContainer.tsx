@@ -9,14 +9,14 @@ const AUTO_DISMISS_MS = 5000;
 const TOAST_STYLES = {
   success: {
     icon: CheckCircle2,
-    tone: 'border-success/40 bg-success-soft text-success',
+    tone: 'frame-success bg-success-soft text-success',
   },
   warning: {
     icon: AlertTriangle,
-    tone: 'border-warning/40 bg-warning-soft text-warning',
+    tone: 'frame-warning bg-warning-soft text-warning',
   },
-  info: { icon: Info, tone: 'border-line bg-panel text-normal' },
-  error: { icon: AlertCircle, tone: 'border-danger/40 bg-danger-soft text-danger' },
+  info: { icon: Info, tone: 'frame-carved bg-panel text-normal' },
+  error: { icon: AlertCircle, tone: 'frame-danger bg-danger-soft text-danger' },
 };
 
 export const ToastContainer: React.FC = () => {
@@ -61,7 +61,7 @@ export const ToastContainer: React.FC = () => {
           <div
             key={toast.id}
             role={toast.type === 'error' ? 'alert' : 'status'}
-            className={`animate-seal-in flex items-start gap-2.5 rounded-panel border px-3.5 py-3 text-sm shadow-lg ${tone}`}
+            className={`animate-seal-in flex items-start gap-2.5 frame px-3.5 py-3 text-sm shadow-lg ${tone}`}
           >
             <Icon className="mt-1.5 h-4 w-4 shrink-0" />
             <div className="min-w-0 flex-1 py-1">

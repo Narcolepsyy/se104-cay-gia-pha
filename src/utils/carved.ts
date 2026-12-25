@@ -1,6 +1,7 @@
 /**
  * Nét khắc của logo con dấu: cạnh hơi gồ ghề, góc vát từng nhát ngắn, không có đường cong trơn.
- * Trả về `clip-path: polygon(...)` tính theo phần trăm và px nên khung co giãn mà nét không bị kéo dãn.
+ * `carve` trả về `clip-path: polygon(...)` tính theo phần trăm và px nên khung co giãn mà nét không bị
+ * kéo dãn; `carvePath` vẽ cùng nét đó thành đường SVG.
  */
 interface CarveOptions {
   /** Độ lớn của góc vát, px */
@@ -20,13 +21,20 @@ function sequence(seed: number): () => number {
   };
 }
 
-export function carve(seed: number, { corner, rough, cuts }: CarveOptions): string {
-  const random = sequence(seed);
-  const points: string[] = [];
-  const from = (px: number, atEnd: boolean) =>
-    atEnd ? `calc(100% - ${px.toFixed(2)}px)` : `${px.toFixed(2)}px`;
+/** Một toạ độ: `at` là phần của cạnh (0 đến 1), cộng thêm `px`. */
+interface Coordinate {
+  at: number;
+  px: number;
+}
+type Point = [x: Coordinate, y: Coordinate];
 
-  /** Bốn góc theo chiều kim đồng hồ, bắt đầu từ góc trên trái; sau mỗi góc là cạnh kế tiếp. */
+/** Các điểm quanh khung theo chiều kim đồng hồ, bắt đầu từ góc trên trái. */
+function cutPoints(seed: number, { corner, rough, cuts }: CarveOptions): Point[] {
+  const random = sequence(seed);
+  const points: Point[] = [];
+  const from = (px: number, atEnd: boolean): Coordinate =>
+    atEnd ? { at: 1, px: -px } : { at: 0, px };
+
   for (let side = 0; side < 4; side++) {
     const right = side === 1 || side === 2;
     const bottom = side >= 2;
@@ -36,19 +44,41 @@ export function carve(seed: number, { corner, rough, cuts }: CarveOptions): stri
       const turn = ((vertical ? angle : 90 - angle) * Math.PI) / 180;
       const x = corner * (1 - Math.sin(turn)) + rough * random() * 0.6;
       const y = corner * (1 - Math.cos(turn)) + rough * random() * 0.6;
-      points.push(`${from(x, right)} ${from(y, bottom)}`);
+      points.push([from(x, right), from(y, bottom)]);
     }
 
     const count = cuts[vertical ? 1 : 0];
     for (let i = 1; i < count; i++) {
       const along = (i + (random() - 0.5) * 0.7) / count;
-      const place = `${((side < 2 ? along : 1 - along) * 100).toFixed(2)}%`;
+      const place = { at: side < 2 ? along : 1 - along, px: 0 };
       const depth = rough * random();
-      points.push(vertical ? `${from(depth, right)} ${place}` : `${place} ${from(depth, bottom)}`);
+      points.push(vertical ? [from(depth, right), place] : [place, from(depth, bottom)]);
     }
   }
-  return `polygon(${points.join(', ')})`;
+  return points;
 }
+
+const css = ({ at, px }: Coordinate) =>
+  px === 0 ? `${(at * 100).toFixed(2)}%` : `calc(${at * 100}% + ${px.toFixed(2)}px)`;
+
+export const carve = (seed: number, options: CarveOptions): string =>
+  `polygon(${cutPoints(seed, options)
+    .map((point) => point.map(css).join(' '))
+    .join(', ')})`;
+
+/** Đường SVG của cùng nét khắc trong khung `width` x `height`, lùi vào `inset`. */
+export const carvePath = (
+  seed: number,
+  options: CarveOptions,
+  [width, height]: [number, number],
+  inset = 0
+): string => {
+  const place = ({ at, px }: Coordinate, size: number) =>
+    (inset + at * (size - inset * 2) + px).toFixed(2);
+  return `M${cutPoints(seed, options)
+    .map(([x, y]) => `${place(x, width)} ${place(y, height)}`)
+    .join('L')}Z`;
+};
 
 const VARIANTS = 6;
 const variants = (options: CarveOptions, offset = 0) =>
@@ -60,6 +90,7 @@ export const CARVED_FRAME = {
 };
 export const CARVED_SEAL = variants({ corner: 4, rough: 1.1, cuts: [5, 5] }, 200);
 export const CARVED_MARK = variants({ corner: 7, rough: 2, cuts: [14, 4] }, 400);
+export const CARVED_COLUMN = variants({ corner: 2, rough: 1.4, cuts: [3, 9] }, 500);
 export const CARVED_BAR = carve(300, { corner: 0, rough: 0.9, cuts: [30, 2] });
 export const CARVED_POST = carve(301, { corner: 0, rough: 0.9, cuts: [2, 5] });
 
