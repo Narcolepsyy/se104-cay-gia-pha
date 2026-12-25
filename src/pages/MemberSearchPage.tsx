@@ -23,9 +23,9 @@ import {
 } from '../api/members';
 import { useEntryState } from '../hooks/useEntryState';
 import { useDebouncedValue, useMemberSearch } from '../hooks/useMemberSearch';
-import { FeedbackDialog, LoadErrorNotice } from '../components/ui/Dialog';
+import { FeedbackDialog } from '../components/ui/Dialog';
 import { Field } from '../components/ui/Field';
-import { HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
+import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
 import {
   EditButton,
   ExportCsvButton,
@@ -73,6 +73,7 @@ export const MemberSearchPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [openMemberId, setOpenMemberId] = useEntryState<string | null>('ho-so', null);
   /** Lỗi tải danh sách mà người dùng đã bấm Đóng */
+  const [hiddenError, setHiddenError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   // Debounce các ô gõ tay để không gọi API sau mỗi phím.
@@ -435,7 +436,14 @@ export const MemberSearchPage: React.FC = () => {
       {actionError && (
         <FeedbackDialog type="error" message={actionError} onClose={() => setActionError(null)} />
       )}
-      {error && <LoadErrorNotice message={error} onRetry={reload} />}
+      {error && error !== hiddenError && (
+        <FeedbackBanner
+          type="error"
+          message={error}
+          onRetry={reload}
+          onClose={() => setHiddenError(error)}
+        />
+      )}
 
       <HeritageCard
         title={`Danh sách thành viên: ${activeTree?.tenCayGiaPha ?? ''}`}

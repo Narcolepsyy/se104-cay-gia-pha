@@ -8,7 +8,7 @@ import { useUnsaved } from '../hooks/useUnsaved';
 import { createTreeApi, deleteTreeApi, exportTreeApi, updateTreeApi } from '../services/treeApi';
 import { DeleteButton, FeedbackDialog, ModalDialog } from '../components/ui/Dialog';
 import { Field, HeritageForm } from '../components/ui/Field';
-import { HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
+import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
 import {
   AddButton,
   EditButton,
@@ -264,7 +264,7 @@ export const MultiTreePage: React.FC = () => {
         maxWidthClass="max-w-xl"
       >
         {modalError && (
-          <FeedbackDialog type="error" message={modalError} onClose={() => setModalError(null)} />
+          <FeedbackBanner type="error" message={modalError} onClose={() => setModalError(null)} />
         )}
         <HeritageForm
           errors={errors}

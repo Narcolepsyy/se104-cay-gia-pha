@@ -23,14 +23,9 @@ import {
 } from '../services/authApi';
 import { useUnsaved } from '../hooks/useUnsaved';
 import { BackupPanel } from '../components/BackupPanel';
-import {
-  DeleteButton,
-  FeedbackDialog,
-  LoadErrorNotice,
-  ModalDialog,
-} from '../components/ui/Dialog';
+import { DeleteButton, FeedbackDialog, ModalDialog } from '../components/ui/Dialog';
 import { Field, HeritageForm } from '../components/ui/Field';
-import { HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
+import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
 import { AddButton, EditButton, FormActions, IconButton } from '../components/ui/actions';
 
 const GUEST_BLOCKED = new Set<ScreenId>([
@@ -269,7 +264,14 @@ export const AccountsRbacPage: React.FC = () => {
         />
       )}
 
-      {loadError && <LoadErrorNotice message={loadError} onRetry={() => void loadData()} />}
+      {loadError && (
+        <FeedbackBanner
+          type="error"
+          message={loadError}
+          onRetry={() => void loadData()}
+          onClose={() => setLoadError(null)}
+        />
+      )}
 
       {/* Accounts Table */}
       <HeritageCard
@@ -453,7 +455,7 @@ export const AccountsRbacPage: React.FC = () => {
         maxWidthClass="max-w-xl"
       >
         {modalError && (
-          <FeedbackDialog type="error" message={modalError} onClose={() => setModalError(null)} />
+          <FeedbackBanner type="error" message={modalError} onClose={() => setModalError(null)} />
         )}
         <HeritageForm
           errors={errors}

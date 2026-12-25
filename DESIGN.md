@@ -39,7 +39,7 @@ Light is the default. `Alt+T` or the header button switches to dark. Both themes
 | File | Contents |
 | :--- | :--- |
 | `actions.tsx` | One component per common action: `SaveButton`, `AddButton`, `EditButton`, `CancelButton`, `CloseButton`, `PrintButton`, `ExportCsvButton`, `ResetFilterButton`, `RetryButton`, and `FormActions` |
-| `Dialog.tsx` | `ModalDialog`, `SideDrawer`, `ConfirmDialog`, `DeleteButton`, `FeedbackDialog`, `LoadErrorNotice` |
+| `Dialog.tsx` | `ModalDialog`, `SideDrawer`, `ConfirmDialog`, `DeleteButton`, `FeedbackDialog` |
 | `Field.tsx` | `HeritageForm`, `Field`, `MoneyField` |
 | `Primitives.tsx` | `PageHeader`, `HeritageCard`, `FieldGroup`, `FeedbackBanner`, `StatusBadge`, `SegmentedControl` |
 | `Charts.tsx` | `ColumnChart`, `BarChart` |
@@ -47,7 +47,7 @@ Light is the default. `Alt+T` or the header button switches to dark. Both themes
 
 Do not write a page-level button for an action that already has a component: text, icon, colour and size come from `actions.tsx`.
 
-The result of an action (saved, deleted, refused) is a `FeedbackDialog`: a small box in the middle of the screen with one Đóng button that already has the focus, so Enter or Esc closes it and the cursor goes back to the form. Errors inside an open dialog, login errors and failed loads use the same box; a failed load adds Thử lại (`LoadErrorNotice`), and once closed it leaves a `FeedbackBanner` on the page so the user can still retry. When the page or dialog closes right after saving, call `showSuccess` and the box is shown from the app root. `FeedbackBanner` is otherwise only for a state that lasts: the server is unreachable.
+The result of saving or deleting data on a page is a `FeedbackDialog`: a small box in the middle of the screen with one Đóng button that already has the focus, so Enter or Esc closes it and the cursor goes back to the form. When that page closes right after saving, call `showSuccess` and the box is shown from the app root. Everything else stays where the user is looking, as in most apps: a wrong value is explained under its field, a login error or an error inside an open dialog is a `FeedbackBanner` at the top of that form, data that failed to load or a lost connection is a `FeedbackBanner` on the page (with Thử lại), and a changed password is a short `showToast` in the corner.
 
 **Order and place**
 

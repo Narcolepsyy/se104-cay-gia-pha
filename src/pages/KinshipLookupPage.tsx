@@ -8,9 +8,8 @@ import { formatDateVN, todayIso } from '../utils/format';
 import { PrintSheet } from '../components/ui/PrintSheet';
 import { AncestralAvatar } from '../components/ui/ArchivalComponents';
 import { AncestralHallIcon } from '../components/ui/ArchivalIcons';
-import { LoadErrorNotice } from '../components/ui/Dialog';
 import { Field, RequiredNote } from '../components/ui/Field';
-import { HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
+import { FeedbackBanner, HeritageCard, PageHeader, StatusBadge } from '../components/ui/Primitives';
 import { PrintButton, SecondaryButton } from '../components/ui/actions';
 
 export const KinshipLookupPage: React.FC = () => {
@@ -206,7 +205,14 @@ export const KinshipLookupPage: React.FC = () => {
         )}
       </HeritageCard>
 
-      {error && <LoadErrorNotice message={error} onRetry={() => void fetchKinship()} />}
+      {error && (
+        <FeedbackBanner
+          type="error"
+          message={error}
+          onRetry={() => void fetchKinship()}
+          onClose={() => setError(null)}
+        />
+      )}
 
       {loading && !result && (
         <HeritageCard>

@@ -42,7 +42,8 @@ import {
   MemorialLotusIcon,
 } from '../components/ui/ArchivalIcons';
 import { ColumnChart } from '../components/ui/Charts';
-import { FeedbackDialog, SideDrawer } from '../components/ui/Dialog';
+import { SideDrawer } from '../components/ui/Dialog';
+import { FeedbackBanner } from '../components/ui/Primitives';
 import {
   AddButton,
   IconButton,
@@ -811,12 +812,14 @@ export const DashboardTreePage: React.FC = () => {
         </PrintSheet>
       )}
       {graphError && !errorHidden && (
-        <FeedbackDialog
-          type="error"
-          message={graphError}
-          onRetry={() => setRetryKey((k) => k + 1)}
-          onClose={() => setErrorHidden(true)}
-        />
+        <div className="px-5 pt-4 sm:px-7 [&>div]:mb-0">
+          <FeedbackBanner
+            type="error"
+            message={graphError}
+            onRetry={() => setRetryKey((k) => k + 1)}
+            onClose={() => setErrorHidden(true)}
+          />
+        </div>
       )}
       <section
         ref={searchBarRef}

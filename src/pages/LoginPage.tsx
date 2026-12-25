@@ -6,7 +6,7 @@ import { playWoodClick } from '../utils/gameAudio';
 import { collectErrors, type FieldErrors } from '../utils/validate';
 import { HeritageForm, RequiredMark } from '../components/ui/Field';
 import { SealTitle } from '../components/ui/SealTitle';
-import { FeedbackDialog } from '../components/ui/Dialog';
+import { FeedbackBanner } from '../components/ui/Primitives';
 import { PrimaryButton, SecondaryButton } from '../components/ui/actions';
 
 const DEMO_PASSWORD = '123456';
@@ -44,12 +44,6 @@ export const LoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
-  const [noticeClosed, setNoticeClosed] = useState(false);
-  const notice = noticeClosed ? null : sessionNotice;
-  const formRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!notice) focusFirstField(formRef.current);
-  }, [notice]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,6 +76,9 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const formRef = useRef<HTMLDivElement>(null);
+  useEffect(() => focusFirstField(formRef.current), []);
+
   return (
     <div className="login-scene relative min-h-screen w-full overflow-x-hidden transition-colors duration-300 text-strong">
       <div className="flex min-h-screen flex-col">
@@ -107,16 +104,12 @@ export const LoginPage: React.FC = () => {
                 <h2 className="text-2xl font-bold text-strong">Đăng nhập</h2>
               </div>
 
-              {notice && (
-                <FeedbackDialog
-                  type="info"
-                  message={notice}
-                  onClose={() => setNoticeClosed(true)}
-                />
-              )}
-              {error && (
-                <FeedbackDialog type="error" message={error} onClose={() => setError(null)} />
-              )}
+              <div className="mt-4 [&>div]:mb-0">
+                {sessionNotice && !error && <FeedbackBanner type="info" message={sessionNotice} />}
+                {error && (
+                  <FeedbackBanner type="error" message={error} onClose={() => setError(null)} />
+                )}
+              </div>
 
               <HeritageForm errors={fieldErrors} onSubmit={handleSubmit} className="mt-5 space-y-4">
                 <div>
