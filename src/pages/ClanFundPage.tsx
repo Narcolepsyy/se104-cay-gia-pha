@@ -658,7 +658,7 @@ export const ClanFundPage: React.FC = () => {
             <ArrowUpRight className="h-4 w-4" />
           </div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-strong">
-            {fundSummary.totalOut > 0 && "−"}
+            {fundSummary.totalOut > 0 && '−'}
             {formatVND(fundSummary.totalOut)}
           </div>
         </div>

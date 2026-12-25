@@ -278,7 +278,7 @@
   }
 }
 
-/* Trang đăng nhập: nền đỏ sơn mài trơn, chữ ngà; khung dùng màu chung của web */
+/* Trang đăng nhập: nền đỏ sơn mài trơn, chữ trắng; khung dùng màu chung của web */
 .login-scene {
   background-color: #6e1616;
 }
@@ -289,10 +289,6 @@ html[data-theme='dark'] .login-scene {
   --raised: #33211e;
   --line: #4a332e;
 }
-.login-ivory {
-  color: #f4e9d3;
-}
-
 /* Tranh núi và nhà thờ họ chìm dưới phả đồ. Ảnh chỉ là khuôn, màu mực lấy theo nền sáng, tối. */
 .tree-scenery {
   position: absolute;
