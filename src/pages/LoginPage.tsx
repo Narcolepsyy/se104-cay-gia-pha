@@ -1,27 +1,10 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  BookOpen,
-  Coins,
-  Crown,
-  Eye,
-  EyeOff,
-  Lock,
-  LogIn,
-  Moon,
-  ScrollText,
-  Sun,
-  User,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { BookOpen, Coins, Crown, Eye, EyeOff, Lock, LogIn, ScrollText, User } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
-import { todayIso } from '../utils/format';
 import { focusFirstField } from '../utils/revealForm';
-import { solarIsoToLunar } from '../utils/lunar';
 import { playWoodClick } from '../utils/gameAudio';
 import { collectErrors, type FieldErrors } from '../utils/validate';
 import { HeritageForm, RequiredMark } from '../components/ui/Field';
-import { HeritageSeal } from '../components/ui/HeritageArt';
 import { SealTitle } from '../components/ui/SealTitle';
 import { FeedbackBanner } from '../components/ui/Primitives';
 import { PrimaryButton, SecondaryButton } from '../components/ui/actions';
@@ -52,9 +35,7 @@ const DEMO_ROLES = [
 ];
 
 export const LoginPage: React.FC = () => {
-  const { login, loginAsGuest, sessionNotice, theme, toggleTheme, soundEnabled, setSoundEnabled } =
-    useGenealogy();
-  const isLight = theme === 'light';
+  const { login, loginAsGuest, sessionNotice } = useGenealogy();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -63,12 +44,6 @@ export const LoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
-
-  const todayLunarLabel = useMemo(() => {
-    const l = solarIsoToLunar(todayIso());
-    if (!l) return '';
-    return `${String(l.day).padStart(2, '0')}/${String(l.month).padStart(2, '0')} âm lịch, năm ${l.year}`;
-  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,49 +81,7 @@ export const LoginPage: React.FC = () => {
 
   return (
     <div className="login-scene relative min-h-screen w-full overflow-x-hidden transition-colors duration-300 text-strong">
-      <div className="relative z-10 flex min-h-screen flex-col justify-between">
-        <header className="w-full border-b border-line bg-panel">
-          <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-2 px-4 py-3 sm:px-8 lg:px-10">
-            <div className="flex items-center gap-3 min-w-0">
-              <HeritageSeal size="sm" />
-              <div className="min-w-0">
-                <div className="whitespace-nowrap text-sm font-bold text-strong">
-                  Thư Tàng Gia Phả
-                </div>
-                <div className="hidden whitespace-nowrap text-xs text-muted sm:block">
-                  Quản lý cây gia phả dòng họ
-                </div>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2">
-              <div className="hidden items-center gap-2 rounded-control border border-line px-3 py-1 text-sm md:inline-flex bg-field text-muted">
-                <span>Hôm nay: {todayLunarLabel}</span>
-              </div>
-
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={isLight ? 'Chuyển sang nền tối' : 'Chuyển sang nền sáng'}
-                className="seal-press inline-flex items-center gap-1.5 frame min-h-8 px-2.5 py-1 text-sm font-medium frame-line bg-field text-normal hover:frame-line-strong hover:bg-raised hover:text-strong"
-              >
-                {isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-                <span className="hidden sm:inline">{isLight ? 'Nền tối' : 'Nền sáng'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSoundEnabled(!soundEnabled)}
-                title={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-                aria-label={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-                className="seal-press inline-flex items-center justify-center min-h-8 frame p-1.5 frame-line bg-field text-normal hover:frame-line-strong hover:bg-raised hover:text-strong"
-              >
-                {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-        </header>
-
+      <div className="flex min-h-screen flex-col">
         <main className="mx-auto grid w-full max-w-[1380px] flex-1 grid-cols-1 items-center gap-6 px-4 py-5 sm:px-8 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-8">
           <section className="animate-unfurl flex flex-col items-center text-center login-ivory lg:col-span-7">
             <h1>
@@ -294,7 +227,7 @@ export const LoginPage: React.FC = () => {
                         }`}
                       >
                         <div
-                          className={`hidden h-7 w-7 shrink-0 sm:flex items-center justify-center frame ${
+                          className={`hidden h-7 w-7 shrink-0 sm:flex lg:hidden xl:flex items-center justify-center frame ${
                             selected
                               ? 'frame-fill bg-action-fill text-on-fill'
                               : 'frame-line bg-raised text-muted'
@@ -316,12 +249,6 @@ export const LoginPage: React.FC = () => {
             </div>
           </section>
         </main>
-
-        <footer className="w-full border-t border-line bg-panel text-normal">
-          <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs sm:px-8 lg:px-10">
-            <span>Gia Phả Việt, gìn giữ cội nguồn dòng họ</span>
-          </div>
-        </footer>
       </div>
     </div>
   );
