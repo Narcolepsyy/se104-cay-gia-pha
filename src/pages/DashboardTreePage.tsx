@@ -226,6 +226,7 @@ export const DashboardTreePage: React.FC = () => {
     3: 'sm:grid-cols-3',
     4: 'sm:grid-cols-4',
   }[statCount];
+  const statsTitle = canAccess('su-kien') ? 'Thống kê và lịch giỗ' : 'Thống kê';
   const activeTreeId = activeTree?.maCayGiaPha ?? null;
 
   useEffect(() => {
@@ -965,7 +966,7 @@ export const DashboardTreePage: React.FC = () => {
               aria-haspopup="dialog"
               onClick={() => setStatsOpen(true)}
             >
-              Thống kê, lịch giỗ
+              {canAccess('su-kien') ? 'Thống kê, lịch giỗ' : 'Thống kê'}
               {canAccess('su-kien') && urgentGioCount > 0 && (
                 <span
                   title={`${urgentGioCount} ngày giỗ trong ${soNgayNhacGio} ngày tới`}
@@ -1084,11 +1085,11 @@ export const DashboardTreePage: React.FC = () => {
 
       {statsOpen && (
         <SideDrawer
-          label="Thống kê và lịch giỗ"
+          label={statsTitle}
           onClose={() => setStatsOpen(false)}
           header={
             <div className="min-w-0">
-              <h2 className="text-lg font-bold text-strong">Thống kê và lịch giỗ</h2>
+              <h2 className="text-lg font-bold text-strong">{statsTitle}</h2>
               <p className="mt-0.5 text-sm text-normal">{activeTree?.tenCayGiaPha}</p>
             </div>
           }
