@@ -557,7 +557,7 @@ export const AdmitMemberPage: React.FC = () => {
           >
             <FieldGroup
               title="Quan hệ với thành viên cũ"
-              className="grid grid-cols-1 items-start gap-x-4 gap-y-3 md:grid-cols-2 lg:grid-cols-3"
+              className="grid grid-cols-1 items-start gap-x-4 gap-y-3 md:grid-cols-2 xl:grid-cols-3"
             >
               <Field label="Cây gia phả" required>
                 <select

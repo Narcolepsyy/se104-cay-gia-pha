@@ -150,7 +150,7 @@ export const KinshipLookupPage: React.FC = () => {
             >
               {treeMembers.map((m) => (
                 <option key={m.maThanhVien} value={m.maThanhVien}>
-                  {m.maThanhVien} – {m.hoTen} (Đời {m.doi}, {m.gioiTinh})
+                  {m.maThanhVien} – {m.hoTen} (Đời {m.doi})
                 </option>
               ))}
             </select>
@@ -179,7 +179,7 @@ export const KinshipLookupPage: React.FC = () => {
             >
               {treeMembers.map((m) => (
                 <option key={m.maThanhVien} value={m.maThanhVien}>
-                  {m.maThanhVien} – {m.hoTen} (Đời {m.doi}, {m.gioiTinh})
+                  {m.maThanhVien} – {m.hoTen} (Đời {m.doi})
                 </option>
               ))}
             </select>
@@ -229,7 +229,6 @@ export const KinshipLookupPage: React.FC = () => {
             key={`${result.memberA.maThanhVien}-${result.memberB.maThanhVien}`}
             className="app-panel animate-unfurl relative grid grid-cols-1 overflow-hidden frame-panel divide-y divide-line md:grid-cols-2 md:divide-x md:divide-y-0"
           >
-
             <div className="relative z-10 px-7 py-5 sm:px-9">
               <div className="flex items-start justify-between gap-3">
                 <div>

@@ -313,13 +313,13 @@
     --frame: var(--frame-line);
     border: 1px solid transparent;
     border-radius: var(--radius-control);
-    border-image: var(--frame) 10 / 10px / 1px round;
+    border-image: var(--frame) 13 / 13px / 4px stretch;
   }
   .frame-panel {
     --frame-large: var(--frame-panel-carved);
     border: 2px solid transparent;
     border-radius: var(--radius-panel);
-    border-image: var(--frame-large) 12 / 12px / 0 round;
+    border-image: var(--frame-large) 15 / 15px / 3px stretch;
   }
   .app-panel {
     background-color: var(--panel);
@@ -339,6 +339,9 @@
     font-size: 0.875rem;
     color: var(--strong);
     transition: box-shadow 150ms ease;
+  }
+  select.heritage-input {
+    text-overflow: ellipsis;
   }
   .heritage-input::placeholder {
     color: var(--muted);

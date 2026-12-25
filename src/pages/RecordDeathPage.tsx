@@ -230,7 +230,7 @@ export const RecordDeathPage: React.FC = () => {
             onSubmit={handleSubmit}
             className="space-y-4"
           >
-            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
               <Field label="Thành viên" required error={errors.maThanhVien}>
                 <select
                   value={maThanhVien}
