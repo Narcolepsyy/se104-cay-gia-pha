@@ -56,14 +56,10 @@ export const CloudDivider: React.FC<{ className?: string }> = ({ className = '' 
 
 /** Ấn triện son của ứng dụng: nơi duy nhất dùng màu đỏ ngoài nút xóa và báo lỗi */
 export const HeritageSeal: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'md' }) => (
-  <div
-    className={`relative flex shrink-0 select-none flex-col items-center justify-center rounded-[2px] border border-gold/55 bg-danger-fill text-xs font-bold leading-[1.15] tracking-[0.06em] text-on-fill ${
-      size === 'sm' ? 'h-9 w-9' : 'h-12 w-12'
-    }`}
-    aria-hidden="true"
-  >
-    <span className="pointer-events-none absolute inset-[2px] border border-gold/45" />
-    <span>GIA</span>
-    <span>PHẢ</span>
-  </div>
+  <img
+    src="/logo-gia-pha.svg"
+    alt=""
+    draggable={false}
+    className={`shrink-0 select-none ${size === 'sm' ? 'h-10 w-10' : 'h-14 w-14'}`}
+  />
 );
