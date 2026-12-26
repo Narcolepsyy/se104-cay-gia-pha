@@ -54,11 +54,10 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 function parseErrorPayload(
-  status: number,
   message: string,
   data: unknown
 ): { message: string; fieldErrors?: Record<string, string>; details?: string[] } {
-  const baseMessage = message.trim() || `Yêu cầu API thất bại (HTTP ${status}).`;
+  const baseMessage = message.trim() || 'Thao tác không thành công. Vui lòng thử lại.';
   const errorData = data && typeof data === 'object' ? (data as ApiErrorData) : null;
 
   const fieldErrors: Record<string, string> = {};
@@ -106,7 +105,7 @@ export async function requestJson<T>(
   path: string,
   init?: RequestInit
 ): Promise<ApiActionResult<T>> {
-  const res = await apiClient.request<T>(path, { ...init, silent: true });
+  const res = await apiClient.request<T>(path, init);
 
   if (res.aborted) {
     return {
@@ -125,7 +124,7 @@ export async function requestJson<T>(
         message: res.message,
       };
     }
-    const parsed = parseErrorPayload(res.status, res.message, res.data);
+    const parsed = parseErrorPayload(res.message, res.data);
     return {
       ok: false,
       status: res.status,
@@ -173,9 +172,7 @@ export function updateMemberApi(
   });
 }
 
-export function deleteMemberApi(
-  memberId: string
-): Promise<ApiActionResult<DeletedMemberSummary>> {
+export function deleteMemberApi(memberId: string): Promise<ApiActionResult<DeletedMemberSummary>> {
   return requestJson<DeletedMemberSummary>(`/members/${encodeURIComponent(memberId)}`, {
     method: 'DELETE',
   });

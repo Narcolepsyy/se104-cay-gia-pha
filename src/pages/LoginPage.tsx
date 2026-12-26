@@ -1,119 +1,165 @@
-import React, { useMemo, useState } from 'react';
-import {
-  BookOpen,
-  CalendarHeart,
-  Coins,
-  Crown,
-  Eye,
-  EyeOff,
-  GitBranch,
-  GitCompareArrows,
-  KeyRound,
-  Lock,
-  Moon,
-  ScrollText,
-  Sun,
-  User,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { BookOpen, Coins, Crown, Eye, EyeOff, Lock, LogIn, ScrollText, User, UserPlus } from 'lucide-react';
 import { useGenealogy } from '../store/GenealogyContext';
-import { HeritageSeal } from '../components/ui/Primitives';
-import { AmbientInkCanvas } from '../components/ui/AmbientInkCanvas';
-import { BrassCorner } from '../components/ui/HeritageArt';
-import { todayIso } from '../utils/format';
-import { solarIsoToLunar } from '../utils/lunar';
-import { playWoodClick } from '../utils/gameAudio';
+import { focusFirstField } from '../utils/revealForm';
+import { showToast } from '../utils/feedback';
+import { checkNewPassword, collectErrors, requireText, type FieldErrors } from '../utils/validate';
+import { Field, HeritageForm, RequiredMark } from '../components/ui/Field';
+import { SealTitle } from '../components/ui/SealTitle';
+import { FeedbackBanner } from '../components/ui/Primitives';
+import { PrimaryButton, SecondaryButton } from '../components/ui/actions';
+
+const DEMO_PASSWORD = '123456';
 
 const DEMO_ROLES = [
   {
     user: 'admin',
-    pass: '123456',
     label: 'Quản trị hệ thống',
-    badge: 'Toàn quyền',
     icon: Crown,
-    locked: false,
   },
   {
     user: 'thuquy_lan',
-    pass: '123456',
     label: 'Thủ quỹ dòng họ',
-    badge: 'Quỹ & Hồ sơ',
     icon: Coins,
-    locked: false,
   },
   {
     user: 'thanhvien_hung',
-    pass: '123456',
     label: 'Thành viên Đời 4',
-    badge: 'Tra cứu',
     icon: ScrollText,
-    locked: false,
   },
   {
     user: 'baoquoc_locked',
-    pass: '123456',
     label: 'Tài khoản khóa',
-    badge: 'Tạm khóa',
     icon: Lock,
-    locked: true,
   },
 ];
 
-export const LoginPage: React.FC = () => {
-  const { db, login, loginAsGuest, theme, toggleTheme, soundEnabled, setSoundEnabled } =
-    useGenealogy();
-  const isLight = theme === 'light';
+/** Tự đăng ký: xong là vào thẳng, chưa thấy cây nào cho tới khi tự tạo hoặc được mời. */
+const RegisterForm: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+  const { register } = useGenealogy();
+  const [fullName, setFullName] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [failure, setFailure] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('123456');
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    const problems = collectErrors({
+      hoTenHienThi: requireText(fullName, 'họ và tên'),
+      tenDangNhap: requireText(username, 'tên đăng nhập'),
+      matKhau: checkNewPassword(password),
+      xacNhan: password === confirm ? undefined : 'Mật khẩu nhập lại không khớp.',
+    });
+    setErrors(problems);
+    setFailure(null);
+    if (Object.keys(problems).length > 0) return;
+    setSaving(true);
+    const res = await register({
+      hoTenHienThi: fullName.trim(),
+      tenDangNhap: username.trim(),
+      matKhau: password,
+    });
+    if (res.ok) {
+      showToast(res.message);
+      return;
+    }
+    if (res.fieldErrors) setErrors(res.fieldErrors);
+    else setFailure(res.message);
+    setSaving(false);
+  };
+
+  return (
+    <>
+      {failure && (
+        <div className="mt-4 [&>div]:mb-0">
+          <FeedbackBanner type="error" message={failure} onClose={() => setFailure(null)} />
+        </div>
+      )}
+      <HeritageForm errors={errors} onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <Field label="Họ và tên" required error={errors.hoTenHienThi}>
+          <input
+            type="text"
+            maxLength={100}
+            autoComplete="name"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            className="heritage-input"
+          />
+        </Field>
+        <Field label="Tên đăng nhập" required error={errors.tenDangNhap}>
+          <input
+            type="text"
+            maxLength={50}
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            className="heritage-input"
+          />
+        </Field>
+        <Field label="Mật khẩu" required error={errors.matKhau} hint="Ít nhất 6 ký tự">
+          <input
+            type="password"
+            maxLength={72}
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="heritage-input"
+          />
+        </Field>
+        <Field label="Nhập lại mật khẩu" required error={errors.xacNhan}>
+          <input
+            type="password"
+            maxLength={72}
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            className="heritage-input"
+          />
+        </Field>
+        <div className="grid gap-2.5 pt-1">
+          <PrimaryButton
+            type="submit"
+            disabled={saving}
+            className="min-h-11"
+            icon={<UserPlus className="h-4 w-4" />}
+          >
+            {saving ? 'Đang tạo tài khoản...' : 'Đăng ký'}
+          </PrimaryButton>
+          <SecondaryButton disabled={saving} onClick={onBack} icon={<LogIn className="h-4 w-4" />}>
+            Đã có tài khoản, đăng nhập
+          </SecondaryButton>
+        </div>
+      </HeritageForm>
+    </>
+  );
+};
+
+export const LoginPage: React.FC = () => {
+  const [registering, setRegistering] = useState(false);
+  const { login, loginAsGuest, sessionNotice } = useGenealogy();
+
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
-  const [activeChapter, setActiveChapter] = useState<0 | 1 | 2>(0);
-  const [parallax, setParallax] = useState({ x: 0, y: 0 });
-
-  const todayLunarLabel = useMemo(() => {
-    const l = solarIsoToLunar(todayIso());
-    if (!l) return 'Lịch Âm Việt Nam';
-    return `${String(l.day).padStart(2, '0')}/${String(l.month).padStart(2, '0')} ÂL · Năm ${l.year}`;
-  }, []);
-
-  const chapters = useMemo(
-    () => [
-      {
-        numeral: 'I',
-        title: 'Phả Đồ Trường Quyển',
-        icon: GitBranch,
-        detail: `${db.cayGiaPha.length} cuốn phả · ${db.thanhVien.length} nhân đinh lưu trữ · Tự động xác định cấp Đời & chiếu sáng nhánh huyết thống.`,
-      },
-      {
-        numeral: 'II',
-        title: 'Lịch Giỗ & Mừng Thọ',
-        icon: CalendarHeart,
-        detail: `Tự động quy đổi ngày mất sang Âm lịch, nhắc giỗ trước ngày cúng và rà soát lễ Mừng thọ từ 70 đến 100 tuổi.`,
-      },
-      {
-        numeral: 'III',
-        title: 'Xưng Hô & Quỹ Dòng Họ',
-        icon: GitCompareArrows,
-        detail: `Truy vết tổ tiên chung gần nhất để suy diễn xưng hô hai chiều · Sổ công quỹ kiểm soát thu chi minh bạch theo số dư thực tế.`,
-      },
-    ],
-    [db.cayGiaPha.length, db.thanhVien.length]
-  );
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const nx = (e.clientX / window.innerWidth - 0.5) * 2;
-    const ny = (e.clientY / window.innerHeight - 0.5) * 2;
-    setParallax({ x: -nx * 10, y: -ny * 6 });
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
+    const problems = collectErrors({
+      username: username.trim() ? undefined : 'Vui lòng nhập tên đăng nhập.',
+      password: password ? undefined : 'Vui lòng nhập mật khẩu.',
+    });
+    setFieldErrors(problems);
     setError(null);
+    if (Object.keys(problems).length > 0) return;
     setSubmitting(true);
     try {
       const res = await login(username, password, remember);
@@ -135,454 +181,148 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const currentChapter = chapters[activeChapter];
+  const formRef = useRef<HTMLDivElement>(null);
+  useEffect(() => focusFirstField(formRef.current), [registering]);
 
   return (
-    <div
-      onMouseMove={handleMouseMove}
-      className={`relative min-h-screen w-full overflow-x-hidden transition-colors duration-300 ${
-        isLight
-          ? 'bg-[#F4EEE1] text-[#1B1714]'
-          : 'bg-[#121415] text-[#F5EFE2]'
-      }`}
-    >
-      {/* ================================================================= */}
-      {/* FULL-BLEED CINEMATIC KEY-ART BACKDROP (Day Dawn ↔ Night Lantern)  */}
-      {/* ================================================================= */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <img
-          key={theme}
-          src={isLight ? '/art/login-game-stage-light.jpg' : '/art/login-game-stage.jpg'}
-          alt={
-            isLight
-              ? 'Từ đường cổ đón bình minh bên hồ sen thủy mặc'
-              : 'Từ đường cổ ánh đèn lồng bên hồ sen thủy mặc lúc chạng vạng'
-          }
-          className="h-[106%] w-[106%] max-w-none -left-[3%] -top-[3%] relative object-cover object-[28%_center] lg:object-center transition-transform duration-300 ease-out select-none"
-          style={{
-            transform: `translate3d(${parallax.x}px, ${parallax.y}px, 0) scale(1.02)`,
-          }}
-        />
-        {isLight ? (
-          <>
-            <div className="absolute inset-0 bg-gradient-to-b from-[#FAF6EC]/62 via-transparent to-[#F4EEE1]/72" />
-            <div className="hidden lg:block absolute inset-0 bg-gradient-to-r from-[#FAF6EC]/25 via-transparent to-[#FAF6EC]/55" />
-            <div className="lg:hidden absolute inset-0 bg-gradient-to-b from-[#FAF6EC]/55 via-[#FAF6EC]/45 to-[#F4EEE1]/92" />
-          </>
-        ) : (
-          <>
-            <div className="absolute inset-0 bg-gradient-to-b from-[#0E1113]/72 via-transparent to-[#0D0F10]/88" />
-            <div className="hidden lg:block absolute inset-0 bg-gradient-to-r from-[#0E1113]/35 via-transparent to-[#0D0B0A]/62" />
-            <div className="lg:hidden absolute inset-0 bg-gradient-to-b from-[#0E1113]/45 via-[#0E1113]/55 to-[#12100E]/95" />
-          </>
-        )}
-      </div>
-
-      {/* 60fps Ambient Particles: Golden Lantern Embers (Night) ↔ Blossom Petals & Bamboo (Day) */}
-      <AmbientInkCanvas
-        theme={isLight ? 'paper' : 'twilight'}
-        count={isLight ? 18 : 26}
-        className="fixed inset-0 z-[2] h-full w-full"
-      />
-
-      {/* Top Ultra-Fine Imperial Silk Hairline */}
-      <div className="silk-border-strip fixed left-0 right-0 top-0 z-30 h-[2px]" />
-
-      {/* ================================================================= */}
-      {/* FOREGROUND GAME-PORTAL HUD & STAGE                                */}
-      {/* ================================================================= */}
-      <div className="relative z-10 flex min-h-screen flex-col justify-between">
-        {/* TOP CINEMATIC RIBBON HUD */}
-        <header
-          className={`w-full border-b backdrop-blur-sm transition-colors ${
-            isLight
-              ? 'border-[#C9B38B]/60 bg-[#FAF6EC]/78'
-              : 'border-[#E5C682]/15 bg-[#0F1112]/45'
-          }`}
-        >
-          <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-2 px-4 py-3 sm:px-8 lg:px-10">
-            <div className="flex items-center gap-3 min-w-0">
-              <HeritageSeal labelTop="GIA" labelBottom="PHẢ" size="sm" solid />
-              <div className="min-w-0">
-                <div
-                  className={`font-heritage text-[13.5px] font-bold tracking-[0.1em] uppercase whitespace-nowrap ${
-                    isLight ? 'text-[#1B1714]' : 'text-[#FAF3E3]'
-                  }`}
-                >
-                  Thư Tàng Gia Phả Việt
-                </div>
-                <div
-                  className={`font-mono text-[10px] uppercase tracking-[0.16em] whitespace-nowrap ${
-                    isLight ? 'text-[#8F6820]' : 'text-[#C9A45C]/85'
-                  }`}
-                >
-                  Nền Tảng Lưu Trữ Phả Hệ Dòng Họ
-                </div>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2">
-              <div
-                className={`hidden items-center gap-2 rounded-[2px] border px-3 py-1 font-mono text-[10.5px] tracking-[0.08em] md:inline-flex ${
-                  isLight
-                    ? 'border-[#C9B080] bg-[#FFFDF8]/85 text-[#7A5616]'
-                    : 'border-[#C9A45C]/30 bg-[#171310]/65 text-[#E8CF96]'
-                }`}
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#E5A93C] shadow-[0_0_8px_#E5A93C]" />
-                <span>Hôm nay: {todayLunarLabel}</span>
-              </div>
-
-              {/* Day / Night Realm Switcher (Nhật / Nguyệt) */}
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={isLight ? 'Chuyển sang giao diện Dạ Đăng (Tối)' : 'Chuyển sang giao diện Bạch Nhật (Sáng)'}
-                className={`seal-press inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-[0.1em] transition ${
-                  isLight
-                    ? 'border-[#B8985E] bg-[#FFFDF8]/90 text-[#6B4B13] hover:border-[#9B1F24] hover:text-[#9B1F24]'
-                    : 'border-[#C9A45C]/35 bg-[#171310]/70 text-[#EED398] hover:border-[#E5C682]'
-                }`}
-              >
-                {isLight ? <Sun className="h-3.5 w-3.5 text-[#B87C18]" /> : <Moon className="h-3.5 w-3.5 text-[#E5C682]" />}
-                <span className="hidden sm:inline">{isLight ? 'Bạch Nhật' : 'Dạ Đăng'}</span>
-              </button>
-
-              {/* Classical Audio Toggle */}
-              <button
-                type="button"
-                onClick={() => setSoundEnabled(!soundEnabled)}
-                title={soundEnabled ? 'Tắt hiệu ứng âm thanh cổ phong' : 'Bật hiệu ứng âm thanh cổ phong'}
-                aria-label={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-                className={`seal-press inline-flex items-center justify-center rounded-[2px] border p-1.5 transition ${
-                  isLight
-                    ? 'border-[#C9B080] bg-[#FFFDF8]/90 text-[#5C4E3E] hover:border-[#9B1F24] hover:text-[#9B1F24]'
-                    : 'border-[#C9A45C]/30 bg-[#171310]/70 text-[#D9C8AA] hover:border-[#E5C682] hover:text-[#FFF8EB]'
-                }`}
-              >
-                {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-60" />}
-              </button>
-            </div>
-          </div>
-        </header>
-
-        {/* CENTER STAGE: LEFT HERO + RIGHT FLOATING COMMAND GATE */}
-        <main className="mx-auto grid w-full max-w-[1380px] flex-1 grid-cols-1 items-center gap-6 px-4 py-5 sm:px-8 lg:grid-cols-12 lg:gap-10 lg:px-10 lg:py-8">
-          {/* LEFT CINEMATIC TITLE & INTERACTIVE CHRONICLE TABS (Desktop 7/12) */}
-          <section className="hidden lg:col-span-7 lg:flex lg:h-full lg:flex-col lg:justify-between lg:py-4">
-            <div className="animate-unfurl max-w-[540px]">
-              <div
-                className={`inline-flex items-center gap-2.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.26em] ${
-                  isLight ? 'text-[#8C641B]' : 'text-[#E5C682]'
-                }`}
-              >
-                <span className="h-1.5 w-1.5 rotate-45 bg-[#B3232A]" />
-                <span>Trường Quyển Di Sản Dòng Họ</span>
-                <span
-                  className={`h-px w-10 bg-gradient-to-r to-transparent ${
-                    isLight ? 'from-[#A67C2E]/85' : 'from-[#C9A45C]/80'
-                  }`}
-                />
-              </div>
-
-              <h1
-                className={`font-heritage mt-3 text-[48px] font-bold leading-[1.08] tracking-[0.04em] xl:text-[56px] ${
-                  isLight ? 'text-[#1B1714]' : 'text-[#FCF7EA]'
-                }`}
-                style={{
-                  textShadow: isLight
-                    ? '0 2px 18px rgba(250, 246, 236, 0.95)'
-                    : '0 6px 28px rgba(0, 0, 0, 0.65)',
-                }}
-              >
-                GIA PHẢ VIỆT
-              </h1>
-
-              <p
-                className={`font-heritage mt-3 italic text-[15.5px] leading-[1.6] ${
-                  isLight ? 'text-[#7F2025]' : 'text-[#EAD9B7]'
-                }`}
-                style={{
-                  textShadow: isLight
-                    ? '0 1px 10px rgba(250, 246, 236, 0.95)'
-                    : '0 2px 14px rgba(0, 0, 0, 0.75)',
-                }}
-              >
-                “Cây có cội mới trổ cành xanh ngọn
-                <br />
-                Nước có nguồn mới bể rộng sông sâu”
-              </p>
-            </div>
-
-            {/* Bottom Interactive Game-Chapter Chronicle Switcher */}
-            <div className="mt-auto max-w-[600px] pt-24">
-              <div className="inline-flex flex-wrap items-center gap-1.5">
-                {chapters.map((ch, idx) => {
-                  const active = activeChapter === idx;
-                  const Icon = ch.icon;
-                  return (
-                    <button
-                      key={ch.numeral}
-                      type="button"
-                      onClick={() => {
-                        playWoodClick();
-                        setActiveChapter(idx as 0 | 1 | 2);
-                      }}
-                      className={`seal-press inline-flex items-center gap-2 rounded-[2px] border px-3 py-1.5 text-[11.5px] font-medium transition ${
-                        isLight
-                          ? active
-                            ? 'border-[#9B1F24] bg-[#FAF6EC]/96 text-[#9B1F24] shadow-[0_6px_18px_rgba(45,33,18,0.14)]'
-                            : 'border-[#C9B38B]/80 bg-[#FAF6EC]/78 text-[#4E443A] hover:border-[#9B1F24]/60 hover:text-[#1B1714]'
-                          : active
-                            ? 'border-[#E5C682]/75 bg-[#1B1612]/88 text-[#F8E4B5] shadow-[0_0_20px_rgba(201,164,92,0.18)]'
-                            : 'border-[#C9A45C]/25 bg-[#12100E]/60 text-[#C8BEAC] hover:border-[#C9A45C]/55 hover:text-[#FAF3E3]'
-                      }`}
-                    >
-                      <span
-                        className={`font-heritage text-[11px] font-bold ${
-                          isLight ? 'text-[#9B1F24]' : 'text-[#D9B467]'
-                        }`}
-                      >
-                        {ch.numeral}.
-                      </span>
-                      <Icon className={`h-3.5 w-3.5 ${isLight ? 'text-[#8C641B]' : 'text-[#D9B467]'}`} />
-                      <span>{ch.title}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div
-                className={`mt-2.5 rounded-[2px] border-l-2 px-4 py-2.5 backdrop-blur-sm ${
-                  isLight
-                    ? 'border-[#9B1F24] bg-[#FAF6EC]/90 text-[#2E261F] shadow-xs'
-                    : 'border-[#C9A45C] bg-[#12100E]/74 text-[#E5DCCB]'
-                }`}
-              >
-                <p className="text-[12.5px] leading-relaxed">{currentChapter.detail}</p>
-              </div>
-            </div>
+    <div className="login-scene relative min-h-screen w-full overflow-x-hidden transition-colors duration-300 text-strong">
+      <div className="flex min-h-screen flex-col">
+        <main className="mx-auto grid w-full max-w-[1380px] flex-1 grid-cols-1 items-center gap-6 px-4 py-5 sm:px-8 lg:grid-cols-2 lg:gap-10 lg:px-10 lg:py-4">
+          <section className="animate-unfurl flex flex-col items-center text-center text-white">
+            <h1>
+              <SealTitle className="w-36 lg:w-[380px]" />
+            </h1>
+            <p className="mt-4 text-sm font-medium leading-relaxed lg:mt-7 lg:text-lg">
+              “Cây có cội mới trổ cành xanh ngọn
+              <br />
+              Nước có nguồn mới bể rộng sông sâu”
+            </p>
           </section>
 
-          {/* MOBILE COMPACT TITLE OVER KEY ART (< lg) */}
-          <div className="pt-1 text-center lg:hidden">
+          {/* Khung đăng nhập */}
+          <section className="mx-auto w-full max-w-[520px] lg:ml-auto lg:mr-0">
             <div
-              className={`inline-flex items-center gap-2 font-mono text-[9.5px] font-semibold uppercase tracking-[0.22em] ${
-                isLight ? 'text-[#8C641B]' : 'text-[#E5C682]'
-              }`}
+              ref={formRef}
+              className="app-panel animate-unfurl relative rounded-panel border border-line px-6 py-6 sm:px-10 sm:py-6"
             >
-              <span className="h-1 w-1 rotate-45 bg-[#B3232A]" />
-              <span>Trường Quyển Di Sản Dòng Họ</span>
-              <span className="h-1 w-1 rotate-45 bg-[#B3232A]" />
-            </div>
-            <h1
-              className={`font-heritage mt-1 text-[30px] font-bold tracking-[0.04em] ${
-                isLight ? 'text-[#1B1714]' : 'text-[#FCF7EA]'
-              }`}
-              style={{
-                textShadow: isLight
-                  ? '0 2px 14px rgba(250, 246, 236, 0.95)'
-                  : '0 4px 18px rgba(0, 0, 0, 0.75)',
-              }}
-            >
-              GIA PHẢ VIỆT
-            </h1>
-            <p
-              className={`font-heritage italic text-[12px] ${
-                isLight ? 'text-[#802227]' : 'text-[#E6D3AB]'
-              }`}
-            >
-              “Cây có cội mới trổ cành xanh ngọn · Nước có nguồn mới bể rộng sông sâu”
-            </p>
-          </div>
-
-          {/* RIGHT FLOATING "ẤN TÍN NHẬP MÔN" COMMAND GATE */}
-          <section className="mx-auto w-full max-w-[430px] lg:col-span-5 lg:ml-auto lg:mr-0">
-            <div className="lacquer-panel animate-unfurl relative rounded-[3px] border border-[#C9A45C]/45 px-6 py-6 backdrop-blur-md sm:px-8 sm:py-7">
-              <BrassCorner position="tl" />
-              <BrassCorner position="tr" />
-              <BrassCorner position="bl" />
-              <BrassCorner position="br" />
-
-              <div
-                className={`border-b pb-4 ${
-                  isLight ? 'border-[#D5C4A6]' : 'border-[#C9A45C]/20'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`font-mono text-[10px] font-semibold uppercase tracking-[0.2em] ${
-                      isLight ? 'text-[#8C641B]' : 'text-[#D9B467]'
-                    }`}
-                  >
-                    Ấn Tín Nhập Môn
-                  </span>
-                  <span
-                    className={`rounded-[2px] border px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] ${
-                      isLight
-                        ? 'border-[#245C52]/35 bg-[#E6F2EE] text-[#1D5248]'
-                        : 'border-[#C9A45C]/35 bg-[#C9A45C]/10 text-[#EED398]'
-                    }`}
-                  >
-                    Xác thực an toàn
-                  </span>
-                </div>
-                <h2
-                  className={`font-heritage mt-1.5 text-[24px] font-bold tracking-wide ${
-                    isLight ? 'text-[#1B1714]' : 'text-[#FCF7EA]'
-                  }`}
-                >
-                  Mở Cuốn Phả
+              <div className="border-b pb-4 border-line">
+                <h2 className="text-2xl font-bold text-strong">
+                  {registering ? 'Đăng ký tài khoản' : 'Đăng nhập'}
                 </h2>
-                <p className={`mt-0.5 text-[12.5px] ${isLight ? 'text-[#635648]' : 'text-[#BFB4A2]'}`}>
-                  Chọn vai trò hoặc định danh thành viên để vào thư tàng.
-                </p>
               </div>
 
-              {error && (
-                <div
-                  role="alert"
-                  className={`animate-seal-in mt-4 flex items-start justify-between gap-2 rounded-[2px] border px-3.5 py-2.5 text-[12px] leading-snug ${
-                    isLight
-                      ? 'border-[#DFB5B8] border-l-2 border-l-[#9B1F24] bg-[#FDF1F1] text-[#7D171C]'
-                      : 'border-[#E05259]/60 bg-[#5C1216]/75 text-[#FFE8E9]'
-                  }`}
-                >
-                  <span>{error}</span>
-                  <button
-                    type="button"
-                    onClick={() => setError(null)}
-                    className="shrink-0 font-mono text-[11px] opacity-75 hover:opacity-100"
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
+              {registering ? (
+                <RegisterForm onBack={() => setRegistering(false)} />
+              ) : (
+                <>
+              <div className="mt-4 [&>div]:mb-0">
+                {sessionNotice && !error && <FeedbackBanner type="info" message={sessionNotice} />}
+                {error && (
+                  <FeedbackBanner type="error" message={error} onClose={() => setError(null)} />
+                )}
+              </div>
 
-              <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+              <HeritageForm errors={fieldErrors} onSubmit={handleSubmit} className="mt-4 space-y-4">
                 <div>
-                  <label htmlFor="login-user" className="heritage-label mb-1.5">
-                    Tên đăng nhập <span className="text-[#C83238]">*</span>
+                  <label htmlFor="login-user" className="heritage-label">
+                    Tên đăng nhập
+                    <RequiredMark />
                   </label>
                   <div className="relative">
-                    <User
-                      className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${
-                        isLight ? 'text-[#8C7B68]' : 'text-[#B89F72]'
-                      }`}
-                    />
+                    <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                     <input
                       id="login-user"
+                      aria-required
+                      aria-invalid={Boolean(fieldErrors.username) || undefined}
                       type="text"
-                      required
                       autoComplete="username"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      placeholder="Nhập tên đăng nhập..."
-                      className="heritage-input pl-9 py-2.5 text-[13.5px]"
+                      placeholder="Ví dụ: admin"
+                      className="heritage-input !pl-9"
                     />
                   </div>
+                  {fieldErrors.username && (
+                    <p className="field-error" role="alert">
+                      {fieldErrors.username}
+                    </p>
+                  )}
                 </div>
 
                 <div>
-                  <label htmlFor="login-pass" className="heritage-label mb-1.5">
-                    Mật khẩu <span className="text-[#C83238]">*</span>
+                  <label htmlFor="login-pass" className="heritage-label">
+                    Mật khẩu
+                    <RequiredMark />
                   </label>
                   <div className="relative">
-                    <Lock
-                      className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${
-                        isLight ? 'text-[#8C7B68]' : 'text-[#B89F72]'
-                      }`}
-                    />
+                    <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                     <input
                       id="login-pass"
+                      aria-required
+                      aria-invalid={Boolean(fieldErrors.password) || undefined}
                       type={showPassword ? 'text' : 'password'}
-                      required
                       autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="heritage-input pl-9 pr-10 py-2.5 text-[13.5px]"
+                      className="heritage-input !pl-9 !pr-10"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                      className={`absolute right-2.5 top-1/2 -translate-y-1/2 p-1 transition ${
-                        isLight
-                          ? 'text-[#7A6B5C] hover:text-[#1B1714]'
-                          : 'text-[#A69780] hover:text-[#FAF4E6]'
-                      }`}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-strong"
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
+                  {fieldErrors.password && (
+                    <p className="field-error" role="alert">
+                      {fieldErrors.password}
+                    </p>
+                  )}
                 </div>
 
-                <div className="flex items-center justify-between text-[12px]">
-                  <label
-                    className={`flex cursor-pointer items-center gap-2 ${
-                      isLight ? 'text-[#54483C]' : 'text-[#CFC4B2]'
-                    }`}
-                  >
+                <div className="flex items-center justify-between text-sm">
+                  <label className="flex cursor-pointer items-center gap-2 text-normal">
                     <input
                       type="checkbox"
                       checked={remember}
                       onChange={(e) => setRemember(e.target.checked)}
-                      className="h-3.5 w-3.5 accent-[#B3232A]"
+                      className="h-4 w-4 accent-action-fill"
                     />
-                    <span>Ghi nhớ phiên làm việc</span>
+                    <span>Ghi nhớ đăng nhập</span>
                   </label>
-                  <span
-                    className={`font-mono text-[10px] ${
-                      isLight ? 'text-[#7A6C5C]' : 'text-[#A89A84]'
-                    }`}
-                  >
-                    MK mẫu: 123456
-                  </span>
                 </div>
 
-                <div className="space-y-2.5 pt-1">
-                  <button
+                <div className="grid gap-2.5 pt-1">
+                  <PrimaryButton
                     type="submit"
                     disabled={submitting}
-                    className="game-cta-sheen seal-press flex w-full items-center justify-center gap-2.5 rounded-[2px] border border-[#E5C682]/60 bg-gradient-to-b from-[#B3232A] to-[#87161C] px-4 py-3 font-heritage text-[13px] font-bold uppercase tracking-[0.16em] text-[#FFF8EB] shadow-[0_8px_24px_rgba(168,32,38,0.34)] hover:from-[#C22930] hover:to-[#941920] disabled:cursor-not-allowed disabled:opacity-65"
+                    className="min-h-11"
+                    icon={<LogIn className="h-4 w-4" />}
                   >
-                    <KeyRound className="h-4 w-4 text-[#F3D89A]" />
-                    <span>{submitting ? 'Đang xác thực...' : 'Khởi Ấn · Đăng Nhập'}</span>
-                  </button>
-
-                  <button
-                    type="button"
+                    {submitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
+                  </PrimaryButton>
+                  <SecondaryButton
+                    disabled={submitting}
+                    onClick={() => setRegistering(true)}
+                    icon={<UserPlus className="h-4 w-4" />}
+                  >
+                    Đăng ký tài khoản mới
+                  </SecondaryButton>
+                  <SecondaryButton
                     disabled={submitting}
                     onClick={handleGuestLogin}
-                    className={`seal-press flex w-full items-center justify-center gap-2 rounded-[2px] border px-4 py-2.5 text-[12.5px] font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${
-                      isLight
-                        ? 'border-[#C5B08B] bg-[#FFFDF8]/90 text-[#1F5C51] hover:border-[#245C52] hover:bg-[#E7F2EF]'
-                        : 'border-[#C9A45C]/30 bg-[#1F1A15]/60 text-[#E5D4B3] hover:border-[#E5C682]/65 hover:bg-[#2A231B]/80 hover:text-[#FFF8EB]'
-                    }`}
+                    icon={<BookOpen className="h-4 w-4" />}
                   >
-                    <BookOpen
-                      className={`h-4 w-4 ${isLight ? 'text-[#245C52]' : 'text-[#D9B467]'}`}
-                    />
-                    <span>Truy cập Khách tra cứu (Chỉ xem)</span>
-                  </button>
+                    Vào xem với tư cách khách
+                  </SecondaryButton>
                 </div>
-              </form>
+              </HeritageForm>
 
-              {/* Engraved Game-Role Envoy Selector */}
-              <div
-                className={`mt-5 border-t pt-4 ${
-                  isLight ? 'border-[#D5C4A6]' : 'border-[#C9A45C]/20'
-                }`}
-              >
-                <div
-                  className={`mb-2.5 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.14em] ${
-                    isLight ? 'text-[#736454]' : 'text-[#B5A68E]'
-                  }`}
-                >
-                  <span>Đăng nhập nhanh theo vai trò</span>
-                  <span className={isLight ? 'text-[#8C641B]' : 'text-[#D9B467]/85'}>1 chạm</span>
-                </div>
+              {/* Tài khoản có sẵn trong dữ liệu mẫu */}
+              <div className="mt-5 border-t pt-4 border-line">
+                <div className="mb-2.5 text-sm text-muted">Tài khoản dùng thử</div>
                 <div className="grid grid-cols-2 gap-2">
                   {DEMO_ROLES.map((acc) => {
                     const selected = username === acc.user;
@@ -592,46 +332,30 @@ export const LoginPage: React.FC = () => {
                         key={acc.user}
                         type="button"
                         onClick={() => {
-                          playWoodClick();
                           setUsername(acc.user);
-                          setPassword(acc.pass);
+                          setPassword(DEMO_PASSWORD);
                           setError(null);
+                          setFieldErrors({});
                         }}
-                        className={`seal-press group flex items-center gap-2.5 rounded-[2px] border px-2.5 py-2 text-left transition ${
-                          isLight
-                            ? selected
-                              ? 'border-[#9B1F24] bg-[#9B1F24]/[0.07] text-[#1B1714]'
-                              : 'border-[#D8C9AE] bg-[#FFFDF8]/85 text-[#42382E] hover:border-[#A67C2E] hover:bg-[#FAF4E8]'
-                            : selected
-                              ? 'border-[#E5C682]/85 bg-[#C9A45C]/15 text-[#FFF7E6] shadow-[inset_0_0_12px_rgba(229,198,130,0.14)]'
-                              : 'border-[#C9A45C]/20 bg-[#120F0D]/60 text-[#CFC4B2] hover:border-[#C9A45C]/50 hover:bg-[#1E1914]/75'
+                        className={`seal-press group flex items-center gap-2.5 frame px-2.5 py-2 text-left transition ${
+                          selected
+                            ? 'frame-action bg-action-soft text-strong'
+                            : 'frame-line bg-field text-normal hover:frame-line-strong hover:bg-raised'
                         }`}
                       >
                         <div
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border ${
+                          className={`hidden h-7 w-7 shrink-0 sm:flex lg:hidden xl:flex items-center justify-center frame ${
                             selected
-                              ? 'border-[#E5C682]/70 bg-[#9B1F24] text-[#FFF8EB]'
-                              : acc.locked
-                                ? isLight
-                                  ? 'border-[#DFB5B8] bg-[#FCEEEF] text-[#9B1F24]'
-                                  : 'border-[#E05259]/35 bg-[#3D1416]/60 text-[#E58388]'
-                                : isLight
-                                  ? 'border-[#D4C3A3] bg-[#F5EFE2] text-[#8C641B]'
-                                  : 'border-[#C9A45C]/25 bg-[#1C1713] text-[#C9A45C]'
+                              ? 'frame-fill bg-action-fill text-on-fill'
+                              : 'frame-line bg-raised text-muted'
                           }`}
                         >
-                          <RoleIcon className="h-3.5 w-3.5" />
+                          <RoleIcon className="h-4 w-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-[11.5px] font-semibold leading-tight">
-                            {acc.label}
-                          </div>
-                          <div
-                            className={`mt-0.5 truncate font-mono text-[9.5px] ${
-                              isLight ? 'text-[#7A6C5C]' : 'text-[#9E907C]'
-                            }`}
-                          >
-                            {acc.badge}
+                          <div className="text-sm font-semibold leading-tight">{acc.label}</div>
+                          <div className="mt-0.5 text-xs [overflow-wrap:anywhere] text-muted">
+                            {acc.user}
                           </div>
                         </div>
                       </button>
@@ -639,31 +363,11 @@ export const LoginPage: React.FC = () => {
                   })}
                 </div>
               </div>
+                </>
+              )}
             </div>
           </section>
         </main>
-
-        {/* BOTTOM SUBTLE CREDITS BAR */}
-        <footer
-          className={`w-full border-t backdrop-blur-xs ${
-            isLight
-              ? 'border-[#C9B38B]/60 bg-[#FAF6EC]/80 text-[#5C5043]'
-              : 'border-[#E5C682]/12 bg-[#0E1011]/55 text-[#B8AE9E]'
-          }`}
-        >
-          <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-[11px] sm:px-8 lg:px-10">
-            <span className="font-heritage italic">
-              Thư Tàng Gia Phả Việt — Gìn giữ cội nguồn, kết nối muôn đời con cháu
-            </span>
-            <span
-              className={`font-mono text-[10px] tracking-[0.06em] ${
-                isLight ? 'text-[#766859]' : 'text-[#A49784]'
-              }`}
-            >
-              Lịch Âm Dương chuẩn Việt Nam · Lưu trữ đa phả hệ an toàn
-            </span>
-          </div>
-        </footer>
       </div>
     </div>
   );

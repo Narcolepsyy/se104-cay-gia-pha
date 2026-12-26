@@ -1,4 +1,4 @@
-import type { GenealogyDatabase } from '../types/models';
+import type { GenealogyDatabase, ThamSo } from '../types/models';
 import type { CatalogKey } from '../store/GenealogyContext';
 import { requestJson } from './memberApi';
 
@@ -8,5 +8,5 @@ export const saveCatalogApi = (catalog: CatalogKey, payload: Record<string, unkn
   requestJson(`/settings/catalogs/${catalog}${id ? `/${encodeURIComponent(id)}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(payload) });
 export const deleteCatalogApi = (catalog: CatalogKey, id: string) =>
   requestJson(`/settings/catalogs/${catalog}/${encodeURIComponent(id)}`, { method: 'DELETE' });
-export const updateParamsApi = (days: number, amount: number) =>
-  requestJson('/settings/params', { method: 'PUT', body: JSON.stringify({ SoNgayNhacGioTruoc: days, DinhMucPhungVieng: amount }) });
+export const updateParamsApi = (values: Partial<Record<ThamSo['tenThamSo'], number>>) =>
+  requestJson<ThamSo[]>('/settings/params', { method: 'PUT', body: JSON.stringify(values) });

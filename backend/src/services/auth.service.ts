@@ -3,7 +3,11 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { getVietnamTodayIso } from '../utils/codeGen.js';
-import { AppError } from '../utils/errors.js';
+import { AppError, fieldError } from '../utils/errors.js';
+import { writeLock } from '../utils/lock.js';
+import type { AuthContext } from '../middleware/auth.middleware.js';
+import { canEditTree, INPUT_FUNCTIONS, listFunctions, listTreeAccess } from './access.service.js';
+import { assertMemberFree } from './share.service.js';
 
 export interface SafeAccount {
   tenDangNhap: string;
@@ -25,9 +29,7 @@ export interface SafeAccount {
   };
 }
 
-function sanitizeAccount<T extends { matKhauHash: string }>(
-  account: T
-): Omit<T, 'matKhauHash'> {
+function sanitizeAccount<T extends { matKhauHash: string }>(account: T): Omit<T, 'matKhauHash'> {
   const { matKhauHash: _removed, ...safe } = account;
   return safe;
 }
@@ -71,8 +73,7 @@ export async function login(tenDangNhap: string, matKhau: string) {
         },
       },
     });
-    account =
-      all.find((t) => t.tenDangNhap.toLowerCase() === cleanUser.toLowerCase()) ?? null;
+    account = all.find((t) => t.tenDangNhap.toLowerCase() === cleanUser.toLowerCase()) ?? null;
   }
 
   if (!account) {
@@ -199,11 +200,7 @@ export async function refreshSession(tenDangNhap: string) {
   };
 }
 
-export async function changePassword(
-  tenDangNhap: string,
-  matKhauCu: string,
-  matKhauMoi: string
-) {
+export async function changePassword(tenDangNhap: string, matKhauCu: string, matKhauMoi: string) {
   const account = await prisma.taiKhoan.findUnique({ where: { tenDangNhap } });
   if (!account) {
     throw new AppError('Không tìm thấy tài khoản.', 404);
@@ -211,11 +208,11 @@ export async function changePassword(
 
   const isCurrentValid = await bcrypt.compare(matKhauCu, account.matKhauHash);
   if (!isCurrentValid) {
-    throw new AppError('Mật khẩu hiện tại không chính xác.', 400);
+    throw fieldError('matKhauCu', 'Mật khẩu hiện tại không chính xác.');
   }
 
   if (matKhauCu === matKhauMoi) {
-    throw new AppError('Mật khẩu mới phải khác mật khẩu hiện tại.', 400);
+    throw fieldError('matKhauMoi', 'Mật khẩu mới phải khác mật khẩu hiện tại.');
   }
 
   const nextHash = await bcrypt.hash(matKhauMoi, 10);
@@ -280,6 +277,77 @@ export async function getAccountByUsername(username: string) {
   return sanitizeAccount(account);
 }
 
+function assertMemberLinked(maNhomQuyen: string, maThanhVien: string | null) {
+  if (maNhomQuyen === 'NQ_MEMBER' && !maThanhVien) {
+    throw fieldError(
+      'maThanhVien',
+      'Tài khoản nhóm Thành viên phải liên kết với một thành viên trong phả hệ.',
+      'MEMBER_LINK_REQUIRED'
+    );
+  }
+}
+
+function assertGuestReadOnly(maNhomQuyen: string, permissions: string[]) {
+  if (maNhomQuyen === 'NQ_GUEST' && permissions.some((code) => INPUT_FUNCTIONS.has(code))) {
+    throw new AppError(
+      'Nhóm Khách chỉ được xem, không thể cấp chức năng nhập liệu hoặc quản trị.',
+      400,
+      { code: 'GUEST_READ_ONLY' }
+    );
+  }
+}
+
+async function assertUsernameFree(tenDangNhap: string) {
+  const accounts = await prisma.taiKhoan.findMany({ select: { tenDangNhap: true } });
+  if (accounts.some((a) => a.tenDangNhap.toLowerCase() === tenDangNhap.toLowerCase())) {
+    throw fieldError(
+      'tenDangNhap',
+      `Tên đăng nhập "${tenDangNhap}" đã tồn tại.`,
+      'USERNAME_EXISTS',
+      409
+    );
+  }
+}
+
+/** YC11: người dùng tự đăng ký, vào nhóm Thành viên và chưa gắn với ai trong cây nào. */
+export async function register(input: {
+  tenDangNhap: string;
+  matKhau: string;
+  hoTenHienThi: string;
+}) {
+  const matKhauHash = await bcrypt.hash(input.matKhau, 10);
+  await writeLock(async () => {
+    await assertUsernameFree(input.tenDangNhap);
+    await prisma.taiKhoan.create({
+      data: {
+        tenDangNhap: input.tenDangNhap,
+        matKhauHash,
+        maNhomQuyen: 'NQ_MEMBER',
+        ngayTao: getVietnamTodayIso(),
+        trangThai: 'Kích hoạt',
+        hoTenHienThi: input.hoTenHienThi,
+      },
+    });
+  });
+  return refreshSession(input.tenDangNhap);
+}
+
+/**
+ * Gắn tài khoản với một thành viên là cho xem cây của người đó, nên người gắn phải có quyền sửa cây;
+ * nếu không, quản trị hệ thống sẽ mở được cây riêng tư của người khác.
+ */
+async function assertLinkable(maThanhVien: string, tenDangNhap: string, actor: AuthContext) {
+  const member = await prisma.thanhVien.findUnique({ where: { maThanhVien } });
+  if (!member || !canEditTree((await listTreeAccess(actor)).get(member.maCayGiaPha))) {
+    throw fieldError(
+      'maThanhVien',
+      `Không tìm thấy thành viên "${maThanhVien}" trong các cây bạn được sửa.`
+    );
+  }
+  await assertMemberFree(maThanhVien, tenDangNhap);
+  return member.hoTen;
+}
+
 export async function createAccount(input: {
   tenDangNhap: string;
   matKhau: string;
@@ -287,14 +355,9 @@ export async function createAccount(input: {
   maNhomQuyen: string;
   trangThai: 'Kích hoạt' | 'Khóa';
   hoTenHienThi?: string;
-}) {
+}, actor: AuthContext) {
   const cleanUser = input.tenDangNhap.trim();
-  const existingAccounts = await prisma.taiKhoan.findMany({
-    select: { tenDangNhap: true },
-  });
-  if (existingAccounts.some((a) => a.tenDangNhap.toLowerCase() === cleanUser.toLowerCase())) {
-    throw new AppError(`Tên đăng nhập "${cleanUser}" đã tồn tại.`, 409);
-  }
+  await assertUsernameFree(cleanUser);
 
   const role = await prisma.nhomNguoiDung.findUnique({
     where: { maNhomQuyen: input.maNhomQuyen },
@@ -305,20 +368,8 @@ export async function createAccount(input: {
 
   let linkedMemberName: string | undefined;
   const maThanhVien = input.maThanhVien ?? null;
-  if (maThanhVien) {
-    const member = await prisma.thanhVien.findUnique({ where: { maThanhVien } });
-    if (!member) {
-      throw new AppError(`Thành viên "${maThanhVien}" không tồn tại trong phả hệ.`, 400);
-    }
-    const conflict = await prisma.taiKhoan.findFirst({ where: { maThanhVien } });
-    if (conflict) {
-      throw new AppError(
-        `Thành viên ${maThanhVien} đã được liên kết với tài khoản "${conflict.tenDangNhap}". Mỗi thành viên chỉ gắn tối đa 1 tài khoản.`,
-        409
-      );
-    }
-    linkedMemberName = member.hoTen;
-  }
+  assertMemberLinked(input.maNhomQuyen, maThanhVien);
+  if (maThanhVien) linkedMemberName = await assertLinkable(maThanhVien, cleanUser, actor);
 
   const matKhauHash = await bcrypt.hash(input.matKhau, 10);
   const created = await prisma.taiKhoan.create({
@@ -353,8 +404,9 @@ export async function updateAccount(
     trangThai?: 'Kích hoạt' | 'Khóa';
     hoTenHienThi?: string;
   },
-  actorUsername: string
+  actor: AuthContext
 ) {
+  const actorUsername = actor.tenDangNhap;
   const existing = await prisma.taiKhoan.findUnique({ where: { tenDangNhap: username } });
   if (!existing) {
     throw new AppError(`Không tìm thấy tài khoản "${username}".`, 404);
@@ -379,27 +431,18 @@ export async function updateAccount(
     }
   }
 
+  // Tài khoản tự đăng ký vốn chưa gắn với ai, nên không bắt gắn khi chỉ sửa thông tin khác
+  const selfRegistered = existing.maNhomQuyen === 'NQ_MEMBER' && !existing.maThanhVien;
+  if (!selfRegistered && (input.maNhomQuyen !== undefined || input.maThanhVien !== undefined)) {
+    assertMemberLinked(
+      input.maNhomQuyen ?? existing.maNhomQuyen,
+      input.maThanhVien === undefined ? existing.maThanhVien : input.maThanhVien
+    );
+  }
+
   let linkedMemberName: string | undefined;
-  if (input.maThanhVien !== undefined && input.maThanhVien !== null) {
-    const member = await prisma.thanhVien.findUnique({
-      where: { maThanhVien: input.maThanhVien },
-    });
-    if (!member) {
-      throw new AppError(`Thành viên "${input.maThanhVien}" không tồn tại trong phả hệ.`, 400);
-    }
-    const conflict = await prisma.taiKhoan.findFirst({
-      where: {
-        maThanhVien: input.maThanhVien,
-        NOT: { tenDangNhap: username },
-      },
-    });
-    if (conflict) {
-      throw new AppError(
-        `Thành viên ${input.maThanhVien} đã được liên kết với tài khoản "${conflict.tenDangNhap}". Mỗi thành viên chỉ gắn tối đa 1 tài khoản.`,
-        409
-      );
-    }
-    linkedMemberName = member.hoTen;
+  if (input.maThanhVien && input.maThanhVien !== existing.maThanhVien) {
+    linkedMemberName = await assertLinkable(input.maThanhVien, username, actor);
   }
 
   const data: {
@@ -423,7 +466,8 @@ export async function updateAccount(
     data.trangThai = input.trangThai;
   }
   if (input.hoTenHienThi !== undefined) {
-    data.hoTenHienThi = input.hoTenHienThi.trim() || linkedMemberName || existing.hoTenHienThi || username;
+    data.hoTenHienThi =
+      input.hoTenHienThi.trim() || linkedMemberName || existing.hoTenHienThi || username;
   }
 
   const updated = await prisma.taiKhoan.update({
@@ -445,9 +489,9 @@ export async function updateAccount(
 export async function updateAccountStatus(
   username: string,
   trangThai: 'Kích hoạt' | 'Khóa',
-  actorUsername: string
+  actor: AuthContext
 ) {
-  return updateAccount(username, { trangThai }, actorUsername);
+  return updateAccount(username, { trangThai }, actor);
 }
 
 export async function deleteAccount(username: string, actorUsername: string) {
@@ -477,7 +521,7 @@ export async function deleteAccount(username: string, actorUsername: string) {
 export async function listRolesMatrix() {
   const [roles, functions, permissions] = await Promise.all([
     prisma.nhomNguoiDung.findMany({ orderBy: { maNhomQuyen: 'asc' } }),
-    prisma.chucNang.findMany({ orderBy: [{ nhomMenu: 'asc' }, { maChucNang: 'asc' }] }),
+    listFunctions(),
     prisma.phanQuyen.findMany(),
   ]);
 
@@ -568,7 +612,7 @@ export async function getRolePermissions(roleId: string) {
   }
   const [assigned, allFunctions] = await Promise.all([
     prisma.phanQuyen.findMany({ where: { maNhomQuyen: roleId } }),
-    prisma.chucNang.findMany({ orderBy: [{ nhomMenu: 'asc' }, { maChucNang: 'asc' }] }),
+    listFunctions(),
   ]);
 
   return {
@@ -585,6 +629,7 @@ export async function updateRolePermissions(roleId: string, permissions: string[
   }
 
   const uniquePermissions = Array.from(new Set(permissions));
+  assertGuestReadOnly(roleId, uniquePermissions);
 
   if (uniquePermissions.length > 0) {
     const validFns = await prisma.chucNang.findMany({

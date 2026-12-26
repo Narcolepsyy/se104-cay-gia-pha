@@ -1,20 +1,13 @@
-import type { GenealogyDatabase } from '../types/models';
+import type { GenealogyDatabase, LoiMoi } from '../types/models';
 import { apiClient } from './apiClient';
 
 export interface BootstrapPayload {
   database: GenealogyDatabase;
+  loiMoi: LoiMoi[];
 }
 
-export interface BackupSnapshotPayload {
-  exportedAt: string;
-  schemaVersion: string;
-  database: GenealogyDatabase;
-}
-
-export function fetchBootstrapApi(signal?: AbortSignal) {
-  return apiClient.get<BootstrapPayload>('/bootstrap', { signal, silent: true });
-}
-
-export function exportBackupApi() {
-  return apiClient.get<BackupSnapshotPayload>('/backup/export');
+/** `openTreeId`: cây công khai của người khác đang mở, nếu có. */
+export function fetchBootstrapApi(openTreeId: string | null) {
+  const query = openTreeId ? `?tree=${encodeURIComponent(openTreeId)}` : '';
+  return apiClient.get<BootstrapPayload>(`/bootstrap${query}`);
 }

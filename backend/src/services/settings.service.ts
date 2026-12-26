@@ -1,6 +1,12 @@
 import { prisma } from '../db/prisma.js';
-import { AppError } from '../utils/errors.js';
+import { AppError, fieldError } from '../utils/errors.js';
 import { nextCode } from '../utils/codeGen.js';
+import { isCondolenceReason, isRewardReason } from '../utils/fundReasons.js';
+import { writeLock } from '../utils/lock.js';
+import { formatVnd, MAX_QUOTA_AMOUNT } from '../utils/money.js';
+import { CORE_CHILD_RELATION, CORE_SPOUSE_RELATION, relationKind } from '../utils/relations.js';
+import { titleText } from '../utils/text.js';
+import { listParams } from './params.service.js';
 
 const catalogConfig = {
   loaiQuanHe: { model: 'loaiQuanHe', id: 'maLoaiQuanHe', name: 'tenLoaiQuanHe', prefix: 'LQH' },
@@ -12,6 +18,7 @@ const catalogConfig = {
   mocTuoiMungTho: { model: 'mocTuoiMungTho', id: 'maMocTuoi', name: 'danhHieuMungTho', prefix: 'MT' },
   loaiThuChi: { model: 'loaiThuChi', id: 'maLoaiThuChi', name: 'tenLoaiThuChi', prefix: 'LTC' },
 } as const;
+const MAX_CATALOG_NAME = 100;
 export type CatalogKey = keyof typeof catalogConfig;
 type Delegate = {
   findMany(args?: Record<string, unknown>): Promise<Record<string, unknown>[]>;
@@ -32,21 +39,28 @@ function validatedData(catalog: CatalogKey, payload: unknown): Record<string, un
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new AppError('Dữ liệu danh mục không hợp lệ.');
   const input = payload as Record<string, unknown>;
   const config = catalogConfig[catalog];
-  const name = String(input[config.name] ?? '').trim();
-  if (!name) throw new AppError('Tên danh mục không được để trống.');
-  const data: Record<string, unknown> = { [config.name]: name };
+  const name = titleText('Tên', MAX_CATALOG_NAME).safeParse(input[config.name] ?? '');
+  if (!name.success) throw fieldError(config.name, name.error.issues[0].message);
+  const data: Record<string, unknown> = { [config.name]: name.data };
   if (catalog === 'loaiThanhTich') {
-    const amount = Number(input.dinhMucKhenThuong);
-    if (!Number.isSafeInteger(amount) || amount < 0) throw new AppError('Định mức khen thưởng phải là số nguyên không âm.');
+    const amount = input.dinhMucKhenThuong;
+    if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 0 || amount > MAX_QUOTA_AMOUNT) {
+      throw fieldError(
+        'dinhMucKhenThuong',
+        `Định mức thưởng phải là số nguyên từ 0 đến ${formatVnd(MAX_QUOTA_AMOUNT)}.`
+      );
+    }
     data.dinhMucKhenThuong = amount;
   }
   if (catalog === 'mocTuoiMungTho') {
-    const age = Number(input.tuoiMungTho);
-    if (!Number.isSafeInteger(age) || age < 1 || age > 150) throw new AppError('Mốc tuổi mừng thọ phải từ 1 đến 150.');
+    const age = input.tuoiMungTho;
+    if (typeof age !== 'number' || !Number.isSafeInteger(age) || age < 1 || age > 150) {
+      throw fieldError('tuoiMungTho', 'Mốc tuổi mừng thọ phải là số nguyên từ 1 đến 150.');
+    }
     data.tuoiMungTho = age;
   }
   if (catalog === 'loaiThuChi') {
-    if (input.phanLoai !== 'Thu' && input.phanLoai !== 'Chi') throw new AppError('Phân loại phải là Thu hoặc Chi.');
+    if (input.phanLoai !== 'Thu' && input.phanLoai !== 'Chi') throw fieldError('phanLoai', 'Vui lòng chọn Thu hoặc Chi.');
     data.phanLoai = input.phanLoai;
   }
   return data;
@@ -56,44 +70,120 @@ export async function listSettings() {
   const entries = await Promise.all(Object.entries(catalogConfig).map(async ([key, config]) =>
     [key, await (prisma as unknown as Record<string, Delegate>)[config.model].findMany()] as const
   ));
-  return { ...Object.fromEntries(entries), thamSo: await prisma.thamSo.findMany() };
+  return { ...Object.fromEntries(entries), thamSo: await listParams() };
 }
 
-export async function saveCatalogItem(catalog: string, payload: unknown, id?: string) {
+const foldName = (value: unknown) =>
+  String(value ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi');
+
+/** Đời, xưng hô và báo cáo đều phụ thuộc loại quan hệ là Con hay Vợ/Chồng, nên bản chất đó phải rõ và không đổi. */
+function assertRelationName(id: string, name: string, current?: string) {
+  const next = relationKind({ maLoaiQuanHe: id, tenLoaiQuanHe: name });
+  if (!next) {
+    throw fieldError(
+      'tenLoaiQuanHe',
+      'Tên loại quan hệ phải cho biết là quan hệ Con hoặc quan hệ Vợ/Chồng (ví dụ "Con nuôi", "Vợ kế").',
+      'INVALID_RELATION_NAME'
+    );
+  }
+  if (current !== undefined) {
+    const previous = relationKind({ maLoaiQuanHe: id, tenLoaiQuanHe: current });
+    if (previous && previous !== next) {
+      throw fieldError(
+        'tenLoaiQuanHe',
+        'Không thể đổi loại quan hệ giữa Con và Vợ/Chồng.',
+        'RELATION_KIND_LOCKED',
+        409
+      );
+    }
+  }
+}
+
+/** Khoản chi có định mức được nhận biết theo tên, nên đổi tên không được làm mất định mức. */
+function assertFundReasonName(name: string, current: string) {
+  for (const [matches, phrase] of [
+    [isRewardReason, 'khen thưởng'],
+    [isCondolenceReason, 'phúng viếng'],
+  ] as const) {
+    const before = matches({ maLoaiThuChi: '', tenLoaiThuChi: current });
+    if (before && !matches({ maLoaiThuChi: '', tenLoaiThuChi: name })) {
+      throw fieldError(
+        'tenLoaiThuChi',
+        `Khoản chi này có định mức riêng nên tên phải giữ cụm từ "${phrase}".`,
+        'FUND_REASON_LOCKED',
+        409
+      );
+    }
+  }
+}
+
+export function saveCatalogItem(catalog: string, payload: unknown, id?: string) {
+  return writeLock(() => writeCatalogItem(catalog, payload, id));
+}
+
+async function writeCatalogItem(catalog: string, payload: unknown, id?: string) {
   const { config, delegate } = getCatalog(catalog);
   const data = validatedData(catalog as CatalogKey, payload);
-  if (id) {
-    if (!await delegate.findUnique({ where: { [config.id]: id } })) throw new AppError('Không tìm thấy mục danh mục.', 404);
-    return delegate.update({ where: { [config.id]: id }, data });
+  const name = String(data[config.name]);
+  const all = await delegate.findMany();
+  const existing = id ? all.find((row) => row[config.id] === id) : undefined;
+  if (id && !existing) throw new AppError('Không tìm thấy mục danh mục.', 404);
+
+  if (all.some((row) => row !== existing && foldName(row[config.name]) === foldName(name))) {
+    throw fieldError(config.name, `"${name}" đã có trong danh mục.`, 'CATALOG_DUPLICATE', 409);
   }
-  const all = await delegate.findMany({ select: { [config.id]: true } });
-  const code = nextCode(config.prefix, all.map(row => String(row[config.id])));
+  if (
+    catalog === 'mocTuoiMungTho' &&
+    all.some((row) => row !== existing && row.tuoiMungTho === data.tuoiMungTho)
+  ) {
+    throw fieldError(
+      'tuoiMungTho',
+      `Mốc ${data.tuoiMungTho} tuổi đã có trong danh mục.`,
+      'CATALOG_DUPLICATE',
+      409
+    );
+  }
+
+  const code = id ?? nextCode(config.prefix, all.map((row) => String(row[config.id])));
+  if (catalog === 'loaiQuanHe') {
+    assertRelationName(code, name, existing ? String(existing[config.name]) : undefined);
+  }
+  if (catalog === 'loaiThuChi' && existing) {
+    assertFundReasonName(name, String(existing[config.name]));
+  }
+  if (catalog === 'loaiThuChi' && existing && existing.phanLoai !== data.phanLoai) {
+    const [receipts, disbursements] = await Promise.all([
+      prisma.phieuThuQuy.count({ where: { maLoaiThuChi: code } }),
+      prisma.phieuChiQuy.count({ where: { maLoaiThuChi: code } }),
+    ]);
+    if (receipts + disbursements > 0) {
+      throw fieldError(
+        'phanLoai',
+        'Loại thu chi đã có phiếu, không thể đổi giữa Thu và Chi.',
+        'CATALOG_IN_USE',
+        409
+      );
+    }
+  }
+
+  if (existing) return delegate.update({ where: { [config.id]: code }, data });
   return delegate.create({ data: { [config.id]: code, ...data } });
 }
 
 export async function deleteCatalogItem(catalog: string, id: string) {
   const { config, delegate } = getCatalog(catalog);
   if (!await delegate.findUnique({ where: { [config.id]: id } })) throw new AppError('Không tìm thấy mục danh mục.', 404);
+  if (catalog === 'loaiQuanHe' && (id === CORE_CHILD_RELATION || id === CORE_SPOUSE_RELATION)) {
+    throw new AppError('Đây là loại quan hệ gốc của hệ thống, không thể xóa.', 409, {
+      code: 'CATALOG_CORE_ITEM',
+    });
+  }
   try {
     return await delegate.delete({ where: { [config.id]: id } });
   } catch (error) {
     if (error && typeof error === 'object' && 'code' in error && error.code === 'P2003') {
-      throw new AppError('Không thể xóa danh mục đang được sử dụng bởi dữ liệu khác.', 409, { code: 'CATALOG_IN_USE' });
+      throw new AppError('Không thể xóa mục này vì đang được dùng trong hồ sơ hoặc phiếu.', 409, { code: 'CATALOG_IN_USE' });
     }
     throw error;
   }
-}
-
-export async function updateParams(payload: unknown) {
-  if (!payload || typeof payload !== 'object') throw new AppError('Tham số không hợp lệ.');
-  const data = payload as Record<string, unknown>;
-  const allowed = ['SoNgayNhacGioTruoc', 'DinhMucPhungVieng'] as const;
-  if (Object.keys(data).length !== allowed.length || allowed.some(key => !(key in data))) throw new AppError('Cần cung cấp đầy đủ hai tham số hệ thống.');
-  const days = Number(data.SoNgayNhacGioTruoc);
-  const amount = Number(data.DinhMucPhungVieng);
-  if (!Number.isSafeInteger(days) || days < 0 || days > 365 || !Number.isSafeInteger(amount) || amount < 0) throw new AppError('Giá trị tham số không hợp lệ.');
-  return prisma.$transaction([
-    prisma.thamSo.upsert({ where: { tenThamSo: allowed[0] }, create: { tenThamSo: allowed[0], giaTri: days }, update: { giaTri: days } }),
-    prisma.thamSo.upsert({ where: { tenThamSo: allowed[1] }, create: { tenThamSo: allowed[1], giaTri: amount }, update: { giaTri: amount } }),
-  ]);
 }

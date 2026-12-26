@@ -4,7 +4,7 @@ export const openApiSpec = {
     title: 'Gia Phả Việt API — SE104.R11 Nhóm 16 (UIT)',
     version: '1.0.0',
     description:
-      'REST API cho Hệ thống Quản lý Cây Gia Phả với lược đồ CSDL 23 bảng chuẩn Chương 4 báo cáo SE104, tích hợp xác thực JWT & phân quyền động RBAC (MH01–MH13).',
+      'REST API cho Hệ thống Quản lý Cây Gia Phả với lược đồ CSDL 24 bảng chuẩn Chương 4 báo cáo SE104, tích hợp xác thực JWT & phân quyền động RBAC (MH01–MH13).',
   },
   servers: [{ url: 'http://localhost:4000/api', description: 'Local development server' }],
   paths: {
@@ -18,7 +18,7 @@ export const openApiSpec = {
     },
     '/health': {
       get: {
-        summary: 'Kiểm tra trạng thái server và kết nối CSDL 23 bảng',
+        summary: 'Kiểm tra trạng thái server và kết nối CSDL 24 bảng',
         responses: {
           '200': { description: 'Hệ thống hoạt động bình thường' },
           '503': { description: 'Không thể kết nối CSDL' },
@@ -42,6 +42,18 @@ export const openApiSpec = {
           '400': { description: 'Dữ liệu đầu vào không hợp lệ' },
           '401': { description: 'Sai tên đăng nhập hoặc mật khẩu' },
           '403': { description: 'Tài khoản bị khóa' },
+        },
+      },
+    },
+    '/auth/register': {
+      post: {
+        tags: ['Auth & RBAC (MH01, MH13)'],
+        summary: 'Tự đăng ký tài khoản nhóm Thành viên, trả về phiên đăng nhập như /auth/login',
+        responses: {
+          '201': { description: 'Đã tạo tài khoản và đăng nhập' },
+          '400': { description: 'Dữ liệu đầu vào không hợp lệ' },
+          '409': { description: 'Tên đăng nhập đã tồn tại' },
+          '429': { description: 'Đăng ký quá nhiều lần từ một địa chỉ' },
         },
       },
     },
@@ -104,10 +116,10 @@ export const openApiSpec = {
     '/bootstrap': {
       get: {
         tags: ['Integration'],
-        summary: 'Tải toàn bộ dữ liệu 23 bảng đã ẩn matKhauHash để khởi tạo trạng thái Frontend',
+        summary: 'Tải dữ liệu khởi tạo cho Frontend, lọc theo quyền và cây của tài khoản',
         security: [{ bearerAuth: [] }],
         responses: {
-          '200': { description: 'Snapshot CSDL 23 bảng dạng GenealogyDatabase' },
+          '200': { description: 'Snapshot CSDL 24 bảng dạng GenealogyDatabase' },
           '401': { description: 'Chưa xác thực' },
         },
       },
@@ -115,11 +127,70 @@ export const openApiSpec = {
     '/backup/export': {
       get: {
         tags: ['Integration'],
-        summary: 'Xuất bản sao lưu JSON toàn vẹn 23 bảng từ CSDL (RBAC: tai-khoan)',
+        summary: 'Xuất bản sao lưu JSON toàn vẹn 24 bảng từ CSDL (RBAC: tai-khoan)',
         security: [{ bearerAuth: [] }],
         responses: {
           '200': { description: 'Dữ liệu sao lưu gồm exportedAt, schemaVersion, database' },
           '401': { description: 'Chưa xác thực' },
+          '403': { description: 'Không đủ quyền' },
+        },
+      },
+    },
+    '/backup/restore': {
+      post: {
+        tags: ['Integration'],
+        summary: 'Khôi phục dữ liệu từ file sao lưu (RBAC: tai-khoan)',
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object' } } } },
+        responses: {
+          '200': { description: 'Đã khôi phục' },
+          '400': { description: 'File sao lưu không hợp lệ, dữ liệu giữ nguyên' },
+          '403': { description: 'Không đủ quyền' },
+        },
+      },
+    },
+    '/backups': {
+      get: {
+        tags: ['Integration'],
+        summary: 'Danh sách bản sao lưu trên máy chủ (RBAC: tai-khoan)',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Danh sách bản sao lưu' },
+          '403': { description: 'Không đủ quyền' },
+        },
+      },
+      post: {
+        tags: ['Integration'],
+        summary: 'Tạo bản sao lưu trên máy chủ (RBAC: tai-khoan)',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '201': { description: 'Đã tạo bản sao lưu' },
+          '403': { description: 'Không đủ quyền' },
+        },
+      },
+    },
+    '/backups/{fileName}': {
+      get: {
+        tags: ['Integration'],
+        summary: 'Tải một bản sao lưu, không kèm mật khẩu (RBAC: tai-khoan)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'fileName', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Nội dung bản sao lưu' },
+          '404': { description: 'Không tìm thấy bản sao lưu' },
+          '403': { description: 'Không đủ quyền' },
+        },
+      },
+    },
+    '/backups/{fileName}/restore': {
+      post: {
+        tags: ['Integration'],
+        summary: 'Khôi phục từ bản sao lưu trên máy chủ (RBAC: tai-khoan)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'fileName', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Đã khôi phục' },
+          '404': { description: 'Không tìm thấy bản sao lưu' },
           '403': { description: 'Không đủ quyền' },
         },
       },
@@ -158,7 +229,7 @@ export const openApiSpec = {
         summary: 'Xóa tài khoản',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'username', in: 'path', required: true, schema: { type: 'string' } }],
-        responses: { '200': { description: 'Xóa thành công' }, '409': { description: 'Tài khoản đang là người tạo cây' } },
+        responses: { '200': { description: 'Xóa thành công' }, '400': { description: 'Tài khoản admin hoặc chính tài khoản đang đăng nhập' }, '409': { description: 'Tài khoản đang là người tạo cây' } },
       },
     },
     '/accounts/{username}/status': {
@@ -230,10 +301,85 @@ export const openApiSpec = {
       },
       delete: {
         tags: ['Trees (MH12)'],
-        summary: 'Xóa cây gia phả (yêu cầu ?force=true nếu còn thành viên)',
+        summary: 'Xóa cây gia phả rỗng',
         security: [{ bearerAuth: [] }],
-        parameters: [{ name: 'force', in: 'query', schema: { type: 'boolean' } }],
-        responses: { '200': { description: 'Đã xóa' }, '409': { description: 'Cây duy nhất hoặc còn dữ liệu' } },
+        responses: {
+          '200': { description: 'Đã xóa' },
+          '409': { description: 'Cây duy nhất, hoặc còn thành viên, sự kiện, phiếu thu chi (kèm số lượng)' },
+        },
+      },
+    },
+    '/trees/public': {
+      get: {
+        tags: ['Trees (MH12)'],
+        summary: 'Tìm cây công khai theo tên, tối đa 20 kết quả',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'q', in: 'query', schema: { type: 'string' } }],
+        responses: { '200': { description: 'Các cây công khai khớp tên' } },
+      },
+    },
+    '/trees/{treeId}/shares': {
+      parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+      get: {
+        tags: ['Trees (MH12)'],
+        summary: 'Danh sách người được mời (chỉ chủ cây)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Danh sách chia sẻ' }, '403': { description: 'Không phải chủ cây' } },
+      },
+      post: {
+        tags: ['Trees (MH12)'],
+        summary: 'Mời một tài khoản xem hoặc sửa cây (chỉ chủ cây)',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '201': { description: 'Đã gửi lời mời' },
+          '404': { description: 'Không có tài khoản này' },
+          '409': { description: 'Đã mời, hoặc thành viên đã gắn với tài khoản khác' },
+        },
+      },
+    },
+    '/trees/{treeId}/shares/{username}': {
+      parameters: [
+        { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
+        { name: 'username', in: 'path', required: true, schema: { type: 'string' } },
+      ],
+      put: {
+        tags: ['Trees (MH12)'],
+        summary: 'Đổi quyền hoặc thành viên gắn với người được mời (chỉ chủ cây)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Đã cập nhật' } },
+      },
+      delete: {
+        tags: ['Trees (MH12)'],
+        summary: 'Thu hồi lời mời hoặc quyền xem (chỉ chủ cây)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Đã thu hồi' } },
+      },
+    },
+    '/trees/{treeId}/me': {
+      put: {
+        tags: ['Trees (MH12)'],
+        summary: 'Chủ cây chọn mình là ai trong cây',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Đã lưu' } },
+      },
+    },
+    '/invitations/{treeId}/accept': {
+      post: {
+        tags: ['Trees (MH12)'],
+        summary: 'Đồng ý lời mời vào cây',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Đã vào cây' }, '404': { description: 'Lời mời không còn hiệu lực' } },
+      },
+    },
+    '/invitations/{treeId}': {
+      delete: {
+        tags: ['Trees (MH12)'],
+        summary: 'Từ chối lời mời, hoặc rời cây đã nhận',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { '200': { description: 'Đã gỡ khỏi danh sách' } },
       },
     },
     '/trees/{treeId}/summary': {
@@ -327,9 +473,27 @@ export const openApiSpec = {
       },
       post: {
         tags: ['Deaths (MH06)'],
-        summary: 'Ghi nhận kết thúc & tự động tạo lịch giỗ Âm lịch (RBAC write: ket-thuc)',
+        summary: 'Ghi nhận kết thúc, tạo lịch giỗ Âm lịch, chuyển sự kiện người mất chủ trì (RBAC write: ket-thuc)',
         security: [{ bearerAuth: [] }],
         responses: { '201': { description: 'Ghi nhận thành công' } },
+      },
+    },
+    '/trees/{treeId}/deaths/{id}': {
+      parameters: [
+        { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
+        { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+      ],
+      put: {
+        tags: ['Deaths (MH06)'],
+        summary: 'Sửa hồ sơ kết thúc, ngày giỗ đổi theo ngày mất (RBAC write: ket-thuc)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Cập nhật thành công' }, '400': { description: 'Ngày mất mâu thuẫn dữ liệu đã có' } },
+      },
+      delete: {
+        tags: ['Deaths (MH06)'],
+        summary: 'Xóa hồ sơ kết thúc: thành viên về "Còn sống", lễ giỗ tự tạo bị xóa theo (RBAC write: ket-thuc)',
+        security: [{ bearerAuth: [] }],
+        responses: { '200': { description: 'Đã xóa' }, '404': { description: 'Không tìm thấy' }, '409': { description: 'Còn phiếu chi phúng viếng cho người này' } },
       },
     },
     '/trees/{treeId}/achievements': {
@@ -344,7 +508,7 @@ export const openApiSpec = {
         tags: ['Achievements (MH04)'],
         summary: 'Ghi nhận thành tích mới (RBAC write: thanh-tich)',
         security: [{ bearerAuth: [] }],
-        responses: { '201': { description: 'Ghi nhận thành công' } },
+        responses: { '201': { description: 'Ghi nhận thành công' }, '409': { description: 'Trùng người, loại, ngày và nội dung' } },
       },
     },
     '/trees/{treeId}/achievements/{id}': {
@@ -362,7 +526,7 @@ export const openApiSpec = {
         tags: ['Achievements (MH04)'],
         summary: 'Xóa thành tích (RBAC write: thanh-tich)',
         security: [{ bearerAuth: [] }],
-        responses: { '200': { description: 'Xóa thành công' } },
+        responses: { '200': { description: 'Xóa thành công' }, '409': { description: 'Thành tích đã được chi thưởng' } },
       },
     },
     '/trees/{treeId}/reports/demographics': {
@@ -418,13 +582,13 @@ export const openApiSpec = {
     '/settings/params': {
       get: {
         tags: ['Settings (MH08)'],
-        summary: 'Lấy tham số hệ thống',
+        summary: 'Lấy tham số kèm ngày áp dụng, giá trị trước đó, người sửa và giới hạn cho phép',
         security: [{ bearerAuth: [] }],
         responses: { '200': { description: 'Danh sách THAMSO' } },
       },
       put: {
         tags: ['Settings (MH08)'],
-        summary: 'Cập nhật tham số hệ thống (RBAC write: quy-dinh)',
+        summary: 'Đổi một hoặc nhiều tham số; ngày áp dụng là hôm nay (RBAC write: quy-dinh)',
         security: [{ bearerAuth: [] }],
         responses: { '200': { description: 'Cập nhật thành công' } },
       },
@@ -472,6 +636,16 @@ export const openApiSpec = {
       },
     },
     '/trees/{treeId}/fund/receipts/{id}': {
+      put: {
+        tags: ['Clan Fund (MH10)'],
+        summary: 'Sửa phiếu thu, kiểm tra như khi lập; mã phiếu không đổi (RBAC write: quy-dong-ho + liên kết thành viên)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Đã cập nhật' }, '404': { description: 'Không tìm thấy' }, '409': { description: 'Làm tồn quỹ âm' } },
+      },
       delete: {
         tags: ['Clan Fund (MH10)'],
         summary: 'Xóa phiếu thu (chặn làm âm quỹ)',
@@ -493,12 +667,23 @@ export const openApiSpec = {
       },
       post: {
         tags: ['Clan Fund (MH10)'],
-        summary: 'Lập phiếu chi (kiểm tra tồn quỹ, RBAC write: quy-dong-ho + liên kết thành viên)',
+        summary:
+          'Lập phiếu chi (RBAC write: quy-dong-ho + liên kết thành viên). Khen thưởng phải có achievementId',
         security: [{ bearerAuth: [] }],
-        responses: { '201': { description: 'Đã lập phiếu chi' }, '409': { description: 'Vượt tồn quỹ' } },
+        responses: { '201': { description: 'Đã lập phiếu chi' }, '409': { description: 'Vượt tồn quỹ tính đến ngày chi, hoặc thành tích đã được thưởng' } },
       },
     },
     '/trees/{treeId}/fund/disbursements/{id}': {
+      put: {
+        tags: ['Clan Fund (MH10)'],
+        summary: 'Sửa phiếu chi, kiểm tra như khi lập; mã phiếu không đổi (RBAC write: quy-dong-ho + liên kết thành viên)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'treeId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: { '200': { description: 'Đã cập nhật' }, '404': { description: 'Không tìm thấy' }, '409': { description: 'Vượt tồn quỹ tính đến ngày chi, hoặc thành tích đã được thưởng' } },
+      },
       delete: {
         tags: ['Clan Fund (MH10)'],
         summary: 'Xóa phiếu chi',
@@ -547,7 +732,7 @@ export const openApiSpec = {
     '/trees/{treeId}/events/scan-longevity': {
       post: {
         tags: ['Events (MH09)'],
-        summary: 'Tự động quét và tạo sự kiện Mừng thọ còn thiếu',
+        summary: 'Rà soát và tạo sự kiện Mừng thọ còn thiếu; không tạo khi mùng 4 Tết đã qua',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'treeId', in: 'path', required: true, schema: { type: 'string' } }],
         responses: { '200': { description: 'Kết quả rà soát' } },

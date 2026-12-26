@@ -82,9 +82,9 @@ test('buildTreeHierarchy keeps deterministic order regardless of input array shu
     { source: 'TV002', target: 'TV004', type: 'parent-child' },
   ];
 
-  const orderForward = collectOrder(buildTreeHierarchy(members, 10, links));
+  const orderForward = collectOrder(buildTreeHierarchy(members, links));
   const orderReversed = collectOrder(
-    buildTreeHierarchy([...members].reverse(), 10, [...links].reverse())
+    buildTreeHierarchy([...members].reverse(), [...links].reverse())
   );
 
   assert.deepEqual(orderForward, orderReversed);
@@ -94,7 +94,7 @@ test('buildTreeHierarchy keeps deterministic order regardless of input array shu
   const edited = members.map((m) =>
     m.maThanhVien === 'TV003' ? { ...m, hoTen: 'Con A (đã sửa)', diaChi: 'Huế' } : m
   );
-  assert.deepEqual(collectOrder(buildTreeHierarchy(edited, 10, links)), orderForward);
+  assert.deepEqual(collectOrder(buildTreeHierarchy(edited, links)), orderForward);
 });
 
 test('buildTreeHierarchy does not drop partners on bidirectional spouse records', () => {
@@ -130,7 +130,7 @@ test('buildTreeHierarchy does not drop partners on bidirectional spouse records'
     { source: 'TV002', target: 'TV003', type: 'parent-child' },
   ];
 
-  const forest = buildTreeHierarchy(members, 10, links);
+  const forest = buildTreeHierarchy(members, links);
   assert.equal(forest.length, 1);
   assert.equal(forest[0].primary.maThanhVien, 'TV001');
   assert.deepEqual(
@@ -200,7 +200,7 @@ test('buildTreeHierarchy & computeLineageIds process 300 nodes well under 2 seco
   const start = performance.now();
   const byId = new Map(members.map((m) => [m.maThanhVien, m]));
   const adj = buildGraphAdjacency(members, links);
-  const forest = buildTreeHierarchy(members, 10, links, adj);
+  const forest = buildTreeHierarchy(members, links, adj);
   const stats = deriveGraphStats(members);
   const lineage = computeLineageIds('N250', adj, byId);
   const elapsed = performance.now() - start;
@@ -271,7 +271,7 @@ test('multigeneration cross-branch spouses keep every node once and report unren
     { source: 'C1', target: 'C2', type: 'spouse' },
   ];
 
-  const forest = buildTreeHierarchy(members, 10, links);
+  const forest = buildTreeHierarchy(members, links);
   const renderedIds: string[] = [];
   const walk = (u: TreeNodeUnit) => {
     renderedIds.push(u.primary.maThanhVien);
@@ -320,7 +320,7 @@ test('add and edit (birth date & parent anchor) keep parent/connector placement 
     { source: 'P1', target: 'K1', type: 'parent-child' },
     { source: 'P1', target: 'K2', type: 'parent-child' },
   ];
-  assert.deepEqual(collectOrder(buildTreeHierarchy(initialMembers, 10, initialLinks)), [
+  assert.deepEqual(collectOrder(buildTreeHierarchy(initialMembers, initialLinks)), [
     'P1[]',
     'K1[]',
     'K2[]',
@@ -331,7 +331,7 @@ test('add and edit (birth date & parent anchor) keep parent/connector placement 
   const editedDob = initialMembers.map((m) =>
     m.maThanhVien === 'K2' ? { ...m, ngayGioSinh: '1978-01-01T08:00' } : m
   );
-  assert.deepEqual(collectOrder(buildTreeHierarchy(editedDob, 10, initialLinks)), [
+  assert.deepEqual(collectOrder(buildTreeHierarchy(editedDob, initialLinks)), [
     'P1[]',
     'K2[]',
     'K1[]',
@@ -346,7 +346,7 @@ test('add and edit (birth date & parent anchor) keep parent/connector placement 
     { source: 'P1', target: 'K1', type: 'parent-child' },
     { source: 'P2', target: 'K2', type: 'parent-child' },
   ];
-  assert.deepEqual(collectOrder(buildTreeHierarchy(reparentedMembers, 10, reparentedLinks)), [
+  assert.deepEqual(collectOrder(buildTreeHierarchy(reparentedMembers, reparentedLinks)), [
     'P1[]',
     'K1[]',
     'P2[]',

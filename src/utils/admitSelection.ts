@@ -1,3 +1,4 @@
+import { isChildRelation, isSpouseRelation } from './relations';
 import type { LoaiQuanHe, ThanhVien } from '../types/models';
 
 export interface AnchorSelectionInput {
@@ -94,7 +95,7 @@ export function isChildRelationCode(
   relations: Pick<LoaiQuanHe, 'maLoaiQuanHe' | 'tenLoaiQuanHe'>[]
 ): boolean {
   const rel = relations.find((r) => r.maLoaiQuanHe === relationCode);
-  return relationCode === 'LQH01' || (rel?.tenLoaiQuanHe.toLowerCase().includes('con') ?? false);
+  return relationCode === 'LQH01' || (rel !== undefined && isChildRelation(rel));
 }
 
 export function findRecordedSpousesForMember(
@@ -105,12 +106,7 @@ export function findRecordedSpousesForMember(
 ): ThanhVien[] {
   if (!anchorMember) return [];
   const spouseRelIds = new Set(
-    relations
-      .filter((r) => {
-        const lower = r.tenLoaiQuanHe.toLowerCase();
-        return r.maLoaiQuanHe === 'LQH02' || lower.includes('vợ') || lower.includes('chồng');
-      })
-      .map((r) => r.maLoaiQuanHe)
+    relations.filter(isSpouseRelation).map((r) => r.maLoaiQuanHe)
   );
   return membersInTree.filter(
     (m) =>

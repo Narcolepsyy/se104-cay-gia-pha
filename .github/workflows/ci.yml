@@ -63,7 +63,7 @@ jobs:
       - name: Apply Prisma migrations
         run: npx prisma migrate deploy
 
-      - name: Seed 23-table database
+      - name: Seed 24-table database
         run: npm run db:seed
 
       - name: Build backend TypeScript

@@ -119,7 +119,7 @@ test('settings and fund writes require role, preserve references, and track the 
     assert.equal((await json('/settings/params', 'PUT', { SoNgayNhacGioTruoc: -1, DinhMucPhungVieng: amount }, adminToken)).status, 400);
     const reasons = await ctx.prisma.loaiThuChi.findMany();
     const receiptReason = reasons.find(r => r.phanLoai === 'Thu')!;
-    const expenseReason = reasons.find(r => r.phanLoai === 'Chi')!;
+    const expenseReason = reasons.find(r => r.maLoaiThuChi === 'LTC06')!;
     const today = new Date().toISOString().slice(0, 10);
     const receiptPayload = { memberId: 'TV015', reasonId: receiptReason.maLoaiThuChi, date: today, amount: 1000000, note: 'Automated test' };
     assert.equal((await json('/trees/CGP01/fund/receipts', 'POST', receiptPayload, memberToken)).status, 403);

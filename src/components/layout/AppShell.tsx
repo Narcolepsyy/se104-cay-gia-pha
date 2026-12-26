@@ -1,65 +1,75 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarHeart,
   ChevronDown,
-  GitBranch,
   GitCompareArrows,
   KeyRound,
   LogOut,
   Menu,
-  Moon,
-  Sun,
-  Type,
+  Network,
   UserPlus,
-  Volume2,
-  VolumeX,
   Wallet,
-  X,
 } from 'lucide-react';
+import { useFocusKeeper } from '../../hooks/useFocusKeeper';
+import { topLayer, useFocusTrap } from '../../hooks/useFocusTrap';
 import { useGenealogy } from '../../store/GenealogyContext';
 import type { ScreenId } from '../../types/models';
 import { todayIso } from '../../utils/format';
 import { solarIsoToLunar } from '../../utils/lunar';
-import {
-  FeedbackBanner,
-  HeritageSeal,
-  ModalDialog,
-  PrimaryButton,
-  SecondaryButton,
-} from '../ui/Primitives';
-
-const MENU_GROUPS: Array<{
-  key: 'tong-quan' | 'ho-so' | 'van-hoa-quy' | 'tra-cuu' | 'quan-tri';
-  numeral: string;
-  label: string;
-}> = [
-  { key: 'tong-quan', numeral: 'I', label: 'PHẢ HỆ & TỔNG QUAN' },
-  { key: 'ho-so', numeral: 'II', label: 'HỒ SƠ NHÂN ĐINH' },
-  { key: 'van-hoa-quy', numeral: 'III', label: 'VĂN HÓA & QUỸ HỌ' },
-  { key: 'tra-cuu', numeral: 'IV', label: 'TRA CỨU & BÁO CÁO' },
-  { key: 'quan-tri', numeral: 'V', label: 'QUẢN TRỊ HỆ THỐNG' },
-];
+import { focusFirstField } from '../../utils/revealForm';
+import { isTyping, SCREEN_KEYS, screenOfKey } from '../../utils/shortcuts';
+import { CloseButton } from '../ui/actions';
+import { CarvedMark, HeritageSeal } from '../ui/HeritageArt';
+import { FeedbackBanner } from '../ui/Primitives';
+import { MENU_GROUPS, MENU_ITEMS } from './menu';
+import { PasswordDialog } from './PasswordDialog';
+import { ShortcutsDialog } from './ShortcutsDialog';
 
 const MOBILE_TABS: Array<{ id: ScreenId; label: string; icon: React.ReactNode }> = [
-  { id: 'dashboard', label: 'Phả đồ', icon: <GitBranch className="h-4 w-4" /> },
+  { id: 'dashboard', label: 'Phả đồ', icon: <Network className="h-4 w-4" /> },
   { id: 'tiep-nhan', label: 'Tiếp nhận', icon: <UserPlus className="h-4 w-4" /> },
   { id: 'su-kien', label: 'Lịch giỗ', icon: <CalendarHeart className="h-4 w-4" /> },
   { id: 'quy-dong-ho', label: 'Quỹ họ', icon: <Wallet className="h-4 w-4" /> },
   { id: 'xung-ho', label: 'Xưng hô', icon: <GitCompareArrows className="h-4 w-4" /> },
 ];
 
-const MENU_HOTKEYS: Partial<Record<ScreenId, string>> = {
-  dashboard: '1',
-  'da-pha-he': '2',
-  'tiep-nhan': '3',
-  'thanh-tich': '4',
-  'ket-thuc': '5',
-  'su-kien': '6',
-  'quy-dong-ho': '7',
-  'tra-cuu': '8',
-  'xung-ho': '9',
-  'bao-cao': '0',
+/** Mục lục trượt ra trên điện thoại và máy tính bảng */
+const MobileMenu: React.FC<{ onClose: () => void; children: React.ReactNode }> = ({
+  onClose,
+  children,
+}) => {
+  const panel = useRef<HTMLDivElement>(null);
+  useFocusTrap(panel, onClose);
+  return (
+    <div
+      ref={panel}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Mục lục"
+      className="no-print fixed inset-0 z-50 flex lg:hidden"
+    >
+      <div className="fixed inset-0 bg-black/60" onClick={onClose} />
+      <div className="relative z-10 flex h-full w-[18.5rem] max-w-[88vw] flex-col bg-panel">
+        <div className="flex justify-end px-3 pt-3">
+          <CloseButton onClick={onClose} />
+        </div>
+        <div className="min-h-0 flex-1">{children}</div>
+      </div>
+    </div>
+  );
 };
+
+const FIELD_SEARCH = 'input[type="search"], input[data-search]';
+
+/** Form đang nhập: form chứa con trỏ, hoặc form đầu tiên của hộp thoại đang mở, của màn hình. */
+function currentForm(): HTMLFormElement | null {
+  const layer = topLayer();
+  return (
+    document.activeElement?.closest('form') ??
+    (layer ?? document.querySelector('main'))?.querySelector('form') ??
+    null
+  );
+}
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
@@ -71,55 +81,20 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     navigate,
     canAccess,
     logout,
-    changePassword,
     dbLoading,
     dbError,
     refreshDatabase,
-    largeText,
-    setLargeText,
-    theme,
-    toggleTheme,
-    soundEnabled,
-    setSoundEnabled,
+    linkNotice,
+    clearLinkNotice,
+    loiMoi,
   } = useGenealogy();
 
-  const isLight = theme === 'light';
+  const isTreeScreen = activeScreen === 'dashboard' && db.cayGiaPha.length > 0;
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [pwdModalOpen, setPwdModalOpen] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [pwdSubmitting, setPwdSubmitting] = useState(false);
-  const [pwdFeedback, setPwdFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
-    null
-  );
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const main = useRef<HTMLElement>(null);
 
-  const handleChangePasswordSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPwdFeedback(null);
-    if (newPassword.length < 6) {
-      setPwdFeedback({ type: 'error', message: 'Mật khẩu mới phải có tối thiểu 6 ký tự.' });
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPwdFeedback({ type: 'error', message: 'Mật khẩu xác nhận không khớp.' });
-      return;
-    }
-    setPwdSubmitting(true);
-    try {
-      const res = await changePassword(currentPassword, newPassword);
-      setPwdFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-      if (res.ok) {
-        setCurrentPassword('');
-        setNewPassword('');
-        setConfirmPassword('');
-      }
-    } finally {
-      setPwdSubmitting(false);
-    }
-  };
-
-  // Global keyboard shortcuts (Chương 7 - Slide 21 & 32): Alt+1..0 menu hotkeys + T Day/Night
   useEffect(() => {
     const activeFn = db.chucNang.find((c) => c.maChucNang === activeScreen);
     document.title = activeFn
@@ -127,70 +102,65 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       : 'Gia Phả Việt — Hệ Thống Quản Lý Cây Gia Phả Dòng Họ';
   }, [activeScreen, db.chucNang]);
 
+  // Vào màn hình nhập liệu, tra cứu thì con trỏ nằm sẵn ở ô đầu tiên
+  useEffect(() => {
+    if (isTreeScreen || topLayer() || main.current?.contains(document.activeElement)) return;
+    focusFirstField(main.current);
+  }, [activeScreen, isTreeScreen]);
+  useFocusKeeper(main, activeScreen);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey && !e.ctrlKey && !e.metaKey) {
-        const entry = Object.entries(MENU_HOTKEYS).find(([, key]) => key === e.key);
-        if (entry) {
-          const targetScreen = entry[0] as ScreenId;
-          if (canAccess(targetScreen)) {
-            e.preventDefault();
-            navigate(targetScreen);
-          }
-          return;
-        }
+      if (e.key === 'F1') {
+        e.preventDefault();
+        if (!topLayer()) setShortcutsOpen(true);
+        return;
       }
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.key.toLowerCase() === 't') {
-        toggleTheme();
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'KeyS') {
+        e.preventDefault();
+        currentForm()?.requestSubmit();
+        return;
+      }
+      if (topLayer()) return;
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const screen = screenOfKey(e);
+        if (screen && canAccess(screen)) {
+          e.preventDefault();
+          navigate(screen);
+        }
+        return;
+      }
+      if (e.key === '/' && !isTyping(e)) {
+        const search = main.current?.querySelector<HTMLInputElement>(FIELD_SEARCH);
+        if (!search) return;
+        e.preventDefault();
+        search.focus();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [toggleTheme, canAccess, navigate]);
+  }, [canAccess, navigate]);
 
   const roleObj = db.nhomNguoiDung.find((n) => n.maNhomQuyen === currentUser?.maNhomQuyen);
   const visibleMobileTabs = MOBILE_TABS.filter((t) => canAccess(t.id));
 
   const todayLunarShort = useMemo(() => {
     const l = solarIsoToLunar(todayIso());
-    return l ? `${String(l.day).padStart(2, '0')}/${String(l.month).padStart(2, '0')} ÂL` : '';
+    return l ? `${String(l.day).padStart(2, '0')}/${String(l.month).padStart(2, '0')} âm lịch` : '';
   }, []);
 
   const renderSidebarContent = () => (
-    <div
-      className={`flex h-full flex-col justify-between transition-colors ${
-        isLight ? 'bg-[#FAF6EC] text-[#1B1714]' : 'bg-[#13100E] text-[#F5EFE2]'
-      }`}
-    >
-      <div className="flex-1 overflow-y-auto px-4 py-5">
-        <div
-          className={`flex items-center gap-3 border-b pb-4 ${
-            isLight ? 'border-[#D9CBB0]' : 'border-[#C9A45C]/22'
-          }`}
-        >
-          <HeritageSeal labelTop="GIA" labelBottom="PHẢ" size="sm" solid />
+    <div className="flex h-full flex-col justify-between bg-panel text-strong">
+      <div className="flex-1 overflow-y-auto px-3 py-3.5">
+        <div className="flex items-center gap-3 px-2">
+          <HeritageSeal size="sm" />
           <div className="min-w-0">
-            <div
-              className={`font-heritage text-[13.5px] font-bold uppercase tracking-[0.06em] leading-tight whitespace-nowrap ${
-                isLight ? 'text-[#1B1714]' : 'text-[#FCF7EA]'
-              }`}
-            >
-              Thư Tàng Gia Phả
-            </div>
-            <div
-              className={`mt-0.5 font-mono text-[9.5px] uppercase tracking-[0.16em] whitespace-nowrap ${
-                isLight ? 'text-[#245C52]' : 'text-[#D4B16A]'
-              }`}
-            >
-              Hệ Thống Phả Hệ Việt
-            </div>
+            <div className="text-base font-bold leading-tight">Thư Tàng Gia Phả</div>
+            <div className="text-xs text-muted">Quản lý cây gia phả</div>
           </div>
         </div>
 
-        <nav className="mt-5 space-y-5">
+        <nav aria-label="Mục lục" className="mt-4 space-y-2">
           {MENU_GROUPS.map((group) => {
             const items = db.chucNang.filter(
               (cn) => cn.nhomMenu === group.key && canAccess(cn.maChucNang)
@@ -199,60 +169,46 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
             return (
               <div key={group.key}>
-                <div
-                  className={`mb-2 flex items-center gap-1.5 px-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] ${
-                    isLight ? 'text-[#7A6C5C]' : 'text-[#8E816F]'
-                  }`}
-                >
-                  <span className={isLight ? 'text-[#9A742B]' : 'text-[#D4B16A]'}>
-                    {group.numeral}.
-                  </span>
-                  <span>{group.label}</span>
-                </div>
-                <ul className="space-y-0.5">
+                <div className="px-3 pb-1 text-xs font-semibold text-muted">{group.label}</div>
+                <ul>
                   {items.map((item) => {
                     const isActive = activeScreen === item.maChucNang;
+                    const { icon: Icon, label } = MENU_ITEMS[item.maChucNang];
+                    const key = SCREEN_KEYS[item.maChucNang];
                     return (
                       <li key={item.maChucNang}>
                         <button
                           type="button"
+                          aria-current={isActive ? 'page' : undefined}
+                          aria-keyshortcuts={`Alt+${key}`}
+                          title={`${item.tenChucNang} (Alt+${key})`}
                           onClick={() => {
                             navigate(item.maChucNang);
                             setMobileOpen(false);
                           }}
-                          className={`group brush-link flex w-full items-center gap-2.5 rounded-[2px] px-2.5 py-2 text-left text-[12.5px] transition ${
-                            isLight
-                              ? isActive
-                                ? 'border-l-2 border-[#9B1F24] bg-gradient-to-r from-[#9B1F24]/12 via-[#C9A45C]/10 to-transparent font-heritage font-bold text-[#9B1F24]'
-                                : 'border-l-2 border-transparent text-[#54493E] hover:bg-[#F0E8D7] hover:text-[#1B1714]'
-                              : isActive
-                                ? 'border-l-2 border-[#E5C682] bg-gradient-to-r from-[#9B1F24]/40 via-[#C9A45C]/12 to-transparent font-heritage font-bold text-[#FFF4DC]'
-                                : 'border-l-2 border-transparent text-[#BEB29F] hover:bg-[#1D1814] hover:text-[#FAF4E6]'
+                          className={`group relative isolate flex w-full items-center gap-3 rounded-control px-3 py-1.5 text-left text-sm ${
+                            isActive
+                              ? 'font-semibold text-on-fill'
+                              : 'font-medium text-normal hover:text-strong'
                           }`}
                         >
-                          <span
-                            className={`h-1.5 w-1.5 shrink-0 rotate-45 transition ${
-                              isLight
-                                ? isActive
-                                  ? 'bg-[#9B1F24]'
-                                  : 'bg-[#C4A56B] group-hover:bg-[#9B1F24]'
-                                : isActive
-                                  ? 'bg-[#E5C682] shadow-[0_0_6px_#E5C682]'
-                                  : 'bg-[#6E5C42] group-hover:bg-[#D4B16A]'
-                            }`}
+                          <CarvedMark
+                            seed={item.maChucNang}
+                            className={
+                              isActive ? 'inset-0 bg-action-fill' : 'inset-0 group-hover:bg-raised'
+                            }
                           />
-                          <span className="truncate flex-1">{item.tenChucNang}</span>
-                          {MENU_HOTKEYS[item.maChucNang] && (
-                            <kbd
-                              className={`hidden shrink-0 rounded-[2px] border px-1 py-0.5 font-mono text-[9px] xl:inline-block ${
-                                isLight
-                                  ? 'border-[#D9CBB0] bg-[#F5EFE2] text-[#7A6C5C]'
-                                  : 'border-[#C9A45C]/25 bg-[#0E0C0A] text-[#8E816F]'
+                          <Icon className="h-[1.125rem] w-[1.125rem] shrink-0" />
+                          <span className="leading-snug">{label}</span>
+                          {item.maChucNang === 'da-pha-he' && loiMoi.length > 0 && (
+                            <span
+                              className={`ml-auto rounded-full px-2 text-xs font-bold ${
+                                isActive ? 'bg-panel text-action' : 'bg-action-fill text-on-fill'
                               }`}
-                              title={`Phím tắt Alt+${MENU_HOTKEYS[item.maChucNang]}`}
+                              aria-label={`${loiMoi.length} lời mời đang chờ`}
                             >
-                              Alt+{MENU_HOTKEYS[item.maChucNang]}
-                            </kbd>
+                              {loiMoi.length}
+                            </span>
                           )}
                         </button>
                       </li>
@@ -265,46 +221,23 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </nav>
       </div>
 
-      <div
-        className={`border-t px-4 py-3.5 text-[11px] ${
-          isLight ? 'border-[#D9CBB0] bg-[#F2EADA]' : 'border-[#C9A45C]/20 bg-[#0E0C0A]'
-        }`}
-      >
-        <div
-          className={`font-heritage italic font-medium truncate ${
-            isLight ? 'text-[#1B1714]' : 'text-[#FAF4E6]'
-          }`}
-        >
+      <div className="border-t border-line px-5 py-3 text-sm">
+        <div className="truncate font-semibold leading-snug" title={currentUser?.hoTenHienThi}>
           {currentUser?.hoTenHienThi || currentUser?.tenDangNhap}
         </div>
-        <div className="mt-1 flex items-center justify-between gap-2">
-          <div
-            className={`flex min-w-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em] ${
-              isLight ? 'text-[#245C52]' : 'text-[#7BD4C2]'
-            }`}
-          >
-            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${isLight ? 'bg-[#245C52]' : 'bg-[#52AC9C]'}`} />
-            <span className="truncate">{roleObj?.tenNhomQuyen ?? 'Người dùng'}</span>
-          </div>
+        <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <span className="text-xs text-muted">{roleObj?.tenNhomQuyen ?? 'Người dùng'}</span>
           {currentUser && currentUser.maNhomQuyen !== 'NQ_GUEST' && (
             <button
               type="button"
               onClick={() => {
-                setPwdFeedback(null);
-                setCurrentPassword('');
-                setNewPassword('');
-                setConfirmPassword('');
-                setPwdModalOpen(true);
+                setMobileOpen(false);
+                setPasswordOpen(true);
               }}
-              className={`shrink-0 inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 font-mono text-[9.5px] transition ${
-                isLight
-                  ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#6B4B13] hover:border-[#9B1F24] hover:text-[#9B1F24]'
-                  : 'border-[#C9A45C]/30 bg-[#1B1713] text-[#E5C682] hover:border-[#E5C682]'
-              }`}
-              title="Đổi mật khẩu tài khoản"
+              className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-normal underline-offset-4 hover:text-strong hover:underline"
             >
-              <KeyRound className="h-3 w-3" />
-              <span>Đổi MK</span>
+              <KeyRound className="h-3.5 w-3.5" />
+              Đổi mật khẩu
             </button>
           )}
         </div>
@@ -312,258 +245,108 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     </div>
   );
 
-  const isTreeScreen = activeScreen === 'dashboard';
-
   return (
-    <div
-      className={`flex min-h-screen transition-colors ${
-        isLight ? 'bg-[#F3EDE0] text-[#1B1714]' : 'bg-[#0E1112] text-[#F5EFE2]'
-      }`}
-    >
-      {/* Desktop Navigation Rail */}
-      <aside
-        className={`no-print hidden w-[256px] shrink-0 border-r lg:block sticky top-0 h-screen ${
-          isLight ? 'border-[#D9CBB0]' : 'border-[#C9A45C]/22'
-        }`}
-      >
+    <div className="flex min-h-screen bg-page text-strong">
+      <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 border-r border-line lg:block">
         {renderSidebarContent()}
       </aside>
 
-      {/* Mobile / Tablet Drawer */}
       {mobileOpen && (
-        <div className="no-print fixed inset-0 z-50 flex lg:hidden">
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-[2px]"
-            onClick={() => setMobileOpen(false)}
-          />
-          <div
-            className={`relative z-10 h-full w-[275px] max-w-[85vw] border-r shadow-2xl ${
-              isLight ? 'border-[#D5C4A6] bg-[#FAF6EC]' : 'border-[#C9A45C]/30 bg-[#13100E]'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => setMobileOpen(false)}
-              className={`absolute right-3 top-3 p-1.5 ${
-                isLight ? 'text-[#5A4E42] hover:text-[#9B1F24]' : 'text-[#BFB3A0] hover:text-[#FAF4E6]'
-              }`}
-              aria-label="Đóng mục lục"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            {renderSidebarContent()}
-          </div>
-        </div>
+        <MobileMenu onClose={() => setMobileOpen(false)}>{renderSidebarContent()}</MobileMenu>
       )}
 
-      {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Game-HUD Utility Bar */}
-        <header
-          className={`no-print sticky top-0 z-30 border-b backdrop-blur-md transition-colors ${
-            isLight
-              ? 'border-[#D9CBB0] bg-[#FAF6EC]/94'
-              : 'border-[#C9A45C]/22 bg-[#14110F]/94'
-          }`}
-        >
-          <div className="silk-border-strip h-[2px] w-full" />
-          <div className="flex items-center justify-between gap-2 px-3 py-2 sm:px-6">
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <header className="no-print sticky top-0 z-30 bg-panel shadow-[0_1px_0_var(--line)]">
+          <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className={`shrink-0 rounded-[2px] border p-1.5 lg:hidden ${
-                  isLight
-                    ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#1B1714]'
-                    : 'border-[#C9A45C]/35 bg-[#1B1713] text-[#E8CF96]'
-                }`}
+                className="shrink-0 frame frame-line-strong bg-field p-1.5 lg:hidden"
                 aria-label="Mở mục lục"
               >
                 <Menu className="h-4 w-4" />
               </button>
 
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className={`hidden font-mono text-[10px] uppercase tracking-[0.16em] sm:inline ${
-                    isLight ? 'text-[#7A6C5C]' : 'text-[#9A8C78]'
-                  }`}
-                >
-                  Cuốn phả:
-                </span>
-                <div className="relative min-w-0 max-w-[175px] sm:max-w-none">
+              <label className="flex min-w-0 items-center gap-2 text-sm text-muted">
+                <span className="hidden whitespace-nowrap sm:inline">Cây gia phả:</span>
+                <span className="relative min-w-0">
                   <select
-                    aria-label="Chọn cây gia phả hiện hành"
+                    aria-label="Chọn cây gia phả đang xem"
                     value={activeTreeId}
                     onChange={(e) => setActiveTreeId(e.target.value)}
-                    className={`w-full appearance-none truncate rounded-[2px] border py-1 pl-2.5 pr-7 font-heritage text-[12.5px] font-semibold transition focus:outline-none sm:text-[13px] ${
-                      isLight
-                        ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#9B1F24] hover:border-[#9B1F24]'
-                        : 'border-[#C9A45C]/40 bg-[#0D0B09] text-[#F2DA9F] hover:border-[#E5C682]'
-                    }`}
+                    className="heritage-input !min-h-8 appearance-none truncate !py-1 !pr-7 font-semibold"
                   >
+                    {db.cayGiaPha.length === 0 && <option value="">Chưa có cây nào</option>}
                     {db.cayGiaPha.map((tree) => (
-                      <option
-                        key={tree.maCayGiaPha}
-                        value={tree.maCayGiaPha}
-                        className={isLight ? 'bg-[#FFFDF8] text-[#1B1714]' : 'bg-[#161310] text-[#FAF4E6]'}
-                      >
+                      <option key={tree.maCayGiaPha} value={tree.maCayGiaPha}>
                         {tree.tenCayGiaPha} ({tree.loaiCay})
                       </option>
                     ))}
                   </select>
-                  <ChevronDown
-                    className={`pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 ${
-                      isLight ? 'text-[#9B1F24]' : 'text-[#D4B16A]'
-                    }`}
-                  />
-                </div>
-              </div>
+                  <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2" />
+                </span>
+              </label>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <div className="flex shrink-0 items-center gap-1.5">
               {todayLunarShort && (
-                <span
-                  className={`hidden items-center gap-1.5 rounded-[2px] border px-2.5 py-1 font-mono text-[10.5px] xl:inline-flex ${
-                    isLight
-                      ? 'border-[#D4C3A3] bg-[#FFFDF8] text-[#7D5814]'
-                      : 'border-[#C9A45C]/25 bg-[#0E0C0A] text-[#E5C682]'
-                  }`}
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#E5A93C]" />
-                  <span>{todayLunarShort}</span>
+                <span className="mr-1 hidden whitespace-nowrap text-sm text-muted xl:inline">
+                  Hôm nay {todayLunarShort}
                 </span>
               )}
-
-              {/* Day / Night Realm Switcher */}
-              <button
-                type="button"
-                onClick={toggleTheme}
-                title="Chuyển đổi giao diện Bạch Nhật (Sáng) / Dạ Đăng (Tối) · Phím tắt: T"
-                aria-label={isLight ? 'Chuyển sang giao diện Dạ Đăng (Tối)' : 'Chuyển sang giao diện Bạch Nhật (Sáng)'}
-                className={`seal-press inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11.5px] font-medium transition sm:px-2.5 ${
-                  isLight
-                    ? 'border-[#C5AF86] bg-[#FFFDF8] text-[#735112] hover:border-[#9B1F24] hover:text-[#9B1F24]'
-                    : 'border-[#C9A45C]/35 bg-[#1B1713] text-[#EED398] hover:border-[#E5C682] hover:text-[#FFF8EB]'
-                }`}
-              >
-                {isLight ? <Sun className="h-3.5 w-3.5 text-[#B87C18]" /> : <Moon className="h-3.5 w-3.5 text-[#E5C682]" />}
-                <span className="hidden md:inline">{isLight ? 'Bạch Nhật' : 'Dạ Đăng'}</span>
-              </button>
-
-              {/* Classical Sound Toggle */}
-              <button
-                type="button"
-                onClick={() => setSoundEnabled(!soundEnabled)}
-                title={soundEnabled ? 'Tắt âm thanh cổ phong' : 'Bật âm thanh cổ phong'}
-                aria-label={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
-                className={`seal-press inline-flex items-center justify-center rounded-[2px] border p-1.5 transition ${
-                  isLight
-                    ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#5C5043] hover:border-[#9B1F24] hover:text-[#9B1F24]'
-                    : 'border-[#C9A45C]/30 bg-[#1B1713] text-[#D4C8B4] hover:border-[#E5C682] hover:text-[#FAF4E6]'
-                }`}
-              >
-                {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5 opacity-60" />}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setLargeText(!largeText)}
-                title="Chuyển đổi cỡ chữ lớn dễ đọc cho người lớn tuổi"
-                className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11.5px] font-medium transition sm:px-2.5 ${
-                  largeText
-                    ? isLight
-                      ? 'border-[#245C52] bg-[#E6F2EE] text-[#1D5248]'
-                      : 'border-[#52AC9C] bg-[#142A26] text-[#7BD4C2]'
-                    : isLight
-                      ? 'border-[#C9B38B] bg-[#FFFDF8] text-[#54483C] hover:border-[#245C52] hover:text-[#245C52]'
-                      : 'border-[#C9A45C]/30 bg-[#1B1713] text-[#D4C8B4] hover:border-[#E5C682] hover:text-[#FAF4E6]'
-                }`}
-              >
-                <Type className="h-3.5 w-3.5" />
-                <span className="hidden lg:inline">{largeText ? 'Chữ lớn: Bật' : 'Cỡ chữ lớn'}</span>
-              </button>
-
               <button
                 type="button"
                 onClick={logout}
-                className={`inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-1 text-[11.5px] font-medium transition sm:px-2.5 ${
-                  isLight
-                    ? 'border-[#DFB5B8] bg-[#FFFDF8] text-[#9B1F24] hover:bg-[#9B1F24] hover:text-white'
-                    : 'border-[#B3232A]/55 bg-[#2A1214]/80 text-[#F4A6AA] hover:bg-[#9B1F24] hover:text-[#FFF8EB]'
-                }`}
+                aria-label="Đăng xuất"
+                className="seal-press inline-flex min-h-8 items-center gap-1.5 frame frame-none px-2 py-1 text-sm font-medium text-normal hover:frame-line-strong hover:bg-raised hover:text-strong"
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut className="h-4 w-4" />
                 <span className="hidden sm:inline">Đăng xuất</span>
               </button>
             </div>
           </div>
         </header>
 
-        {/* Live DB Sync Indicator & Error Banner */}
         {dbLoading && (
-          <div
-            role="status"
-            className={`no-print flex items-center justify-center gap-2 border-b px-4 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.12em] ${
-              isLight
-                ? 'border-[#C9B38B] bg-[#FFF8E8] text-[#7A5616]'
-                : 'border-[#C9A45C]/30 bg-[#1B160F] text-[#E8CF96]'
-            }`}
-          >
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#E5A93C]" />
-            <span>Đang đồng bộ dữ liệu gia phả từ CSDL...</span>
+          <div role="status" className="no-print pointer-events-none sticky top-0 z-30 h-0">
+            <span className="data-loading-bar" />
+            <span className="sr-only">Đang tải dữ liệu</span>
           </div>
         )}
         {!dbLoading && dbError && (
-          <div
-            role="alert"
-            className={`no-print flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-xs sm:px-6 ${
-              isLight
-                ? 'border-[#DFB5B8] bg-[#FDF1F1] text-[#7D171C]'
-                : 'border-[#E05259]/45 bg-[#3D1416]/90 text-[#FFE8E9]'
-            }`}
-          >
-            <span className="min-w-0 flex-1">{dbError}</span>
-            <button
-              type="button"
-              onClick={() => void refreshDatabase()}
-              className={`shrink-0 rounded-[2px] border px-2.5 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] transition ${
-                isLight
-                  ? 'border-[#9B1F24] bg-[#FFFDF8] text-[#9B1F24] hover:bg-[#9B1F24] hover:text-white'
-                  : 'border-[#E5C682]/60 bg-[#1B1713] text-[#F5DC9F] hover:bg-[#9B1F24] hover:text-white'
-              }`}
-            >
-              Tải lại từ CSDL
-            </button>
+          <div className="px-4 pt-4 sm:px-8 [&>div]:mb-0">
+            <FeedbackBanner type="error" message={dbError} onRetry={() => void refreshDatabase()} />
           </div>
         )}
 
-        {/* Main Workspace */}
-        {isTreeScreen ? (
-          <main key={activeScreen} className="animate-unfurl flex-1 flex flex-col min-w-0 pb-16 lg:pb-0">
-            {children}
-          </main>
-        ) : (
-          <main
-            key={activeScreen}
-            className="animate-unfurl xuan-paper flex-1 px-4 py-5 pb-20 sm:px-8 sm:py-6 lg:pb-8"
-          >
-            <div className="mx-auto max-w-[1280px]">{children}</div>
-          </main>
+        {linkNotice && (
+          <div className="px-4 pt-4 sm:px-8 [&>div]:mb-0">
+            <FeedbackBanner type="info" message={linkNotice} onClose={clearLinkNotice} />
+          </div>
         )}
 
-        {/* Responsive Mobile / Tablet Bottom Tab Bar (< lg) */}
-        <nav
-          aria-label="Điều hướng nhanh di động"
-          className={`no-print fixed bottom-0 left-0 right-0 z-40 border-t backdrop-blur-md lg:hidden ${
-            isLight
-              ? 'border-[#D5C4A6] bg-[#FAF6EC]/96'
-              : 'border-[#C9A45C]/25 bg-[#13100E]/96'
-          }`}
+        <main
+          ref={main}
+          key={activeScreen}
+          className={
+            isTreeScreen
+              ? 'animate-unfurl flex min-w-0 flex-1 flex-col pb-16 lg:pb-0'
+              : 'animate-unfurl flex-1 px-4 py-6 pb-20 sm:px-8 lg:pb-8'
+          }
         >
-          <div className="silk-border-strip h-[2px] w-full" />
+          {isTreeScreen ? children : <div className="mx-auto max-w-[1280px]">{children}</div>}
+        </main>
+
+        <nav
+          aria-label="Điều hướng nhanh"
+          className="no-print fixed bottom-0 left-0 right-0 z-40 border-t border-line bg-panel lg:hidden"
+        >
           <div
             className="grid"
-            style={{ gridTemplateColumns: `repeat(${visibleMobileTabs.length + 1}, minmax(0, 1fr))` }}
+            style={{
+              gridTemplateColumns: `repeat(${visibleMobileTabs.length + 1}, minmax(0, 1fr))`,
+            }}
           >
             {visibleMobileTabs.map((tab) => {
               const active = activeScreen === tab.id;
@@ -572,27 +355,22 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   key={tab.id}
                   type="button"
                   onClick={() => navigate(tab.id)}
-                  className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition ${
-                    isLight
-                      ? active
-                        ? 'border-t-2 border-[#9B1F24] bg-[#EFE7D7] font-bold text-[#9B1F24]'
-                        : 'border-t-2 border-transparent text-[#5E5144]'
-                      : active
-                        ? 'border-t-2 border-[#E5C682] bg-[#9B1F24]/25 font-bold text-[#F8E2B0]'
-                        : 'border-t-2 border-transparent text-[#A89B87]'
+                  className={`relative isolate flex flex-col items-center justify-center gap-0.5 py-2.5 text-[0.72rem] font-medium ${
+                    active ? 'font-semibold tracking-tight text-on-fill' : 'text-normal'
                   }`}
                 >
+                  {active && (
+                    <CarvedMark seed={tab.id} className="inset-x-0 inset-y-1 bg-action-fill" />
+                  )}
                   {tab.icon}
-                  <span className="truncate max-w-full px-1">{tab.label}</span>
+                  <span className="max-w-full text-center leading-tight">{tab.label}</span>
                 </button>
               );
             })}
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className={`flex flex-col items-center justify-center gap-0.5 border-t-2 border-transparent py-2 text-[10px] font-medium ${
-                isLight ? 'text-[#5E5144]' : 'text-[#A89B87]'
-              }`}
+              className="flex flex-col items-center justify-center gap-0.5 py-2.5 text-[0.72rem] font-medium text-normal"
             >
               <Menu className="h-4 w-4" />
               <span>Mục lục</span>
@@ -601,69 +379,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </nav>
       </div>
 
-      <ModalDialog
-        open={pwdModalOpen}
-        onClose={() => setPwdModalOpen(false)}
-        title="Đổi Mật Khẩu Tài Khoản"
-        subtitle={`Tài khoản đang đăng nhập: ${currentUser?.tenDangNhap ?? ''}`}
-        maxWidthClass="max-w-md"
-      >
-        {pwdFeedback && (
-          <FeedbackBanner
-            type={pwdFeedback.type}
-            message={pwdFeedback.message}
-            onClose={() => setPwdFeedback(null)}
-          />
-        )}
-        <form onSubmit={handleChangePasswordSubmit} className="space-y-4">
-          <div>
-            <label className="heritage-label">Mật khẩu hiện tại *</label>
-            <input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="heritage-input"
-              placeholder="Nhập mật khẩu đang dùng"
-            />
-          </div>
-          <div>
-            <label className="heritage-label">Mật khẩu mới *</label>
-            <input
-              type="password"
-              required
-              minLength={6}
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="heritage-input"
-              placeholder="Tối thiểu 6 ký tự"
-            />
-          </div>
-          <div>
-            <label className="heritage-label">Xác nhận mật khẩu mới *</label>
-            <input
-              type="password"
-              required
-              minLength={6}
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="heritage-input"
-              placeholder="Nhập lại mật khẩu mới"
-            />
-          </div>
-          <div className="flex justify-end gap-2 border-t border-[#C9A45C]/20 pt-4">
-            <SecondaryButton type="button" onClick={() => setPwdModalOpen(false)}>
-              Đóng
-            </SecondaryButton>
-            <PrimaryButton type="submit" disabled={pwdSubmitting} icon={<KeyRound className="h-4 w-4" />}>
-              {pwdSubmitting ? 'Đang lưu...' : 'Cập nhật mật khẩu'}
-            </PrimaryButton>
-          </div>
-        </form>
-      </ModalDialog>
+      <PasswordDialog open={passwordOpen} onClose={() => setPasswordOpen(false)} />
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   );
 };

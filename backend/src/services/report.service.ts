@@ -1,12 +1,33 @@
 import { prisma } from '../db/prisma.js';
-import { AppError } from '../utils/errors.js';
+import { getVietnamTodayIso } from '../utils/codeGen.js';
+import { AppError, fieldError } from '../utils/errors.js';
+import { spouseRelationIds } from '../utils/relations.js';
+
+const MIN_REPORT_YEAR = 1800;
+const MAX_REPORT_YEARS = 200;
 
 export function parseReportRange(from: unknown, to: unknown) {
-  const fromYear = Number(from);
-  const toYear = Number(to);
-  const currentYear = new Date().getFullYear();
-  if (!Number.isInteger(fromYear) || !Number.isInteger(toYear) || fromYear < 1800 || toYear > currentYear || fromYear > toYear || toYear - fromYear > 100) {
-    throw new AppError('Khoảng năm báo cáo không hợp lệ.', 400, { code: 'INVALID_YEAR_RANGE' });
+  const currentYear = Number(getVietnamTodayIso().slice(0, 4));
+  const parseYear = (field: string, value: unknown) => {
+    const text = String(value ?? '').trim();
+    if (!text) throw fieldError(field, 'Vui lòng nhập năm.', 'INVALID_YEAR_RANGE');
+    const year = Number(text);
+    if (!Number.isInteger(year) || year < MIN_REPORT_YEAR || year > currentYear) {
+      throw fieldError(
+        field,
+        `Năm phải là số nguyên từ ${MIN_REPORT_YEAR} đến ${currentYear}.`,
+        'INVALID_YEAR_RANGE'
+      );
+    }
+    return year;
+  };
+  const fromYear = parseYear('fromYear', from);
+  const toYear = parseYear('toYear', to);
+  if (fromYear > toYear) {
+    throw fieldError('fromYear', 'Từ năm không được sau Đến năm.', 'INVALID_YEAR_RANGE');
+  }
+  if (toYear - fromYear + 1 > MAX_REPORT_YEARS) {
+    throw fieldError('fromYear', `Mỗi báo cáo tối đa ${MAX_REPORT_YEARS} năm.`, 'INVALID_YEAR_RANGE');
   }
   return { fromYear, toYear };
 }
@@ -19,16 +40,18 @@ async function requireTree(treeId: string) {
 
 export async function getDemographicsReport(treeId: string, fromYear: number, toYear: number) {
   await requireTree(treeId);
-  const [members, deaths] = await Promise.all([
+  const [members, deaths, relations] = await Promise.all([
     prisma.thanhVien.findMany({ where: { maCayGiaPha: treeId }, select: { ngayGioSinh: true, ngayPhatSinh: true, maLoaiQuanHe: true } }),
     prisma.ketThuc.findMany({ where: { thanhVien: { maCayGiaPha: treeId } }, select: { ngayGioMat: true } }),
+    prisma.loaiQuanHe.findMany(),
   ]);
+  const spouseIds = spouseRelationIds(relations);
   const years = Array.from({ length: toYear - fromYear + 1 }, (_, i) => ({ maCayGiaPha: treeId, nam: fromYear + i, soLuongSinh: 0, soLuongKetHon: 0, soLuongMat: 0 }));
   const byYear = new Map(years.map(row => [row.nam, row]));
   for (const member of members) {
     const birth = byYear.get(Number(member.ngayGioSinh.slice(0, 4)));
     if (birth) birth.soLuongSinh++;
-    if (member.maLoaiQuanHe === 'LQH02') {
+    if (member.maLoaiQuanHe && spouseIds.has(member.maLoaiQuanHe)) {
       const marriage = byYear.get(Number(member.ngayPhatSinh.slice(0, 4)));
       if (marriage) marriage.soLuongKetHon++;
     }

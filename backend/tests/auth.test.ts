@@ -237,44 +237,26 @@ test('Dynamic RBAC enforces role matrix updates and custom roles immediately', a
   });
   assert.equal(badAdminUpdate.status, 400);
 
-  // Guest initially blocked from su-kien
-  const blockedEvents = await fetch(`${ctx.baseUrl}/api/trees/CGP01/events`, {
-    headers: { Authorization: `Bearer ${guestToken}` },
-  });
-  assert.equal(blockedEvents.status, 403);
-
-  // Grant su-kien dynamically to NQ_GUEST
-  const grantRes = await fetch(`${ctx.baseUrl}/api/roles/NQ_GUEST/permissions`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
-    body: JSON.stringify({
-      permissions: ['dashboard', 'da-pha-he', 'tra-cuu', 'xung-ho', 'su-kien'],
-    }),
-  });
-  assert.equal(grantRes.status, 200);
-
-  const allowedEvents = await fetch(`${ctx.baseUrl}/api/trees/CGP01/events`, {
-    headers: { Authorization: `Bearer ${guestToken}` },
-  });
-  assert.equal(allowedEvents.status, 200);
-
-  // Revoke su-kien dynamically from NQ_GUEST
-  const revokeRes = await fetch(`${ctx.baseUrl}/api/roles/NQ_GUEST/permissions`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
-    body: JSON.stringify({
-      permissions: ['dashboard', 'da-pha-he', 'tra-cuu', 'xung-ho'],
-    }),
-  });
-  assert.equal(revokeRes.status, 200);
-  assert.equal(
+  // Rút rồi cấp lại quyền tra cứu của nhóm Khách: có hiệu lực ngay với phiên đang mở
+  const guestSearch = async () =>
     (
-      await fetch(`${ctx.baseUrl}/api/trees/CGP01/events`, {
+      await fetch(`${ctx.baseUrl}/api/trees/CGP01/members`, {
         headers: { Authorization: `Bearer ${guestToken}` },
       })
-    ).status,
-    403
-  );
+    ).status;
+  const setGuestScreens = async (permissions: string[]) => {
+    const res = await fetch(`${ctx.baseUrl}/api/roles/NQ_GUEST/permissions`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({ permissions }),
+    });
+    assert.equal(res.status, 200);
+  };
+  assert.equal(await guestSearch(), 200);
+  await setGuestScreens(['dashboard', 'da-pha-he', 'xung-ho']);
+  assert.equal(await guestSearch(), 403);
+  await setGuestScreens(['dashboard', 'da-pha-he', 'tra-cuu', 'xung-ho']);
+  assert.equal(await guestSearch(), 200);
 
   // Create custom role "Thư ký" with su-kien permission and verify write access works dynamically
   const createRoleRes = await fetch(`${ctx.baseUrl}/api/roles`, {
@@ -299,6 +281,13 @@ test('Dynamic RBAC enforces role matrix updates and custom roles immediately', a
     }),
   });
   assert.equal(createSecAcc.status, 201);
+  // Có chức năng nhưng còn phải được chủ cây chia sẻ thì mới xem được cây
+  await ctx.prisma.chiaSeCay.create({
+    data: {
+      maCayGiaPha: 'CGP01', tenDangNhap: 'thuky_test', quyen: 'Xem',
+      trangThai: 'Đã đồng ý', ngayMoi: '2026-12-26',
+    },
+  });
 
   const secLogin = await loginForToken(ctx.baseUrl, 'thuky_test', '123456');
   assert.equal(secLogin.status, 200);

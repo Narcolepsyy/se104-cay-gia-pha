@@ -4,7 +4,7 @@ import bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('Seeding 23-table database for Gia Phả Việt (SE104 Nhóm 16)...');
+  console.log('Seeding 24-table database for Gia Phả Việt (SE104 Nhóm 16)...');
 
   const demoPasswordHash = await bcrypt.hash('123456', 10);
 
@@ -17,6 +17,7 @@ async function main() {
     prisma.suKien.deleteMany(),
     prisma.ketThuc.deleteMany(),
     prisma.ghiNhanThanhTich.deleteMany(),
+    prisma.chiaSeCay.deleteMany(),
     prisma.taiKhoan.updateMany({ data: { maThanhVien: null } }),
     prisma.thanhVien.updateMany({
       data: { maThanhVienCu: null, maCha: null, maMe: null },
@@ -188,7 +189,7 @@ async function main() {
     'quy-dong-ho', 'tra-cuu', 'xung-ho', 'bao-cao', 'quy-dinh', 'tai-khoan',
   ];
   const memberScreens = [
-    'dashboard', 'da-pha-he', 'su-kien', 'quy-dong-ho', 'tra-cuu', 'xung-ho', 'bao-cao',
+    'dashboard', 'da-pha-he', 'tiep-nhan', 'thanh-tich', 'ket-thuc', 'su-kien', 'quy-dong-ho', 'tra-cuu', 'xung-ho', 'bao-cao',
   ];
   const guestScreens = ['dashboard', 'da-pha-he', 'tra-cuu', 'xung-ho'];
 
@@ -212,6 +213,21 @@ async function main() {
         tenThamSo: 'DinhMucPhungVieng',
         giaTri: 2000000,
         moTa: 'Định mức chi phúng viếng mặc định từ quỹ dòng họ (VND)',
+      },
+      {
+        tenThamSo: 'SoCayGiaPhaToiDa',
+        giaTri: 20,
+        moTa: 'Số cây gia phả tối đa mỗi tài khoản được tạo',
+      },
+      {
+        tenThamSo: 'TuoiLamChaMeToiThieu',
+        giaTri: 16,
+        moTa: 'Tuổi tối thiểu của cha, mẹ khi sinh con',
+      },
+      {
+        tenThamSo: 'TuoiKetHonToiThieu',
+        giaTri: 16,
+        moTa: 'Tuổi tối thiểu của hai vợ chồng vào ngày kết hôn',
       },
     ],
   });
@@ -302,6 +318,7 @@ async function main() {
         loaiCay: 'Họ Nội',
         nguoiTao: 'admin',
         ngayTao: '2024-02-15',
+        congKhai: true,
         moTaLoiBat:
           'Dòng họ Nguyễn chi Đông Ngạc (Bắc Từ Liêm, Hà Nội) truyền đời hiếu học, lấy chữ Nhân – Hiếu – Nghĩa làm gốc. Con cháu từ đời Thủy tổ Nguyễn Văn Tổ lập nghiệp từ đầu thế kỷ XX, nay tỏa đi khắp mọi miền đất nước nhưng vẫn giữ nếp giỗ tổ và quỹ khuyến học hằng năm.',
       },
@@ -361,6 +378,11 @@ async function main() {
     prisma.taiKhoan.update({ where: { tenDangNhap: 'baoquoc_locked' }, data: { maThanhVien: 'TV012' } }),
   ]);
 
+  // 24. CHIASECAY: một lời mời đang chờ để thử đồng ý hoặc từ chối
+  await prisma.chiaSeCay.create({
+    data: { maCayGiaPha: 'CGP02', tenDangNhap: 'thanhvien_hung', quyen: 'Xem', ngayMoi: '2026-12-26' },
+  });
+
   // 6. GHINHANTHANHTICH
   const achievements = [
     { maGhiNhan: 'TT001', maThanhVien: 'TV015', maLoaiThanhTich: 'LTT02', ngayPhatSinh: '2022-04-15', noiDungThanhTich: 'Giải Nhì Học sinh Giỏi môn Tin học cấp Thành phố' },
@@ -392,21 +414,21 @@ async function main() {
         maKetThuc: 'KT001', maMocTuoi: null, tenSuKien: 'Lễ giỗ Cụ Nguyễn Văn Tổ', loaiSuKien: 'Giỗ',
         ngayDienRa: '2026-11-29', ngayAmLich: 21, thangAmLich: 10,
         diaDiem: 'Từ đường Nguyễn Tộc, Đông Ngạc, Hà Nội',
-        ghiChu: 'Quy đổi tự động từ ngày mất Dương lịch 1998-12-09',
+        ghiChu: 'Quy đổi tự động từ ngày mất dương lịch 09/12/1998',
       },
       {
         maSuKien: 'SK002', maCayGiaPha: 'CGP01', maNhanVatChinh: 'TV002', maNguoiChuTri: 'TV003',
         maKetThuc: 'KT002', maMocTuoi: null, tenSuKien: 'Lễ giỗ Cụ bà Phạm Thị Cúc', loaiSuKien: 'Giỗ',
         ngayDienRa: '2026-04-14', ngayAmLich: 27, thangAmLich: 2,
         diaDiem: 'Từ đường Nguyễn Tộc, Đông Ngạc, Hà Nội',
-        ghiChu: 'Quy đổi tự động từ ngày mất Dương lịch 2005-04-05',
+        ghiChu: 'Quy đổi tự động từ ngày mất dương lịch 05/04/2005',
       },
       {
         maSuKien: 'SK003', maCayGiaPha: 'CGP01', maNhanVatChinh: 'TV005', maNguoiChuTri: 'TV012',
         maKetThuc: 'KT003', maMocTuoi: null, tenSuKien: 'Lễ giỗ Ông Nguyễn Văn Thứ', loaiSuKien: 'Giỗ',
         ngayDienRa: '2026-12-02', ngayAmLich: 24, thangAmLich: 10,
         diaDiem: 'Tư gia ông Nguyễn Quốc Bảo, Tây Hồ, Hà Nội',
-        ghiChu: 'Quy đổi tự động từ ngày mất Dương lịch 2018-11-30',
+        ghiChu: 'Quy đổi tự động từ ngày mất dương lịch 30/11/2018',
       },
       {
         maSuKien: 'SK004', maCayGiaPha: 'CGP01', maNhanVatChinh: 'TV003', maNguoiChuTri: 'TV009',
@@ -427,7 +449,7 @@ async function main() {
         maKetThuc: 'KT004', maMocTuoi: null, tenSuKien: 'Lễ giỗ Cụ Trần Đức Thiện', loaiSuKien: 'Giỗ',
         ngayDienRa: '2026-09-06', ngayAmLich: 25, thangAmLich: 7,
         diaDiem: 'Nhà thờ Chi Trần, Nam Định',
-        ghiChu: 'Quy đổi tự động từ ngày mất Dương lịch 2012-09-10',
+        ghiChu: 'Quy đổi tự động từ ngày mất dương lịch 10/09/2012',
       },
       {
         maSuKien: 'SK007', maCayGiaPha: 'CGP02', maNhanVatChinh: 'TV020', maNguoiChuTri: 'TV021',
@@ -453,10 +475,10 @@ async function main() {
   // 16. PHIEUCHIQUY
   await prisma.phieuChiQuy.createMany({
     data: [
-      { maPhieuChi: 'PC001', maCayGiaPha: 'CGP01', maThanhVienNhan: 'TV015', maLoaiThuChi: 'LTC04', ngayChi: '2025-02-10', soTienChi: 2000000, maThuQuy: 'TV010', ghiChu: 'Trao thưởng khuyến học Đỗ Đại học công lập' },
-      { maPhieuChi: 'PC002', maCayGiaPha: 'CGP01', maThanhVienNhan: 'TV016', maLoaiThuChi: 'LTC04', ngayChi: '2025-09-02', soTienChi: 1500000, maThuQuy: 'TV010', ghiChu: 'Trao thưởng Học sinh Giỏi cấp Thành phố' },
+      { maPhieuChi: 'PC001', maCayGiaPha: 'CGP01', maThanhVienNhan: 'TV015', maLoaiThuChi: 'LTC04', ngayChi: '2025-02-10', soTienChi: 2000000, maThuQuy: 'TV010', ghiChu: 'Trao thưởng khuyến học Đỗ Đại học công lập', maGhiNhan: 'TT002' },
+      { maPhieuChi: 'PC002', maCayGiaPha: 'CGP01', maThanhVienNhan: 'TV016', maLoaiThuChi: 'LTC04', ngayChi: '2025-09-02', soTienChi: 1500000, maThuQuy: 'TV010', ghiChu: 'Trao thưởng Học sinh Giỏi cấp Thành phố', maGhiNhan: 'TT003' },
       { maPhieuChi: 'PC003', maCayGiaPha: 'CGP01', maThanhVienNhan: 'TV003', maLoaiThuChi: 'LTC06', ngayChi: '2026-02-19', soTienChi: 5000000, maThuQuy: 'TV010', ghiChu: 'Chi chuẩn bị lễ mừng thọ 80 tuổi và họp mặt đầu xuân' },
-      { maPhieuChi: 'PC004', maCayGiaPha: 'CGP01', maThanhVienNhan: 'TV016', maLoaiThuChi: 'LTC04', ngayChi: '2026-09-02', soTienChi: 2000000, maThuQuy: 'TV010', ghiChu: 'Thưởng đỗ Thủ khoa Đại học theo định mức khuyến học' },
+      { maPhieuChi: 'PC004', maCayGiaPha: 'CGP01', maThanhVienNhan: 'TV016', maLoaiThuChi: 'LTC04', ngayChi: '2026-09-02', soTienChi: 2000000, maThuQuy: 'TV010', ghiChu: 'Thưởng đỗ Thủ khoa Đại học theo định mức khuyến học', maGhiNhan: 'TT007' },
     ],
   });
 
@@ -483,7 +505,7 @@ async function main() {
     ],
   });
 
-  console.log('Seeded all 23 tables successfully.');
+  console.log('Seeded all 24 tables successfully.');
 }
 
 main()

@@ -41,12 +41,13 @@ export async function resolveKinship(treeId: string, memberAId: string, memberBI
     );
   }
 
-  const [treeMembers, rules] = await Promise.all([
+  const [treeMembers, rules, relations] = await Promise.all([
     prisma.thanhVien.findMany({ where: { maCayGiaPha: treeId } }),
     prisma.quyTacXungHo.findMany({ orderBy: { maQuyTac: 'asc' } }),
+    prisma.loaiQuanHe.findMany(),
   ]);
 
-  const result = analyzeKinship(memberA, memberB, treeMembers, rules);
+  const result = analyzeKinship(memberA, memberB, treeMembers, rules, relations);
   if (!result) {
     throw new AppError('Không thể phân tích quan hệ xưng hô cho cặp thành viên này.', 400);
   }

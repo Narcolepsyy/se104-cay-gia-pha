@@ -14,45 +14,136 @@ import { ClanFundPage } from './pages/ClanFundPage';
 import { KinshipLookupPage } from './pages/KinshipLookupPage';
 import { MultiTreePage } from './pages/MultiTreePage';
 import { AccountsRbacPage } from './pages/AccountsRbacPage';
-import { FeedbackBanner, HeritageSeal } from './components/ui/Primitives';
-import { ToastContainer } from './components/ui/ToastContainer';
+import { HeritageCard, PageHeader } from './components/ui/Primitives';
+import { CloseButton, PrimaryButton, RetryButton, SecondaryButton } from './components/ui/actions';
+import { UnsavedDialog } from './components/ui/Dialog';
+import { HeritageSeal } from './components/ui/HeritageArt';
+import { AppNotice } from './components/ui/AppNotice';
+import type { ScreenId } from './types/models';
+
+/** Nhập hồ sơ chỉ dành cho người được sửa cây. */
+const TREE_WRITE_SCREENS: ScreenId[] = ['tiep-nhan', 'thanh-tich', 'ket-thuc'];
+
+/** Không cần chọn cây vẫn dùng được. */
+const TREELESS_SCREENS: ScreenId[] = ['da-pha-he', 'quy-dinh', 'tai-khoan'];
+/** Người lạ xem cây công khai không mở được. */
+const INVITED_ONLY_SCREENS: ScreenId[] = ['su-kien', 'bao-cao'];
+
+/** Tài khoản chưa có cây nào: mới đăng ký, hoặc chưa được ai mời. */
+const NoTreeScreen: React.FC = () => {
+  const { currentUser, loiMoi, navigate } = useGenealogy();
+  const guest = currentUser?.maNhomQuyen === 'NQ_GUEST';
+  return (
+    <HeritageCard className="mx-auto mt-10 max-w-lg">
+      <div className="flex flex-col items-center gap-4 py-4 text-center">
+        <HeritageSeal />
+        <h1 className="text-xl font-bold text-strong">
+          {guest ? 'Chưa có cây công khai nào' : 'Bạn chưa có cây gia phả nào'}
+        </h1>
+        {!guest && (
+          <PrimaryButton onClick={() => navigate('da-pha-he')}>
+            {loiMoi.length > 0 ? `Xem ${loiMoi.length} lời mời đang chờ` : 'Tạo cây gia phả'}
+          </PrimaryButton>
+        )}
+      </div>
+    </HeritageCard>
+  );
+};
+
+/** Thay cho màn hình mà tài khoản hoặc cây đang chọn không dùng được. */
+const NoAccessScreen: React.FC<{ message: string }> = ({ message }) => {
+  const { db, activeScreen, navigate, canAccess } = useGenealogy();
+  const title = db.chucNang.find((c) => c.maChucNang === activeScreen)?.tenChucNang;
+  const home = db.chucNang.find(
+    (c) => canAccess(c.maChucNang) && !TREE_WRITE_SCREENS.includes(c.maChucNang)
+  );
+  return (
+    <>
+      <PageHeader title={title ?? 'Không mở được màn hình'} />
+      <HeritageCard title="Bạn chưa dùng được chức năng này">
+        <p role="alert" className="text-sm leading-relaxed text-normal">
+          {message}
+        </p>
+        {home && (
+          <div className="mt-5 flex justify-end border-t border-line pt-4">
+            <CloseButton
+              title={`Đóng và về ${home.tenChucNang}`}
+              onClick={() => navigate(home.maChucNang)}
+            />
+          </div>
+        )}
+      </HeritageCard>
+    </>
+  );
+};
 
 const AppWorkspace: React.FC = () => {
-  const { currentUser, authLoading, activeScreen, canAccess, theme } = useGenealogy();
+  const {
+    currentUser,
+    authLoading,
+    activeScreen,
+    activeTree,
+    canAccess,
+    dbLoaded,
+    dbError,
+    refreshDatabase,
+    logout,
+  } = useGenealogy();
 
-  if (authLoading && !currentUser) {
-    const isLight = theme === 'light';
-    return (
-      <div
-        className={`flex min-h-screen flex-col items-center justify-center gap-4 px-4 ${
-          isLight ? 'bg-[#F4EEE1] text-[#1B1714]' : 'bg-[#121415] text-[#F5EFE2]'
-        }`}
-      >
-        <HeritageSeal labelTop="GIA" labelBottom="PHẢ" size="md" solid />
-        <div className="font-heritage text-base font-bold tracking-wide">
-          Đang khôi phục phiên làm việc...
-        </div>
-        <div
-          className={`font-mono text-[11px] uppercase tracking-[0.14em] ${
-            isLight ? 'text-[#7A6C5C]' : 'text-[#A89B87]'
-          }`}
-        >
-          Đồng bộ dữ liệu từ máy chủ CSDL
-        </div>
-      </div>
-    );
+  if (!currentUser && !authLoading) {
+    return <LoginPage />;
   }
 
-  if (!currentUser) {
-    return <LoginPage />;
+  if (!currentUser || !dbLoaded) {
+    const failed = Boolean(currentUser && dbError);
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-page px-4 text-center text-strong">
+        <HeritageSeal />
+        <div className="text-base font-bold">
+          {failed ? 'Chưa tải được dữ liệu gia phả' : 'Đang tải dữ liệu gia phả...'}
+        </div>
+        <div role={failed ? 'alert' : 'status'} className="text-sm text-muted">
+          {failed ? dbError : 'Vui lòng chờ trong giây lát'}
+        </div>
+        {failed && (
+          <div className="flex gap-2">
+            <SecondaryButton onClick={logout}>Đăng xuất</SecondaryButton>
+            <RetryButton onClick={() => void refreshDatabase()} />
+          </div>
+        )}
+      </div>
+    );
   }
 
   const renderScreen = () => {
     if (!canAccess(activeScreen)) {
       return (
-        <FeedbackBanner
-          type="error"
-          message="Tài khoản hiện tại không có quyền truy cập chức năng này."
+        <NoAccessScreen message="Tài khoản của bạn không có quyền mở màn hình này. Hãy chọn chức năng khác ở mục lục hoặc đăng nhập bằng tài khoản quản lý." />
+      );
+    }
+
+    if (!activeTree && !TREELESS_SCREENS.includes(activeScreen)) return <NoTreeScreen />;
+
+    if (INVITED_ONLY_SCREENS.includes(activeScreen) && activeTree?.quyen === 'Công khai') {
+      return (
+        <NoAccessScreen
+          message={`Phần này của "${activeTree.tenCayGiaPha}" chỉ dành cho người được chủ cây mời.`}
+        />
+      );
+    }
+
+    if (activeScreen === 'quy-dong-ho' && activeTree && !activeTree.xemQuy) {
+      return (
+        <NoAccessScreen
+          message={`Sổ quỹ của "${activeTree.tenCayGiaPha}" chỉ dành cho người trong họ và người được sửa cây.`}
+        />
+      );
+    }
+
+    if (TREE_WRITE_SCREENS.includes(activeScreen) && activeTree && !activeTree.thuocQuanLy) {
+      return (
+        <NoAccessScreen
+          message={`Bạn chỉ được xem phả đồ của "${activeTree.tenCayGiaPha}". Hãy chọn cây bạn được sửa để dùng chức năng này.`}
         />
       );
     }
@@ -63,11 +154,11 @@ const AppWorkspace: React.FC = () => {
       case 'tiep-nhan':
         return <AdmitMemberPage />;
       case 'thanh-tich':
-        return <AchievementPage />;
+        return <AchievementPage key={activeTree?.maCayGiaPha} />;
       case 'tra-cuu':
         return <MemberSearchPage />;
       case 'ket-thuc':
-        return <RecordDeathPage />;
+        return <RecordDeathPage key={activeTree?.maCayGiaPha} />;
       case 'bao-cao':
         return <AnnualReportPage />;
       case 'quy-dinh':
@@ -75,7 +166,7 @@ const AppWorkspace: React.FC = () => {
       case 'su-kien':
         return <EventsAnniversaryPage />;
       case 'quy-dong-ho':
-        return <ClanFundPage />;
+        return <ClanFundPage key={activeTree?.maCayGiaPha} />;
       case 'xung-ho':
         return <KinshipLookupPage />;
       case 'da-pha-he':
@@ -93,7 +184,8 @@ const AppWorkspace: React.FC = () => {
 export const App: React.FC = () => (
   <GenealogyProvider>
     <AppWorkspace />
-    <ToastContainer />
+    <UnsavedDialog />
+    <AppNotice />
   </GenealogyProvider>
 );
 

@@ -474,7 +474,7 @@ test('death route validates and atomically records an anniversary', async (t) =>
   const id = `DEATH_${randomUUID()}`;
   await prisma.thanhVien.create({ data: { maThanhVien: id, maCayGiaPha: 'CGP01', hoTen: 'Death Test', gioiTinh: 'Nam', ngayGioSinh: '1980-01-01T00:00', ngayPhatSinh: '1980-01-01', maQueQuan: 'QQ01', maNgheNghiep: 'NN01', diaChi: '', doi: 1, trangThai: 'Còn sống' } });
   t.after(async () => { await prisma.suKien.deleteMany({ where: { maNhanVatChinh: id } }); await prisma.ketThuc.deleteMany({ where: { maThanhVien: id } }); await prisma.thanhVien.delete({ where: { maThanhVien: id } }); });
-  const payload = { maThanhVien: id, ngayGioMat: '2024-02-10T08:00', maNguyenNhan: 'NNM01', maDiaDiem: 'DD01', maNguoiChuTri: 'TV001', diaDiemCung: 'Nhà thờ' };
+  const payload = { maThanhVien: id, ngayGioMat: '2024-02-10T08:00', maNguyenNhan: 'NNM01', maDiaDiem: 'DD01', maNguoiChuTri: 'TV009', diaDiemCung: 'Nhà thờ' };
   const post = (tree: string, data: object) => apiFetch(`${baseUrl}/api/trees/${tree}/deaths`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
   assert.equal((await post('CGP02', payload)).status, 404);
   assert.equal((await post('CGP01', { ...payload, ngayGioMat: '1970-01-01T00:00' })).status, 400);

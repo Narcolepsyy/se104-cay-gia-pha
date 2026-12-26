@@ -11,7 +11,7 @@ healthRouter.get('/health', async (_req, res) => {
       prisma.thanhVien.count(),
       prisma.taiKhoan.count(),
     ]);
-    return sendOk(res, 'Hệ thống Backend Gia Phả Việt đang hoạt động bình thường', {
+    return sendOk(res, 'Hệ thống Gia Phả Việt đang hoạt động bình thường', {
       status: 'ok',
       timestamp: new Date().toISOString(),
       database: {

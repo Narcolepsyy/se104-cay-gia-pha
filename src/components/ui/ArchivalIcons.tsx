@@ -5,26 +5,17 @@ interface IconProps {
   size?: number;
 }
 
-/**
- * Interlocking Marriage Rings & Silk Knot Medallion (Đồng Tâm Kết)
- * Replaces cramped "Hợp" text between husband & wife nodes on the Family Tree.
- */
+/** Dấu vợ chồng: hai khung vuông lồng nhau, nét dày và góc vát như chữ khắc trên logo. */
 export const MarriageKnotIcon: React.FC<IconProps> = ({ className = '', size = 22 }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 28 28"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className={className}
-    aria-hidden="true"
-  >
-    <circle cx="14" cy="14" r="13" fill="var(--bg-lacquer)" stroke="var(--imperial-gold)" strokeWidth="1.25" />
-    {/* Two delicate interlocking wedding rings */}
-    <circle cx="11.2" cy="14" r="4.6" stroke="var(--imperial-gold-bright)" strokeWidth="1.5" />
-    <circle cx="16.8" cy="14" r="4.6" stroke="var(--cinnabar)" strokeWidth="1.5" />
-    {/* Tiny diamond knot at intersection */}
-    <path d="M14 12.1L15.4 14L14 15.9L12.6 14Z" fill="var(--imperial-gold-bright)" />
+  <svg width={size} height={size} viewBox="0 0 28 28" className={className} aria-hidden="true">
+    <path
+      d="M3.2 1.4L14 .8L25 1.3L27 3.4L26.7 14L27.2 24.8L25 26.9L13.6 27.2L3 26.7L1 24.6L1.4 13.6L.9 3.5Z"
+      fill="var(--action-fill)"
+    />
+    <g fill="none" stroke="var(--on-fill)" strokeWidth="2.7" strokeLinejoin="bevel">
+      <path d="M5.8 6.2L17.2 5.9L17 17.3L6 17.1Z" />
+      <path d="M11 11L22.3 10.8L22.1 22.2L10.8 22Z" />
+    </g>
   </svg>
 );
 
@@ -161,21 +152,26 @@ export const ScholarScrollIcon: React.FC<IconProps> = ({ className = '', size = 
   </svg>
 );
 
-/**
- * Subtle Gender Seal Emblem (Nam / Nữ classical calligraphic glyph mark)
- */
+/** Dấu nam, nữ: vòng vuông vát góc, nét thẳng dày cùng kiểu với logo. */
 export const GenderMarkIcon: React.FC<{ gender: 'Nam' | 'Nữ'; className?: string }> = ({
   gender,
   className = '',
-}) =>
-  gender === 'Nam' ? (
-    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-      <circle cx="6.8" cy="9.2" r="3.8" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M9.6 6.4L13.5 2.5M10.3 2.5H13.5V5.7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ) : (
-    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-      <circle cx="8" cy="6.2" r="3.8" stroke="currentColor" strokeWidth="1.4" />
-      <path d="M8 10V14.2M5.8 12.3H10.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
+}) => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinejoin="bevel"
+    className={className}
+    aria-hidden="true"
+  >
+    {gender === 'Nam' ? (
+      <path d="M2.4 6.6L9.3 6.4L9.5 13.4L2.6 13.6ZM9 7L13.6 2.4M8.8 2.2H13.8V7.2" />
+    ) : (
+      <path d="M4.4 2.2L11.4 2L11.6 9L4.6 9.2ZM8 9.2V15M4.8 12.2H11.2" />
+    )}
+  </svg>
+);

@@ -1,58 +1,330 @@
-import React, { useEffect, useState } from 'react';
-import { Check, Pencil, Plus, Save, ShieldAlert, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 import { type CatalogKey, useGenealogy } from '../store/GenealogyContext';
-import { formatVND } from '../utils/format';
-import { deleteCatalogApi, fetchSettingsApi, saveCatalogApi, updateParamsApi } from '../services/settingsApi';
+import type { ThamSo } from '../types/models';
+import { formatDateVN, formatVND } from '../utils/format';
+import { focusFirstField, revealForm } from '../utils/revealForm';
+import { guardUnsaved } from '../utils/unsaved';
+import { useUnsaved } from '../hooks/useUnsaved';
+import { PrintSheet } from '../components/ui/PrintSheet';
 import {
-  FeedbackBanner,
+  checkInteger,
+  checkMoney,
+  collectErrors,
+  requireChoice,
+  requireText,
+  type FieldErrors,
+} from '../utils/validate';
+import {
+  deleteCatalogApi,
+  fetchSettingsApi,
+  saveCatalogApi,
+  updateParamsApi,
+} from '../services/settingsApi';
+import { DeleteButton, FeedbackDialog } from '../components/ui/Dialog';
+import { Field, HeritageForm, MoneyField } from '../components/ui/Field';
+import {
+  FieldGroup,
   HeritageCard,
-  IconButton,
-  InlineDeleteConfirm,
   PageHeader,
-  PrimaryButton,
   StatusBadge,
 } from '../components/ui/Primitives';
+import { EditButton, FormActions, PrintButton } from '../components/ui/actions';
 
-const CATALOG_TABS: Array<{ key: CatalogKey; label: string }> = [
-  { key: 'loaiThanhTich', label: 'Loại thành tích & Định mức thưởng' },
-  { key: 'queQuan', label: 'Quê quán' },
-  { key: 'ngheNghiep', label: 'Nghề nghiệp' },
-  { key: 'loaiQuanHe', label: 'Loại quan hệ' },
-  { key: 'nguyenNhanMat', label: 'Nguyên nhân mất' },
-  { key: 'diaDiemMaiTang', label: 'Địa điểm mai táng' },
-  { key: 'mocTuoiMungTho', label: 'Mốc tuổi mừng thọ' },
-  { key: 'loaiThuChi', label: 'Nội dung Thu / Lý do Chi' },
+/** Khớp với MAX_QUOTA_AMOUNT ở backend/src/utils/money.ts */
+const MAX_QUOTA = 2_000_000_000;
+
+interface CatalogExtra {
+  column: string;
+  label: string;
+  money?: boolean;
+  /** Không có giới hạn số nghĩa là cột chọn Thu hoặc Chi. */
+  range?: { min: number; max: number };
+  format: (value: string | number) => string;
+}
+
+interface CatalogMeta {
+  key: CatalogKey;
+  label: string;
+  idColumn: string;
+  nameColumn: string;
+  nameLabel: string;
+  extra?: CatalogExtra;
+}
+
+const CATALOGS: CatalogMeta[] = [
+  {
+    key: 'loaiThanhTich',
+    label: 'Loại thành tích và định mức thưởng',
+    idColumn: 'maLoaiThanhTich',
+    nameColumn: 'tenLoaiThanhTich',
+    nameLabel: 'Tên loại thành tích',
+    extra: {
+      column: 'dinhMucKhenThuong',
+      label: 'Định mức thưởng (đ)',
+      money: true,
+      range: { min: 0, max: MAX_QUOTA },
+      format: (value) => formatVND(Number(value)),
+    },
+  },
+  {
+    key: 'queQuan',
+    label: 'Quê quán',
+    idColumn: 'maQueQuan',
+    nameColumn: 'tenQueQuan',
+    nameLabel: 'Tên quê quán',
+  },
+  {
+    key: 'ngheNghiep',
+    label: 'Nghề nghiệp',
+    idColumn: 'maNgheNghiep',
+    nameColumn: 'tenNgheNghiep',
+    nameLabel: 'Tên nghề nghiệp',
+  },
+  {
+    key: 'loaiQuanHe',
+    label: 'Loại quan hệ',
+    idColumn: 'maLoaiQuanHe',
+    nameColumn: 'tenLoaiQuanHe',
+    nameLabel: 'Tên loại quan hệ',
+  },
+  {
+    key: 'nguyenNhanMat',
+    label: 'Nguyên nhân mất',
+    idColumn: 'maNguyenNhan',
+    nameColumn: 'tenNguyenNhan',
+    nameLabel: 'Tên nguyên nhân',
+  },
+  {
+    key: 'diaDiemMaiTang',
+    label: 'Địa điểm mai táng',
+    idColumn: 'maDiaDiem',
+    nameColumn: 'tenDiaDiem',
+    nameLabel: 'Tên địa điểm',
+  },
+  {
+    key: 'mocTuoiMungTho',
+    label: 'Mốc tuổi mừng thọ',
+    idColumn: 'maMocTuoi',
+    nameColumn: 'danhHieuMungTho',
+    nameLabel: 'Danh hiệu mừng thọ',
+    extra: {
+      column: 'tuoiMungTho',
+      label: 'Mốc tuổi',
+      range: { min: 1, max: 150 },
+      format: (value) => `${value} tuổi`,
+    },
+  },
+  {
+    key: 'loaiThuChi',
+    label: 'Nội dung thu, lý do chi',
+    idColumn: 'maLoaiThuChi',
+    nameColumn: 'tenLoaiThuChi',
+    nameLabel: 'Tên khoản thu hoặc chi',
+    extra: { column: 'phanLoai', label: 'Phân loại', format: String },
+  },
 ];
 
+interface RowDraft {
+  name: string;
+  extra: string;
+}
+
+const EMPTY_DRAFT: RowDraft = { name: '', extra: '' };
+
+function checkDraft({ nameColumn, nameLabel, extra }: CatalogMeta, draft: RowDraft): FieldErrors {
+  const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase('vi') + text.slice(1);
+  const checks: Record<string, string | undefined> = {
+    [nameColumn]: requireText(draft.name, lowerFirst(nameLabel)),
+  };
+  if (extra) {
+    const label = lowerFirst(extra.label.replace(' (đ)', ''));
+    if (!extra.range) checks[extra.column] = requireChoice(draft.extra, label);
+    else if (extra.money) checks[extra.column] = checkMoney(draft.extra, label, extra.range);
+    else checks[extra.column] = checkInteger(draft.extra, label, extra.range);
+  }
+  return collectErrors(checks);
+}
+
+const toPayload = (
+  { nameColumn, extra }: CatalogMeta,
+  draft: RowDraft
+): Record<string, unknown> => ({
+  [nameColumn]: draft.name.trim(),
+  ...(extra && { [extra.column]: extra.range ? Number(draft.extra) : draft.extra }),
+});
+
+/** Ô nhập số có nhãn, tách hàng nghìn khi là số tiền. */
+const NumberField: React.FC<
+  Omit<React.ComponentProps<typeof Field>, 'children'> & {
+    money: boolean;
+    range: { min: number; max: number };
+    value: string;
+    onChange: (value: string) => void;
+    inputProps?: React.InputHTMLAttributes<HTMLInputElement>;
+  }
+> = ({ money, range, value, onChange, inputProps, ...field }) =>
+  money ? (
+    <MoneyField {...field} inputProps={inputProps} value={value} onChange={onChange} />
+  ) : (
+    <Field {...field}>
+      <input
+        {...inputProps}
+        type="number"
+        min={range.min}
+        max={range.max}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="heritage-input"
+      />
+    </Field>
+  );
+
+const formatParam = (param: ThamSo, value: number) =>
+  param.donVi === 'đ' ? formatVND(value) : `${value.toLocaleString('vi-VN')} ${param.donVi}`;
+
+/** Hàng tiêu đề và các hàng tham số dùng chung cột */
+const PARAM_COLUMNS = 'gap-x-5 gap-y-2 px-5 py-3 md:grid-cols-[1.8fr_1fr_1.2fr_1.3fr]';
+
+/** Các tham số trong một form: ô để trống nghĩa là giữ nguyên giá trị hiện tại. */
+const ParamsForm: React.FC<{
+  onSubmit: () => void;
+  onSaved: (params: ThamSo[], message: string) => void;
+  onFailed: (message: string) => void;
+}> = ({ onSubmit, onSaved, onFailed }) => {
+  const { db } = useGenealogy();
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [saving, setSaving] = useState(false);
+  const unsaved = useUnsaved<HTMLFormElement>(Object.entries(values).filter(([, value]) => value));
+
+  const reset = () => {
+    setValues({});
+    setErrors({});
+    unsaved.settle();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    onSubmit();
+    const changed = db.thamSo.filter((param) => values[param.tenThamSo]);
+    const problems =
+      changed.length === 0
+        ? { [db.thamSo[0].tenThamSo]: 'Vui lòng nhập giá trị mới cho ít nhất một tham số.' }
+        : collectErrors(
+            Object.fromEntries(
+              changed.map((param) => {
+                const value = values[param.tenThamSo];
+                const range = { min: param.toiThieu, max: param.toiDa };
+                const problem =
+                  (param.donVi === 'đ'
+                    ? checkMoney(value, 'giá trị mới', range)
+                    : checkInteger(value, 'giá trị mới', {
+                        ...range,
+                        format: (n) => formatParam(param, n),
+                      })) ??
+                  (Number(value) === param.giaTri
+                    ? 'Giá trị mới đang trùng với giá trị hiện tại.'
+                    : undefined);
+                return [param.tenThamSo, problem];
+              })
+            )
+          );
+    setErrors(problems);
+    if (Object.keys(problems).length > 0) return;
+
+    setSaving(true);
+    const res = await updateParamsApi(
+      Object.fromEntries(changed.map((param) => [param.tenThamSo, Number(values[param.tenThamSo])]))
+    );
+    setSaving(false);
+    if (res.ok && res.data) {
+      const summary = changed.map(
+        (param) => `“${param.nhan}” thành ${formatParam(param, Number(values[param.tenThamSo]))}`
+      );
+      reset();
+      onSaved(res.data, `Đã đổi ${summary.join('; ')}, áp dụng từ hôm nay.`);
+      return;
+    }
+    setErrors(res.fieldErrors ?? {});
+    if (!res.fieldErrors) onFailed(res.message);
+  };
+
+  return (
+    <HeritageForm errors={errors} unsaved={unsaved} onSubmit={handleSubmit}>
+      <div
+        className={`${PARAM_COLUMNS} hidden bg-raised text-sm font-semibold text-strong md:grid`}
+      >
+        <div>Tham số</div>
+        <div>Hiện tại</div>
+        <div>Áp dụng từ</div>
+        <div>Giá trị mới</div>
+      </div>
+      <div className="divide-y divide-line">
+        {db.thamSo.map((param) => (
+          <div key={param.tenThamSo} className={`${PARAM_COLUMNS} grid grid-cols-2 md:items-start`}>
+            <div className="max-md:col-span-2">
+              <div className="text-sm font-semibold text-strong">{param.nhan}</div>
+            </div>
+            <div>
+              <div className="text-sm text-muted md:hidden">Hiện tại</div>
+              <div className="text-base font-bold tabular-nums text-strong">
+                {formatParam(param, param.giaTri)}
+              </div>
+            </div>
+            <div>
+              <div className="text-sm text-muted md:hidden">Áp dụng từ</div>
+              <div className="text-sm font-semibold text-strong">
+                {formatDateVN(param.ngayApDung)}
+              </div>
+              {param.giaTriCu !== null && (
+                <p className="field-hint">
+                  Trước đó: {formatParam(param, param.giaTriCu)}
+                  {param.nguoiCapNhat && `, người sửa: ${param.nguoiCapNhat}`}
+                </p>
+              )}
+            </div>
+            <NumberField
+              className="max-md:col-span-2 md:[&_.heritage-label]:sr-only"
+              label={`Giá trị mới (${param.donVi})`}
+              error={errors[param.tenThamSo]}
+              hint={`${param.toiThieu} – ${formatParam(param, param.toiDa)}`}
+              inputProps={{ 'aria-label': `${param.nhan}: giá trị mới` }}
+              money={param.donVi === 'đ'}
+              range={{ min: param.toiThieu, max: param.toiDa }}
+              value={values[param.tenThamSo] ?? ''}
+              onChange={(value) => setValues((prev) => ({ ...prev, [param.tenThamSo]: value }))}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="px-5 pb-4">
+        <FormActions
+          onCancel={reset}
+          saving={saving}
+          note={<p className="field-hint !mt-0">Để trống ô giá trị mới nếu giữ nguyên.</p>}
+        />
+      </div>
+    </HeritageForm>
+  );
+};
+
 export const RulesSettingsPage: React.FC = () => {
-  const {
-    db,
-    theme,
-    soNgayNhacGio,
-    dinhMucPhungVieng,
-    replaceSettingsLocal,
-  } = useGenealogy();
-  const isLight = theme === 'light';
+  const { db, replaceSettingsLocal } = useGenealogy();
 
-  const [activeCatalog, setActiveCatalog] = useState<CatalogKey>('loaiThanhTich');
+  const [activeKey, setActiveKey] = useState<CatalogKey>('loaiThanhTich');
+  const catalog = CATALOGS.find((c) => c.key === activeKey)!;
+  const { extra } = catalog;
 
-  // Dedicated "Add New" bar state
-  const [newName, setNewName] = useState('');
-  const [newExtraNumber, setNewExtraNumber] = useState<string>('1000000');
-  const [newExtraPhanLoai, setNewExtraPhanLoai] = useState<'Thu' | 'Chi'>('Thu');
-
-  // True In-Row Inline Edit state
-  const [editingRowId, setEditingRowId] = useState<string | null>(null);
-  const [editRowName, setEditRowName] = useState('');
-  const [editRowNumber, setEditRowNumber] = useState('');
-  const [editRowPhanLoai, setEditRowPhanLoai] = useState<'Thu' | 'Chi'>('Thu');
-
-  const [nhacGioInput, setNhacGioInput] = useState(String(soNgayNhacGio));
-  const [phungViengInput, setPhungViengInput] = useState(String(dinhMucPhungVieng));
-
+  const [draft, setDraft] = useState<RowDraft>(EMPTY_DRAFT);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
+  const formRef = useRef<HTMLDivElement>(null);
+  const unsaved = useUnsaved<HTMLFormElement>(draft);
 
   const refreshSettings = async (signal?: AbortSignal) => {
     const result = await fetchSettingsApi(signal);
@@ -65,492 +337,261 @@ export const RulesSettingsPage: React.FC = () => {
     return () => controller.abort();
   }, []);
 
-  const hasExtraCol = ['loaiThanhTich', 'mocTuoiMungTho', 'loaiThuChi'].includes(activeCatalog);
+  const rows = (db[activeKey] as unknown as Array<Record<string, string | number>>).map((row) => ({
+    id: String(row[catalog.idColumn]),
+    name: String(row[catalog.nameColumn]),
+    extra: extra ? row[extra.column] : '',
+  }));
 
-  const buildPayload = (
-    id: string,
-    name: string,
-    numStr: string,
-    phanLoai: 'Thu' | 'Chi'
-  ): Record<string, unknown> => {
-    if (activeCatalog === 'loaiQuanHe') return { maLoaiQuanHe: id, tenLoaiQuanHe: name };
-    if (activeCatalog === 'queQuan') return { maQueQuan: id, tenQueQuan: name };
-    if (activeCatalog === 'ngheNghiep') return { maNgheNghiep: id, tenNgheNghiep: name };
-    if (activeCatalog === 'loaiThanhTich') {
-      return {
-        maLoaiThanhTich: id,
-        tenLoaiThanhTich: name,
-        dinhMucKhenThuong: Math.max(0, Number(numStr) || 0),
-      };
-    }
-    if (activeCatalog === 'nguyenNhanMat') return { maNguyenNhan: id, tenNguyenNhan: name };
-    if (activeCatalog === 'diaDiemMaiTang') return { maDiaDiem: id, tenDiaDiem: name };
-    if (activeCatalog === 'mocTuoiMungTho') {
-      return {
-        maMocTuoi: id,
-        tuoiMungTho: Number(numStr) || 0,
-        danhHieuMungTho: name,
-      };
-    }
-    return {
-      maLoaiThuChi: id,
-      tenLoaiThuChi: name,
-      phanLoai,
-    };
+  const resetForm = () => {
+    setEditingId(null);
+    setDraft(EMPTY_DRAFT);
+    setErrors({});
+    unsaved.settle();
   };
 
-  const handleSelectCatalog = (key: CatalogKey) => {
-    setActiveCatalog(key);
-    setEditingRowId(null);
-    setNewName('');
-    setNewExtraNumber(key === 'mocTuoiMungTho' ? '75' : '1000000');
-    setNewExtraPhanLoai('Thu');
+  const handleSelectCatalog = (key: CatalogKey) =>
+    guardUnsaved(() => {
+      setActiveKey(key);
+      resetForm();
+      setFeedback(null);
+    }, unsaved.ref.current);
+
+  const startEdit = (row: (typeof rows)[number]) =>
+    guardUnsaved(() => {
+      setEditingId(row.id);
+      setDraft({ name: row.name, extra: String(row.extra) });
+      setErrors({});
+      setFeedback(null);
+      unsaved.settle();
+      revealForm(formRef.current);
+    }, unsaved.ref.current);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
     setFeedback(null);
+    const problems = checkDraft(catalog, draft);
+    setErrors(problems);
+    if (Object.keys(problems).length > 0) return;
+    setSaving(true);
+    const res = await saveCatalogApi(activeKey, toPayload(catalog, draft), editingId ?? undefined);
+    setSaving(false);
+    if (!res.ok) {
+      setErrors(res.fieldErrors ?? {});
+      if (!res.fieldErrors) setFeedback({ type: 'error', message: res.message });
+      return;
+    }
+    await refreshSettings();
+    resetForm();
+    focusFirstField(formRef.current);
+    setFeedback({ type: 'success', message: res.message });
   };
 
-  const handleAddNew = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = await saveCatalogApi(
-      activeCatalog,
-      buildPayload('', newName, newExtraNumber, newExtraPhanLoai)
-    );
-    setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
+  const handleDelete = async (id: string) => {
+    setFeedback(null);
+    const res = await deleteCatalogApi(activeKey, id);
     if (res.ok) {
       await refreshSettings();
-      setNewName('');
-      setNewExtraNumber(activeCatalog === 'mocTuoiMungTho' ? '75' : '1000000');
+      if (editingId === id) resetForm();
     }
-  };
-
-  const startInlineEdit = (row: {
-    id: string;
-    name: string;
-    rawExtra?: string | number;
-  }) => {
-    setEditingRowId(row.id);
-    setEditRowName(row.name);
-    if (activeCatalog === 'loaiThuChi') {
-      setEditRowPhanLoai((row.rawExtra as 'Thu' | 'Chi') || 'Thu');
-    } else if (row.rawExtra !== undefined) {
-      setEditRowNumber(String(row.rawExtra));
-    }
-  };
-
-  const cancelInlineEdit = () => {
-    setEditingRowId(null);
-  };
-
-  const commitInlineEdit = async (id: string) => {
-    const res = await saveCatalogApi(
-      activeCatalog,
-      buildPayload(id, editRowName, editRowNumber, editRowPhanLoai)
-    );
     setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-    if (res.ok) {
-      await refreshSettings();
-      setEditingRowId(null);
-    }
   };
-
-  const handleRowKeyDown = (e: React.KeyboardEvent, id: string) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      commitInlineEdit(id);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      cancelInlineEdit();
-    }
-  };
-
-  const handleSaveThamSo = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const r2 = await updateParamsApi(Number(nhacGioInput), Number(phungViengInput));
-    if (r2.ok) await refreshSettings();
-    setFeedback({
-      type: r2.ok ? 'success' : 'error',
-      message: r2.ok
-        ? 'Đã cập nhật toàn bộ tham số hệ thống và áp dụng ngay lập tức.'
-        : r2.message,
-    });
-  };
-
-  const rows: Array<{ id: string; name: string; extra?: string; rawExtra?: string | number }> = (() => {
-    if (activeCatalog === 'loaiQuanHe')
-      return db.loaiQuanHe.map((x) => ({ id: x.maLoaiQuanHe, name: x.tenLoaiQuanHe }));
-    if (activeCatalog === 'queQuan')
-      return db.queQuan.map((x) => ({ id: x.maQueQuan, name: x.tenQueQuan }));
-    if (activeCatalog === 'ngheNghiep')
-      return db.ngheNghiep.map((x) => ({ id: x.maNgheNghiep, name: x.tenNgheNghiep }));
-    if (activeCatalog === 'loaiThanhTich')
-      return db.loaiThanhTich.map((x) => ({
-        id: x.maLoaiThanhTich,
-        name: x.tenLoaiThanhTich,
-        extra: formatVND(x.dinhMucKhenThuong),
-        rawExtra: x.dinhMucKhenThuong,
-      }));
-    if (activeCatalog === 'nguyenNhanMat')
-      return db.nguyenNhanMat.map((x) => ({ id: x.maNguyenNhan, name: x.tenNguyenNhan }));
-    if (activeCatalog === 'diaDiemMaiTang')
-      return db.diaDiemMaiTang.map((x) => ({ id: x.maDiaDiem, name: x.tenDiaDiem }));
-    if (activeCatalog === 'mocTuoiMungTho')
-      return db.mocTuoiMungTho.map((x) => ({
-        id: x.maMocTuoi,
-        name: x.danhHieuMungTho,
-        extra: `${x.tuoiMungTho} tuổi`,
-        rawExtra: x.tuoiMungTho,
-      }));
-    return db.loaiThuChi.map((x) => ({
-      id: x.maLoaiThuChi,
-      name: x.tenLoaiThuChi,
-      extra: x.phanLoai,
-      rawExtra: x.phanLoai,
-    }));
-  })();
-
-  const activeMeta = CATALOG_TABS.find((t) => t.key === activeCatalog)!;
 
   return (
     <div>
+      <PrintSheet
+        title={`DANH MỤC ${catalog.label.toLocaleUpperCase('vi')}`}
+        subtitle="Dùng chung cho mọi cây gia phả"
+      >
+        <table className="print-table">
+          <thead>
+            <tr>
+              <th style={{ width: '10%' }}>STT</th>
+              <th style={{ width: '20%' }}>Mã</th>
+              <th>{catalog.nameLabel}</th>
+              {extra && <th>{extra.label}</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => (
+              <tr key={row.id}>
+                <td style={{ textAlign: 'center' }}>{index + 1}</td>
+                <td>{row.id}</td>
+                <td>{row.name}</td>
+                {extra && <td className="print-money">{extra.format(row.extra)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </PrintSheet>
       <PageHeader
-        badge="Cấu hình hệ thống"
-        title="Thiết Lập Danh Mục & Quy Định"
-        subtitle="Quản lý linh hoạt các danh mục tra cứu, định mức khen thưởng – phúng viếng và thời hạn nhắc giỗ toàn hệ thống."
+        title="Danh mục và quy định"
+        actions={<PrintButton title="In danh mục đang chọn" onClick={() => window.print()} />}
       />
 
       {feedback && (
-        <FeedbackBanner
+        <FeedbackDialog
           type={feedback.type}
           message={feedback.message}
           onClose={() => setFeedback(null)}
         />
       )}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+      <div className="space-y-6">
         <HeritageCard
-          className="xl:col-span-8"
-          title="Quản Lý Danh Mục Hệ Thống"
-          subtitle="Chọn một danh mục bên dưới để thêm mới hoặc nhấn biểu tượng bút chì để chỉnh sửa trực tiếp ngay trên dòng."
-          badge={activeMeta.label}
+          title="Tham số vận hành"
+          help="Giá trị mới có hiệu lực từ ngày lưu. Phiếu và hồ sơ đã lập trước đó không bị tính lại."
+          bodyClassName="p-0"
         >
-          {/* Catalog Category Tabs */}
-          <div className="mb-5 flex flex-wrap gap-2">
-            {CATALOG_TABS.map((tab) => {
-              const active = tab.key === activeCatalog;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => handleSelectCatalog(tab.key)}
-                  className={`whitespace-nowrap rounded-[2px] border px-3 py-1.5 text-xs font-semibold transition ${
-                    active
-                      ? 'btn-solid-crimson border-[#E5C682]/70 bg-[#9B1F24] text-[#FFF8EB]'
-                      : isLight
-                        ? 'border-[#D1C0A1] bg-[#FFFDF8] text-[#4A3F34] hover:border-[#9A742B] hover:bg-[#F4ECE0] hover:text-[#1B1714]'
-                        : 'border-[#C9A45C]/30 bg-[#1B1713] text-[#CFC4B2] hover:border-[#E5C682] hover:text-[#FAF4E6]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+          <ParamsForm
+            onSubmit={() => setFeedback(null)}
+            onSaved={(thamSo, message) => {
+              replaceSettingsLocal({ thamSo });
+              setFeedback({ type: 'success', message });
+            }}
+            onFailed={(message) => setFeedback({ type: 'error', message })}
+          />
+        </HeritageCard>
+
+        <HeritageCard
+          title="Danh mục"
+          help="Mục đã được hồ sơ, thành tích hoặc phiếu thu chi sử dụng thì không xóa được, nhưng vẫn đổi được tên."
+        >
+          <div className="mb-4 flex flex-wrap gap-2">
+            {CATALOGS.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                aria-pressed={tab.key === activeKey}
+                onClick={() => handleSelectCatalog(tab.key)}
+                className={`frame px-3 py-1.5 text-sm font-semibold ${
+                  tab.key === activeKey
+                    ? 'frame-fill bg-action-fill text-on-fill'
+                    : 'frame-line-strong bg-field text-normal hover:frame-line-strong hover:bg-raised hover:text-strong'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
 
-          {/* Dedicated Add-New Toolbar */}
-          <form
-            onSubmit={handleAddNew}
-            className="mb-5 rounded-[2px] border border-[#C9A45C]/25 bg-[#0F0D0B]/85 p-4"
-          >
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-              <div className="flex-1 min-w-0">
-                <label className="heritage-label">
-                  {activeCatalog === 'mocTuoiMungTho'
-                    ? 'Thêm danh hiệu mừng thọ mới *'
-                    : 'Thêm giá trị danh mục mới *'}
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="Nhập tên giá trị mới..."
-                  className="heritage-input h-[40px]"
-                />
-              </div>
-
-              {activeCatalog === 'loaiThanhTich' && (
-                <div className="w-full sm:w-44 shrink-0">
-                  <label className="heritage-label">Định mức thưởng (VND)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1000}
-                    value={newExtraNumber}
-                    onChange={(e) => setNewExtraNumber(e.target.value)}
-                    className="heritage-input h-[40px]"
-                  />
-                </div>
-              )}
-
-              {activeCatalog === 'mocTuoiMungTho' && (
-                <div className="w-full sm:w-36 shrink-0">
-                  <label className="heritage-label">Số tuổi mừng thọ *</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={150}
-                    required
-                    value={newExtraNumber}
-                    onChange={(e) => setNewExtraNumber(e.target.value)}
-                    className="heritage-input h-[40px]"
-                  />
-                </div>
-              )}
-
-              {activeCatalog === 'loaiThuChi' && (
-                <div className="w-full sm:w-32 shrink-0">
-                  <label className="heritage-label">Phân loại</label>
-                  <select
-                    value={newExtraPhanLoai}
-                    onChange={(e) => setNewExtraPhanLoai(e.target.value as 'Thu' | 'Chi')}
-                    className="heritage-input h-[40px]"
-                  >
-                    <option value="Thu">Thu</option>
-                    <option value="Chi">Chi</option>
-                  </select>
-                </div>
-              )}
-
-              <PrimaryButton
-                type="submit"
-                className="h-[40px] px-4 text-xs"
-                icon={<Plus className="h-3.5 w-3.5" />}
+          <div ref={formRef} className="mb-5 scroll-mt-20">
+            <HeritageForm errors={errors} unsaved={unsaved} onSubmit={handleSubmit}>
+              <FieldGroup
+                title={
+                  editingId
+                    ? `Sửa mục ${editingId} của danh mục ${catalog.label}`
+                    : `Thêm mục vào danh mục ${catalog.label}`
+                }
+                className="space-y-4"
               >
-                Thêm mới
-              </PrimaryButton>
-            </div>
-          </form>
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+                  <Field
+                    className="min-w-0 flex-1"
+                    label={catalog.nameLabel}
+                    required
+                    error={errors[catalog.nameColumn]}
+                  >
+                    <input
+                      type="text"
+                      maxLength={100}
+                      value={draft.name}
+                      onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+                      className="heritage-input"
+                    />
+                  </Field>
+                  {extra?.range && (
+                    <NumberField
+                      className="w-full shrink-0 sm:w-52"
+                      label={extra.label}
+                      required
+                      error={errors[extra.column]}
+                      money={extra.money ?? false}
+                      range={extra.range}
+                      value={draft.extra}
+                      onChange={(value) => setDraft((d) => ({ ...d, extra: value }))}
+                    />
+                  )}
+                  {extra && !extra.range && (
+                    <Field
+                      className="w-full shrink-0 sm:w-52"
+                      label={extra.label}
+                      required
+                      error={errors[extra.column]}
+                    >
+                      <select
+                        value={draft.extra}
+                        onChange={(e) => setDraft((d) => ({ ...d, extra: e.target.value }))}
+                        className="heritage-input"
+                      >
+                        <option value="">— Chọn —</option>
+                        <option value="Thu">Thu</option>
+                        <option value="Chi">Chi</option>
+                      </select>
+                    </Field>
+                  )}
+                </div>
+                <FormActions onCancel={resetForm} saving={saving} />
+              </FieldGroup>
+            </HeritageForm>
+          </div>
 
-          {/* Catalog Rows Table with True In-Place Inline Editing */}
-          <div className="overflow-x-auto rounded-[2px] border border-[#C9A45C]/25">
+          <div className="table-scroll rounded-control border border-line">
             <table className="archival-table">
               <thead>
                 <tr>
-                  <th className="px-4 py-2.5 w-24">Mã</th>
-                  <th className="px-4 py-2.5">Giá trị danh mục</th>
-                  {hasExtraCol && (
-                    <th className="px-4 py-2.5 text-right w-44">
-                      {activeCatalog === 'loaiThanhTich'
-                        ? 'Định mức thưởng'
-                        : activeCatalog === 'mocTuoiMungTho'
-                          ? 'Mốc tuổi'
-                          : 'Phân loại'}
-                    </th>
+                  <th className="w-24">Mã</th>
+                  <th>{catalog.nameLabel}</th>
+                  {extra && (
+                    <th className={extra.range ? 'w-52 text-right' : 'w-52'}>{extra.label}</th>
                   )}
-                  <th className="px-4 py-2.5 text-right w-36">Thao tác</th>
+                  <th className="w-36 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => {
-                  const isEditing = editingRowId === r.id;
-                  return (
-                    <tr
-                      key={r.id}
-                      className={
-                        isEditing
-                          ? isLight
-                            ? 'bg-[#F8F0DC] shadow-[inset_3px_0_0_#9B1F24]'
-                            : 'bg-[#241C12] shadow-[inset_3px_0_0_#E5C682]'
-                          : ''
-                      }
-                    >
-                      <td className="px-4 py-2.5 font-mono text-xs font-semibold text-[#E5C682]">
-                        {r.id}
-                      </td>
-
-                      <td className="px-4 py-2">
-                        {isEditing ? (
-                          <input
-                            type="text"
-                            autoFocus
-                            value={editRowName}
-                            onChange={(e) => setEditRowName(e.target.value)}
-                            onKeyDown={(e) => handleRowKeyDown(e, r.id)}
-                            aria-label="Tên giá trị danh mục"
-                            className="heritage-input h-8 py-1 text-sm"
-                          />
+                {rows.map((row) => (
+                  <tr key={row.id}>
+                    <td className="font-semibold text-muted">{row.id}</td>
+                    <td className="cell-text font-medium text-strong">{row.name}</td>
+                    {extra && (
+                      <td
+                        className={
+                          extra.range
+                            ? 'whitespace-nowrap text-right font-semibold text-strong'
+                            : ''
+                        }
+                      >
+                        {extra.range ? (
+                          extra.format(row.extra)
                         ) : (
-                          <span className="font-medium text-[#FAF4E6]">{r.name}</span>
+                          <StatusBadge variant={row.extra === 'Thu' ? 'success' : 'neutral'}>
+                            {row.extra}
+                          </StatusBadge>
                         )}
                       </td>
-
-                      {hasExtraCol && (
-                        <td className="px-4 py-2 text-right font-semibold text-[#7BD4C2]">
-                          {isEditing ? (
-                            activeCatalog === 'loaiThuChi' ? (
-                              <select
-                                value={editRowPhanLoai}
-                                onChange={(e) => setEditRowPhanLoai(e.target.value as 'Thu' | 'Chi')}
-                                onKeyDown={(e) => handleRowKeyDown(e, r.id)}
-                                className="heritage-input h-8 py-1 text-xs"
-                              >
-                                <option value="Thu">Thu</option>
-                                <option value="Chi">Chi</option>
-                              </select>
-                            ) : (
-                              <input
-                                type="number"
-                                min={activeCatalog === 'mocTuoiMungTho' ? 1 : 0}
-                                max={activeCatalog === 'mocTuoiMungTho' ? 150 : undefined}
-                                step={activeCatalog === 'mocTuoiMungTho' ? 1 : 1000}
-                                value={editRowNumber}
-                                onChange={(e) => setEditRowNumber(e.target.value)}
-                                onKeyDown={(e) => handleRowKeyDown(e, r.id)}
-                                aria-label="Giá trị bổ sung"
-                                className="heritage-input h-8 py-1 text-right text-sm"
-                              />
-                            )
-                          ) : activeCatalog === 'loaiThuChi' ? (
-                            <StatusBadge variant={r.extra === 'Thu' ? 'living' : 'crimson'}>
-                              {r.extra}
-                            </StatusBadge>
-                          ) : (
-                            r.extra
-                          )}
-                        </td>
-                      )}
-
-                      <td className="px-4 py-2 text-right">
-                        {isEditing ? (
-                          <div className="inline-flex items-center gap-1.5">
-                            <IconButton
-                              type="button"
-                              variant="confirm"
-                              title="Lưu thay đổi (Enter)"
-                              aria-label="Lưu thay đổi"
-                              onClick={() => commitInlineEdit(r.id)}
-                            >
-                              <Check className="h-3.5 w-3.5" />
-                            </IconButton>
-                            <IconButton
-                              type="button"
-                              variant="neutral"
-                              title="Hủy chỉnh sửa (Esc)"
-                              aria-label="Hủy chỉnh sửa"
-                              onClick={cancelInlineEdit}
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </IconButton>
-                          </div>
-                        ) : (
-                          <div className="inline-flex items-center gap-1.5">
-                            <IconButton
-                              type="button"
-                              variant="neutral"
-                              title="Chỉnh sửa trực tiếp"
-                              aria-label={`Chỉnh sửa ${r.name}`}
-                              onClick={() => startInlineEdit(r)}
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </IconButton>
-                            <InlineDeleteConfirm
-                              title={`Xóa ${r.name}`}
-                              onConfirm={async () => {
-                                const res = await deleteCatalogApi(activeCatalog, r.id);
-                                setFeedback({ type: res.ok ? 'success' : 'error', message: res.message });
-                                if (res.ok) await refreshSettings();
-                              }}
-                            />
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
+                    )}
+                    <td className="text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <EditButton
+                          iconOnly
+                          what={`mục ${row.name}`}
+                          onClick={() => startEdit(row)}
+                        />
+                        <DeleteButton
+                          iconOnly
+                          what={`mục ${row.id}, ${row.name}`}
+                          consequence={`Mục này bị xóa khỏi danh mục “${catalog.label}” của mọi cây gia phả, không lấy lại được. Mục đang được dùng trong hồ sơ hoặc phiếu thì không xóa được.`}
+                          onConfirm={() => void handleDelete(row.id)}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         </HeritageCard>
-
-        <div className="space-y-5 xl:col-span-4">
-          <HeritageCard
-            title="Tham Số Vận Hành"
-            subtitle="Áp dụng đồng bộ cho lịch giỗ và phiếu chi quỹ"
-          >
-            <form onSubmit={handleSaveThamSo} className="space-y-4">
-              <div>
-                <label className="heritage-label">Số ngày nhắc trước ngày giỗ (ngày)</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={90}
-                  required
-                  value={nhacGioInput}
-                  onChange={(e) => setNhacGioInput(e.target.value)}
-                  className="heritage-input"
-                />
-                <p className="mt-1 text-xs text-[#9E907C]">
-                  Hiển thị cảnh báo giỗ cận kề trên Phả đồ và Lịch sự kiện (mặc định 7 ngày).
-                </p>
-              </div>
-
-              <div>
-                <label className="heritage-label">Định mức chi phúng viếng mặc định (VND)</label>
-                <input
-                  type="number"
-                  min={0}
-                  step={1000}
-                  required
-                  value={phungViengInput}
-                  onChange={(e) => setPhungViengInput(e.target.value)}
-                  className="heritage-input"
-                />
-                <p className="mt-1 text-xs text-[#9E907C]">
-                  Mức gợi ý hiện hành:{' '}
-                  <strong className="text-[#FAF4E6]">
-                    {formatVND(Number(phungViengInput) || 0)}
-                  </strong>
-                  .
-                </p>
-              </div>
-
-              <PrimaryButton type="submit" className="w-full" icon={<Save className="h-4 w-4" />}>
-                Lưu tham số hệ thống
-              </PrimaryButton>
-            </form>
-          </HeritageCard>
-
-          <HeritageCard title="Nguyên Tắc Bảo Toàn Dữ Liệu">
-            <div className="space-y-3 text-xs leading-relaxed">
-              <div
-                className={`flex items-start gap-2.5 rounded-[2px] border border-l-2 p-3.5 ${
-                  isLight
-                    ? 'border-[#DFBC7A] border-l-[#B37510] bg-[#FDF5E2] text-[#5C3A06]'
-                    : 'border-[#D69838]/40 border-l-[#E5A93C] bg-[#291F0F]/90 text-[#F3D79B]'
-                }`}
-              >
-                <ShieldAlert
-                  className={`mt-0.5 h-4 w-4 shrink-0 ${
-                    isLight ? 'text-[#B37510]' : 'text-[#E5A93C]'
-                  }`}
-                />
-                <span>
-                  <strong className={isLight ? 'text-[#3A2202]' : 'text-[#FFF4DC]'}>
-                    Kiểm soát cân đối quỹ cố định:
-                  </strong>{' '}
-                  Số tiền xuất chi quỹ dòng họ <em>không bao giờ</em> được vượt quá số dư quỹ hiện
-                  tại nhằm bảo đảm minh bạch tài chính.
-                </span>
-              </div>
-              <p className={isLight ? 'text-[#4F453B]' : 'text-[#BFB3A0]'}>
-                <strong className={isLight ? 'text-[#1B1714]' : 'text-[#FAF4E6]'}>
-                  Bảo vệ dữ liệu lịch sử:
-                </strong>{' '}
-                Các mục danh mục đã gắn với hồ sơ thành viên, thành tích, kết thúc hoặc phiếu thu
-                chi sẽ không thể xóa trực tiếp; bạn vẫn có thể cập nhật tên hiển thị bất kỳ lúc nào.
-              </p>
-            </div>
-          </HeritageCard>
-        </div>
       </div>
     </div>
   );

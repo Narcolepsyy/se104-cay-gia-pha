@@ -1,3 +1,5 @@
+import { childRelationIds, spouseRelationIds, type RelationType } from './relations.js';
+
 export interface KinshipMember {
   maThanhVien: string;
   maCayGiaPha: string;
@@ -46,18 +48,26 @@ export interface KinshipResult<T extends KinshipMember = KinshipMember> {
   isSpouseInvolved: boolean;
 }
 
-function getSpouse<T extends KinshipMember>(member: T, all: T[]): T | null {
-  if (member.maLoaiQuanHe === 'LQH02' && member.maThanhVienCu) {
+function hasRelation(member: KinshipMember, relationIds: Set<string>): boolean {
+  return member.maLoaiQuanHe !== null && relationIds.has(member.maLoaiQuanHe);
+}
+
+function getSpouse<T extends KinshipMember>(
+  member: T,
+  all: T[],
+  spouseIds: Set<string>
+): T | null {
+  if (hasRelation(member, spouseIds) && member.maThanhVienCu) {
     return all.find((m) => m.maThanhVien === member.maThanhVienCu) ?? null;
   }
   const direct = all.find(
-    (m) => m.maLoaiQuanHe === 'LQH02' && m.maThanhVienCu === member.maThanhVien
+    (m) => hasRelation(m, spouseIds) && m.maThanhVienCu === member.maThanhVien
   );
   return direct ?? null;
 }
 
-function isMarriedIn(member: KinshipMember): boolean {
-  return member.maLoaiQuanHe === 'LQH02' && !member.maCha && !member.maMe;
+function isMarriedIn(member: KinshipMember, spouseIds: Set<string>): boolean {
+  return hasRelation(member, spouseIds) && !member.maCha && !member.maMe;
 }
 
 /**
@@ -66,7 +76,8 @@ function isMarriedIn(member: KinshipMember): boolean {
  */
 function collectAncestors<T extends KinshipMember>(
   start: T,
-  byId: Map<string, T>
+  byId: Map<string, T>,
+  childIds: Set<string>
 ): Map<string, T[]> {
   const paths = new Map<string, T[]>();
   const queue: Array<{ node: T; path: T[] }> = [{ node: start, path: [start] }];
@@ -80,7 +91,7 @@ function collectAncestors<T extends KinshipMember>(
     // Fallback to maThanhVienCu if Con relation without explicit maCha/maMe
     if (
       parents.length === 0 &&
-      node.maLoaiQuanHe === 'LQH01' &&
+      hasRelation(node, childIds) &&
       node.maThanhVienCu &&
       byId.has(node.maThanhVienCu)
     ) {
@@ -139,24 +150,80 @@ function isOlder(a: KinshipMember, b: KinshipMember): boolean {
   return a.ngayGioSinh < b.ngayGioSinh;
 }
 
+/** Danh xưng theo vai lớn hơn hoặc nhỏ hơn người đối chiếu; ngày sinh không phân định được thì nêu cả hai. */
+function bySeniority(
+  target: KinshipMember,
+  reference: KinshipMember | undefined,
+  older: string,
+  younger: string
+): string {
+  if (!reference || !target.ngayGioSinh || !reference.ngayGioSinh) return `${older} / ${younger}`;
+  if (isOlder(target, reference)) return older;
+  if (isOlder(reference, target)) return younger;
+  return `${older} / ${younger}`;
+}
+
+/**
+ * Bề trên cách 2 đời ngoài trực hệ: đối chiếu với ông hoặc bà ruột (`grandparent`) của người gọi.
+ * `anchor` là người có họ với ông bà đó: chính người được gọi, hoặc vợ/chồng của họ khi là dâu rể.
+ */
+function grandElderTitle(
+  target: KinshipMember,
+  anchor: KinshipMember,
+  grandparent: KinshipMember | undefined
+): string {
+  const isMale = target.gioiTinh === 'Nam';
+  const isInLaw = target.maThanhVien !== anchor.maThanhVien;
+  if (grandparent?.gioiTinh === 'Nữ') {
+    if (isInLaw) return isMale ? 'Ông dượng' : 'Bà mợ';
+    return isMale ? 'Ông cậu' : 'Bà dì';
+  }
+  if (isInLaw) {
+    return isMale
+      ? bySeniority(anchor, grandparent, 'Ông bác', 'Ông dượng')
+      : bySeniority(anchor, grandparent, 'Bà bác', 'Bà thím');
+  }
+  return isMale
+    ? bySeniority(anchor, grandparent, 'Ông bác', 'Ông chú')
+    : bySeniority(anchor, grandparent, 'Bà bác', 'Bà cô');
+}
+
+/** Chưa rõ tổ tiên chung: gọi theo số đời, bề trên một đời thì so tuổi với cha hoặc mẹ người gọi. */
+function titleWithoutAncestor(
+  target: KinshipMember,
+  caller: KinshipMember,
+  byId: Map<string, KinshipMember>
+): string {
+  const gap = caller.doi - target.doi;
+  const isMale = target.gioiTinh === 'Nam';
+  if (gap <= 0) return 'Họ hàng';
+  if (gap >= 3) return isMale ? 'Cụ ông' : 'Cụ bà';
+  if (gap === 2) return isMale ? 'Ông' : 'Bà';
+  const parent = byId.get(caller.maCha ?? '') ?? byId.get(caller.maMe ?? '');
+  return bySeniority(target, parent, 'Bác', isMale ? 'Chú' : 'Cô');
+}
+
 export function analyzeKinship<T extends KinshipMember>(
   memberA: T,
   memberB: T,
   treeMembers: T[],
-  rules: KinshipRule[]
+  rules: KinshipRule[],
+  relations: RelationType[] = []
 ): KinshipResult<T> | null {
+  const spouseIds = spouseRelationIds(relations);
+  const childIds = childRelationIds(relations);
   if (memberA.maThanhVien === memberB.maThanhVien) return null;
 
   const byId = new Map(treeMembers.map((m) => [m.maThanhVien, m]));
 
   // Direct Spouse check (in either direction)
-  const spouseA = getSpouse(memberA, treeMembers);
-  const spouseB = getSpouse(memberB, treeMembers);
+  const spouseA = getSpouse(memberA, treeMembers, spouseIds);
+  const spouseB = getSpouse(memberB, treeMembers, spouseIds);
   const isDirectSpouse =
     (spouseA && spouseA.maThanhVien === memberB.maThanhVien) ||
     (spouseB && spouseB.maThanhVien === memberA.maThanhVien) ||
-    (memberA.maLoaiQuanHe === 'LQH02' && memberA.maThanhVienCu === memberB.maThanhVien) ||
-    (memberB.maLoaiQuanHe === 'LQH02' && memberB.maThanhVienCu === memberA.maThanhVien);
+    (hasRelation(memberA, spouseIds) && memberA.maThanhVienCu === memberB.maThanhVien) ||
+    (hasRelation(memberB, spouseIds) && memberB.maThanhVienCu === memberA.maThanhVien);
 
   if (isDirectSpouse) {
     const aCallsB =
@@ -193,13 +260,13 @@ export function analyzeKinship<T extends KinshipMember>(
     bViaSpouse: boolean;
   }> = [{ ancA: memberA, ancB: memberB, aViaSpouse: false, bViaSpouse: false }];
 
-  if (isMarriedIn(memberA) && spouseA) {
+  if (isMarriedIn(memberA, spouseIds) && spouseA) {
     candidates.push({ ancA: spouseA, ancB: memberB, aViaSpouse: true, bViaSpouse: false });
   }
-  if (isMarriedIn(memberB) && spouseB) {
+  if (isMarriedIn(memberB, spouseIds) && spouseB) {
     candidates.push({ ancA: memberA, ancB: spouseB, aViaSpouse: false, bViaSpouse: true });
   }
-  if (isMarriedIn(memberA) && spouseA && isMarriedIn(memberB) && spouseB) {
+  if (isMarriedIn(memberA, spouseIds) && spouseA && isMarriedIn(memberB, spouseIds) && spouseB) {
     candidates.push({ ancA: spouseA, ancB: spouseB, aViaSpouse: true, bViaSpouse: true });
   }
 
@@ -212,8 +279,8 @@ export function analyzeKinship<T extends KinshipMember>(
   let ancestorsB = new Map<string, T[]>();
 
   for (const cand of candidates) {
-    const mapA = collectAncestors(cand.ancA, byId);
-    const mapB = collectAncestors(cand.ancB, byId);
+    const mapA = collectAncestors(cand.ancA, byId, childIds);
+    const mapB = collectAncestors(cand.ancB, byId, childIds);
     const lca = findBestLca(mapA, mapB, byId);
     if (lca) {
       bestLca = lca;
@@ -230,7 +297,7 @@ export function analyzeKinship<T extends KinshipMember>(
   const gap = Math.abs(memberA.doi - memberB.doi);
 
   if (!bestLca) {
-    const fallbackViaSpouse = isMarriedIn(memberA) || isMarriedIn(memberB);
+    const fallbackViaSpouse = isMarriedIn(memberA, spouseIds) || isMarriedIn(memberB, spouseIds);
     return {
       memberA,
       memberB,
@@ -239,18 +306,8 @@ export function analyzeKinship<T extends KinshipMember>(
       generationGap: gap,
       relationBranch: fallbackViaSpouse ? 'Dâu/Rể' : 'Ngang hàng Nội',
       relationSummary: 'Cùng thuộc phả hệ nhưng chưa xác định được tổ tiên chung trực tiếp',
-      aCallsB:
-        memberB.doi < memberA.doi
-          ? memberB.gioiTinh === 'Nam'
-            ? 'Bác / Chú'
-            : 'Bác / Cô'
-          : 'Họ hàng',
-      bCallsA:
-        memberA.doi < memberB.doi
-          ? memberA.gioiTinh === 'Nam'
-            ? 'Bác / Chú'
-            : 'Bác / Cô'
-          : 'Họ hàng',
+      aCallsB: titleWithoutAncestor(memberB, memberA, byId),
+      bCallsA: titleWithoutAncestor(memberA, memberB, byId),
       pathAtoLCA: [memberA],
       pathLCAtoB: [memberB],
       isSpouseInvolved: fallbackViaSpouse,
@@ -389,8 +446,11 @@ export function analyzeKinship<T extends KinshipMember>(
     // Collateral (uncle/aunt/nephew/niece) — uses callerPath symmetrically
     if (diff === -1) {
       const callerParent = callerPath.length >= 2 ? callerPath[1] : null;
-      const isMaternalCaller =
-        callerParent?.gioiTinh === 'Nữ' || branch === 'Ngang hàng Ngoại';
+      // "Cậu/Dì/Mợ" chỉ dùng cho họ bên mẹ của người gọi. Con của bà cô (họ bên cha) vẫn là Bác/Chú/Cô,
+      // dù nhánh đi qua một người nữ.
+      const isMaternalCaller = callerParent
+        ? callerParent.gioiTinh === 'Nữ'
+        : branch === 'Ngang hàng Ngoại';
       const targetOlderThanParent = callerParent
         ? isOlder(targetAnchor, callerParent)
         : false;
@@ -424,9 +484,7 @@ export function analyzeKinship<T extends KinshipMember>(
       return 'Cháu';
     }
 
-    if (diff === -2) {
-      return target.gioiTinh === 'Nam' ? 'Ông bác / Ông chú' : 'Bà bác / Bà cô';
-    }
+    if (diff === -2) return grandElderTitle(target, targetAnchor, callerPath[2]);
 
     if (diff === 2) {
       return 'Cháu (cách 2 đời)';

@@ -11,3 +11,14 @@ export class AppError extends Error {
     this.data = data;
   }
 }
+
+/** Lỗi gắn với một ô nhập, để giao diện hiện ngay dưới ô đó. */
+export function fieldError(
+  field: string,
+  message: string,
+  code = 'INVALID_FIELD',
+  status = 400,
+  extra: Record<string, unknown> = {}
+): AppError {
+  return new AppError(message, status, { code, fieldErrors: { [field]: [message] }, ...extra });
+}

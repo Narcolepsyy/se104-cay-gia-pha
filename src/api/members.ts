@@ -62,14 +62,14 @@ export async function searchMembers(
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
   const res = await apiClient.get<MemberSearchData>(
     `/trees/${encodeURIComponent(treeId)}/members${suffix}`,
-    { signal, silent: true }
+    { signal }
   );
 
   if (res.aborted) {
     throw new DOMException('Aborted', 'AbortError');
   }
   if (!res.ok || !res.data) {
-    throw new ApiError(res.message || `Lỗi máy chủ (${res.status})`, res.status);
+    throw new ApiError(res.message || 'Không tra cứu được. Vui lòng thử lại.', res.status);
   }
   return res.data;
 }
